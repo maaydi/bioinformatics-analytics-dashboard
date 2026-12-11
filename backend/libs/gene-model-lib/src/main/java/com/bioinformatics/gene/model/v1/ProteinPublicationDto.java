@@ -1,5 +1,6 @@
 package com.bioinformatics.gene.model.v1;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.bioinformatics.shared.models.gene.ExportFormatSerializable;
 import com.bioinformatics.shared.models.gene.export.ExportField;
 import com.bioinformatics.shared.models.gene.export.ExportIgnore;
@@ -13,6 +14,7 @@ import java.util.Map;
  * Contains PubMed ID and bibliographic details for scientific literature references.
  */
 @Builder
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record ProteinPublicationDto(
 
         @ExportIgnore

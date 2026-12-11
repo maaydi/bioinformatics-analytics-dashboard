@@ -1,5 +1,6 @@
 package com.bioinformatics.gene.model.v1;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.bioinformatics.shared.models.gene.ExportFormatSerializable;
 import com.bioinformatics.shared.models.gene.export.ExportField;
 import com.bioinformatics.shared.models.gene.export.ExportIgnore;
@@ -16,6 +17,7 @@ import java.util.*;
  * <p>Schema defined in documentation/api-contract.md — Shared Schemas — {@code ProteinDetail}.
  */
 @Builder
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record ProteinDetailDto(
 
         @ExportIgnore

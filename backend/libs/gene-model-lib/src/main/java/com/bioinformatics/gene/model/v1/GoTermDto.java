@@ -1,5 +1,6 @@
 package com.bioinformatics.gene.model.v1;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.bioinformatics.shared.models.gene.ExportFormatSerializable;
 import com.bioinformatics.shared.models.gene.export.ExportField;
 import com.bioinformatics.shared.models.gene.export.ExportIgnore;
@@ -13,6 +14,7 @@ import java.util.Map;
  * Represents a GO classification (Process, Function, or Component) assigned to a protein.
  */
 @Builder
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record GoTermDto(
         @ExportIgnore
         int id,

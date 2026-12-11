@@ -1,5 +1,6 @@
 package com.bioinformatics.gene.model.v1;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.bioinformatics.shared.models.gene.ExportFormatSerializable;
 import com.bioinformatics.shared.models.gene.export.ExportField;
 import com.bioinformatics.shared.models.gene.export.ExportIgnore;
@@ -11,6 +12,7 @@ import java.util.Map;
  * Protein keyword/tag record used in protein detail and analytics aggregations.
  */
 @Builder
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record KeywordDto(
         @ExportIgnore
         int id,

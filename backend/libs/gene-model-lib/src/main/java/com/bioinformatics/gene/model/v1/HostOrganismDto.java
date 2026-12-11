@@ -1,5 +1,6 @@
 package com.bioinformatics.gene.model.v1;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.bioinformatics.shared.models.gene.ExportFormatSerializable;
 import com.bioinformatics.shared.models.gene.export.ExportField;
 import com.bioinformatics.shared.models.gene.export.ExportIgnore;
@@ -11,6 +12,7 @@ import java.util.Map;
  * Host organism record for viral or pathogenic proteins.
  * Records the organism(s) that a protein infects or is associated with.
  */
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record HostOrganismDto(
         @ExportIgnore
         long id,
