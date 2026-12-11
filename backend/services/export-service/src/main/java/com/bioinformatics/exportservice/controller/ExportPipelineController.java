@@ -2,7 +2,7 @@ package com.bioinformatics.exportservice.controller;
 
 import com.bioinformatics.common.audit.annotation.Auditable;
 import com.bioinformatics.common.config.web.CurrentUser;
-import com.bioinformatics.common.models.PagedResponse;
+import com.bioinformatics.gene.model.v1.PageResponse;
 import com.bioinformatics.common.ratelimit.annotation.RateLimited;
 import com.bioinformatics.exportservice.dto.*;
 import com.bioinformatics.exportservice.service.ExportPipelineService;
@@ -82,7 +82,7 @@ public class ExportPipelineController {
      */
     @GetMapping("/pipelines")
     @RateLimited
-    public ResponseEntity<PagedResponse<ExportPipelineResponse>> listPipelines(
+    public ResponseEntity<PageResponse<ExportPipelineResponse>> listPipelines(
             @RequestParam(required = false) ExportStatus status,
             @RequestParam(defaultValue = "0") int page,
             @Min(value = 1, message = "Page size should be greater than 0")

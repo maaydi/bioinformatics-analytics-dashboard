@@ -1,6 +1,6 @@
 package com.bioinformatics.common.providers.uniprotkb.gene.specification;
 
-import com.bioinformatics.common.models.gene.GeneSearchRequest;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.common.providers.uniprotkb.service.UniProtSearchFieldService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;

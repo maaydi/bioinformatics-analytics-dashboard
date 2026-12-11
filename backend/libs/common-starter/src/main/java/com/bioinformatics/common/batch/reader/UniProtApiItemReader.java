@@ -1,6 +1,6 @@
 package com.bioinformatics.common.batch.reader;
 
-import com.bioinformatics.common.models.gene.GeneSearchRequest;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.common.providers.uniprotkb.service.UniProtApiClient;
 import com.bioinformatics.common.uniprot.dto.UniProtEntry;
 import lombok.extern.slf4j.Slf4j;

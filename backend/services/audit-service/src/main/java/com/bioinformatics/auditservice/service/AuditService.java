@@ -5,7 +5,7 @@ import com.bioinformatics.auditservice.dto.AuditSearchRequest;
 import com.bioinformatics.auditservice.mapper.AuditLogMapper;
 import com.bioinformatics.auditservice.repository.AuditLogRepository;
 import com.bioinformatics.auditservice.specification.AuditSearchSpecification;
-import com.bioinformatics.common.models.PagedResponse;
+import com.bioinformatics.gene.model.v1.PageResponse;
 import com.bioinformatics.shared.models.kafka.events.AuditLogEvent;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -51,10 +51,11 @@ public class AuditService {
         return m;
     }
 
-    public PagedResponse<AuditLogDto> listAuditLogs(@Valid AuditSearchRequest request) {
+    public PageResponse<AuditLogDto> listAuditLogs(@Valid AuditSearchRequest request) {
         var page = request.getRequestPage();
         var spec = AuditSearchSpecification.fromRequest(request);
         var result = repository.findAll(spec, page).map(mapper::toDto);
-        return PagedResponse.of(result);
+        return new PageResponse<>(result.getContent(), result.getNumber(), result.getSize(),
+                result.getTotalElements(), result.getTotalPages());
     }
 }

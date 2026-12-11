@@ -1,6 +1,6 @@
 package com.bioinformatics.common.providers.uniprotkb.service;
 
-import com.bioinformatics.common.models.gene.GeneSearchRequest;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.common.providers.uniprotkb.dto.UniProtLightEntry;
 import com.bioinformatics.common.providers.uniprotkb.gene.specification.GeneSpecification;
 import com.bioinformatics.common.uniprot.dto.UniProtEntry;

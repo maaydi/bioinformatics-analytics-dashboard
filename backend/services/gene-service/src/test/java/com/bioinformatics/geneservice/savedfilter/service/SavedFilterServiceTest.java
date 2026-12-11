@@ -3,9 +3,8 @@ package com.bioinformatics.geneservice.savedfilter.service;
 import com.bioinformatics.common.exception.AccessDeniedException;
 import com.bioinformatics.common.exception.DuplicateFilterNameException;
 import com.bioinformatics.common.exception.ResourceNotFoundException;
-import com.bioinformatics.common.models.filter.SavedFilterDto;
+import com.bioinformatics.gene.model.v1.SavedFilter;
 import com.bioinformatics.geneservice.savedfilter.dto.SavedFilterCreateRequest;
-import com.bioinformatics.geneservice.savedfilter.entity.SavedFilter;
 import com.bioinformatics.geneservice.savedfilter.mapper.SavedFilterMapper;
 import com.bioinformatics.geneservice.savedfilter.repository.SavedFilterRepository;
 import com.bioinformatics.shared.models.security.UserPrincipal;
@@ -44,8 +43,8 @@ class SavedFilterServiceTest {
     @Test
     void listForCurrentUser_returnsMappedDtos() {
         var user = new UserPrincipal("test_user", List.of("ROLE_USER"), "");
-        var entity = mock(SavedFilter.class);
-        var dto = mock(SavedFilterDto.class);
+        var entity = mock(com.bioinformatics.geneservice.savedfilter.entity.SavedFilter.class);
+        var dto = mock(SavedFilter.class);
 
         var expectedPageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "createdAt"));
 
@@ -70,9 +69,9 @@ class SavedFilterServiceTest {
         when(request.name()).thenReturn("my-filter");
         var owner = new UserPrincipal("test_user", List.of("ROLE_USER"), "");
 
-        var entity = mock(SavedFilter.class);
-        var savedEntity = mock(SavedFilter.class);
-        var dto = mock(SavedFilterDto.class);
+        var entity = mock(com.bioinformatics.geneservice.savedfilter.entity.SavedFilter.class);
+        var savedEntity = mock(com.bioinformatics.geneservice.savedfilter.entity.SavedFilter.class);
+        var dto = mock(SavedFilter.class);
 
         when(mapper.toEntity(request, owner.id())).thenReturn(entity);
         when(repository.save(entity)).thenReturn(savedEntity);
@@ -93,7 +92,7 @@ class SavedFilterServiceTest {
         when(request.name()).thenReturn("dup-filter");
         var owner = new UserPrincipal("test_user", List.of("ROLE_USER"), "");
 
-        var entity = mock(SavedFilter.class);
+        var entity = mock(com.bioinformatics.geneservice.savedfilter.entity.SavedFilter.class);
         when(mapper.toEntity(request, owner.id())).thenReturn(entity);
         when(repository.save(entity)).thenThrow(new DataIntegrityViolationException("duplicate"));
 
@@ -116,7 +115,7 @@ class SavedFilterServiceTest {
     void delete_forbidden_throwsAccessDeniedException() {
         var storedOwner = "owner-user";
 
-        var entity = new SavedFilter();
+        var entity = new com.bioinformatics.geneservice.savedfilter.entity.SavedFilter();
         entity.setOwner(storedOwner);
 
         var currentUser = new UserPrincipal("other-user", List.of("ROLE_USER"), "");
@@ -136,7 +135,7 @@ class SavedFilterServiceTest {
 
         var storedOwner = "same-user";
 
-        var entity = new SavedFilter();
+        var entity = new com.bioinformatics.geneservice.savedfilter.entity.SavedFilter();
         entity.setId(99L);
         entity.setOwner(storedOwner);
 

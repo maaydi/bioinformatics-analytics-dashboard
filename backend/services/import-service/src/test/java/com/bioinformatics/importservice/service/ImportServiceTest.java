@@ -2,8 +2,8 @@ package com.bioinformatics.importservice.service;
 
 import com.bioinformatics.common.exception.ConflictException;
 import com.bioinformatics.common.exception.ResourceNotFoundException;
-import com.bioinformatics.common.models.filter.SavedFilterDto;
-import com.bioinformatics.common.models.gene.GeneSearchRequest;
+import com.bioinformatics.gene.model.v1.SavedFilter;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.importservice.client.SavedFilterService;
 import com.bioinformatics.importservice.config.ApplicationProperties;
 import com.bioinformatics.importservice.dto.Constants;
@@ -156,7 +156,7 @@ class ImportServiceTest {
         when(jobMapper.toSummary(any())).thenReturn(summary);
         when(savedFilterService.getSavedFilterById(anyLong(), any(UserPrincipal.class))).thenReturn(
                 Optional.of(
-                        new SavedFilterDto(42L, "example-filter", GeneSearchRequest.builder().accession("ACC").build(), Instant.now())
+                        new SavedFilter(42L, "example-filter", GeneSearchRequest.builder().accession("ACC").build(), Instant.now())
                 )
         );
         var result = importService.triggerRemoteImport(filterId, initiator);

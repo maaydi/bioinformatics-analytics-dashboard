@@ -4,7 +4,7 @@ import com.bioinformatics.common.exception.AccessDeniedException;
 import com.bioinformatics.common.exception.ConflictException;
 import com.bioinformatics.common.exception.ResourceDeletedException;
 import com.bioinformatics.common.exception.ResourceNotFoundException;
-import com.bioinformatics.common.models.PagedResponse;
+import com.bioinformatics.gene.model.v1.PageResponse;
 import com.bioinformatics.common.providers.DataProvider;
 import com.bioinformatics.exportservice.batch.ExportJobExecutor;
 import com.bioinformatics.exportservice.dto.*;
@@ -102,7 +102,7 @@ public class ExportPipelineService {
      * @param user     authenticated user
      * @return paginated list of pipelines
      */
-    public PagedResponse<ExportPipelineResponse> listPipelines(ExportStatus status, Pageable pageable, UserPrincipal user) {
+    public PageResponse<ExportPipelineResponse> listPipelines(ExportStatus status, Pageable pageable, UserPrincipal user) {
         log.debug("[EXPORT] Listing pipelines - user='{}', status={}, page={}, size={}",
                 user.id(), status, pageable.getPageNumber(), pageable.getPageSize());
 
@@ -111,7 +111,9 @@ public class ExportPipelineService {
                 : pipelineRepository.findByUserIdAndDeletedAtIsNull(user.id(), pageable);
 
         log.debug("[EXPORT] Found {} pipelines for user '{}'", page.getTotalElements(), user.id());
-        return PagedResponse.of(page.map(mapper::toDto));
+        var result = page.map(mapper::toDto);
+        return new PageResponse<>(result.getContent(), result.getNumber(), result.getSize(),
+                result.getTotalElements(), result.getTotalPages());
     }
 
     /**

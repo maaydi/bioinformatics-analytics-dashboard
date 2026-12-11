@@ -3,7 +3,7 @@ package com.bioinformatics.analyticsservice.interfaces;
 import com.bioinformatics.analyticsservice.models.*;
 import com.bioinformatics.analyticsservice.models.compare.CompareRequestDto;
 import com.bioinformatics.analyticsservice.models.compare.CompareResponseDto;
-import com.bioinformatics.common.models.gene.GeneSearchRequest;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.common.providers.Provider;
 
 import java.util.List;

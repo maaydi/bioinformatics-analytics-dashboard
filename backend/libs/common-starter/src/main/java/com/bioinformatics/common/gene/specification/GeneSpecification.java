@@ -2,7 +2,7 @@ package com.bioinformatics.common.gene.specification;
 
 import com.bioinformatics.common.gene.entity.CrossReference;
 import com.bioinformatics.common.gene.entity.ProteinEntry;
-import com.bioinformatics.common.models.gene.GeneSearchRequest;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.util.StringUtils;

@@ -1,7 +1,7 @@
 package com.bioinformatics.geneservice.providers.dispatcher;
 
-import com.bioinformatics.common.models.PagedResponse;
-import com.bioinformatics.common.models.gene.GeneSearchRequest;
+import com.bioinformatics.gene.model.v1.PageResponse;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.common.providers.AbstractProviderDispatcher;
 import com.bioinformatics.gene.model.v1.ProteinDetailDto;
 import com.bioinformatics.gene.model.v1.ProteinSummaryDto;
@@ -44,7 +44,7 @@ public class GeneServiceDispatcher extends AbstractProviderDispatcher<GeneServic
      * @return provider-specific paginated gene summary response
      */
     @Override
-    public PagedResponse<ProteinSummaryDto> listGenes(int pageNumber, int size, String sort, String direction) {
+    public PageResponse<ProteinSummaryDto> listGenes(int pageNumber, int size, String sort, String direction) {
         log.debug("[DASHBOARD][GENE_DISPATCHER] Forwarding gene list request page={} size={} sort={} direction={}", pageNumber, size, sort, direction);
         return resolve().listGenes(pageNumber, size, sort, direction);
     }
@@ -56,7 +56,7 @@ public class GeneServiceDispatcher extends AbstractProviderDispatcher<GeneServic
      * @return paginated search result set
      */
     @Override
-    public PagedResponse<ProteinSummaryDto> searchGenes(GeneSearchRequest request) {
+    public PageResponse<ProteinSummaryDto> searchGenes(GeneSearchRequest request) {
         log.debug("[DASHBOARD][GENE_DISPATCHER] Forwarding gene search request={}", request);
         return resolve().searchGenes(request);
     }

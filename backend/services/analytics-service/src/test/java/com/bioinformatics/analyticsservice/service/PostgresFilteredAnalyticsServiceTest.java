@@ -5,7 +5,7 @@ import com.bioinformatics.analyticsservice.models.compare.AnalyticsSubsetDto;
 import com.bioinformatics.analyticsservice.models.compare.CompareRequestDto;
 import com.bioinformatics.analyticsservice.providers.postgres.repository.AnalyticsProteinRepository;
 import com.bioinformatics.analyticsservice.providers.postgres.service.PostgresFilteredAnalyticsService;
-import com.bioinformatics.common.models.gene.GeneSearchRequest;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

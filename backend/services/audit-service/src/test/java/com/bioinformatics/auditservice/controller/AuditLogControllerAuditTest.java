@@ -5,7 +5,7 @@ import com.bioinformatics.auditservice.dto.AuditSearchRequest;
 import com.bioinformatics.auditservice.service.AuditService;
 import com.bioinformatics.common.audit.aspect.AuditAspect;
 import com.bioinformatics.common.audit.service.AuditEventPublisher;
-import com.bioinformatics.common.models.PagedResponse;
+import com.bioinformatics.gene.model.v1.PageResponse;
 import com.bioinformatics.shared.models.audit.AuditAction;
 import com.bioinformatics.shared.models.audit.AuditStatus;
 import com.bioinformatics.shared.models.audit.AuditTarget;
@@ -43,7 +43,7 @@ class AuditLogControllerAuditTest {
     @Test
     void auditsAccessToAuditHistoryWithoutRepublishingItsContents() {
         var request = AuditSearchRequest.builder().page(0).size(20).build();
-        var page = new PagedResponse<AuditLogDto>(List.of(), 0, 20, 0L, 0);
+        var page = new PageResponse<AuditLogDto>(List.of(), 0, 20, 0L, 0);
         when(service.listAuditLogs(request)).thenReturn(page);
 
         assertThat(controller.listAuditLogs(request)).isSameAs(page);

@@ -1,8 +1,8 @@
 package com.bioinformatics.geneservice.providers.uniprotkb.gene.service;
 
 import com.bioinformatics.common.exception.ResourceNotFoundException;
-import com.bioinformatics.common.models.PagedResponse;
-import com.bioinformatics.common.models.gene.GeneSearchRequest;
+import com.bioinformatics.gene.model.v1.PageResponse;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.common.providers.uniprotkb.AbstractUniprotKbProvider;
 import com.bioinformatics.common.providers.uniprotkb.mapper.UniProtProteinDtoMapper;
 import com.bioinformatics.common.providers.uniprotkb.service.UniProtApiClient;
@@ -38,7 +38,7 @@ public class UniprotKbGeneService extends AbstractUniprotKbProvider implements G
      */
     @Override
     @Cacheable(value = "geneList-kb", key = "#pageNumber + '-' + #size + '-' + #sort + '-' + #direction")
-    public PagedResponse<ProteinSummaryDto> listGenes(int pageNumber, int size, String sort, String direction) {
+    public PageResponse<ProteinSummaryDto> listGenes(int pageNumber, int size, String sort, String direction) {
         var spec = GeneSearchRequest
                 .builder()
                 .page(pageNumber)
@@ -51,7 +51,7 @@ public class UniprotKbGeneService extends AbstractUniprotKbProvider implements G
         saveCursor(spec, result.nextCursor());
         var items = result.entries().stream().map(geneMapper::toSummary).toList();
         var totalPages = result.totalElements() / size;
-        return new PagedResponse<>(items, pageNumber, size, result.totalElements(), (int) totalPages);
+        return new PageResponse<>(items, pageNumber, size, result.totalElements(), (int) totalPages);
     }
 
     /**
@@ -60,14 +60,14 @@ public class UniprotKbGeneService extends AbstractUniprotKbProvider implements G
      */
     @Override
     @Cacheable(value = "geneSearch-kb", key = "#request.toString()")
-    public PagedResponse<ProteinSummaryDto> searchGenes(GeneSearchRequest request) {
+    public PageResponse<ProteinSummaryDto> searchGenes(GeneSearchRequest request) {
         log.info("Searching for protein entries for filters: {}", request);
         var cursor = getCursor(request);
         var result = client.fetchPage(request, cursor);
         saveCursor(request, result.nextCursor());
         var items = result.entries().stream().map(geneMapper::toSummary).toList();
         var totalPages = result.totalElements() / request.size();
-        return new PagedResponse<>(items, request.page(), request.size(), result.totalElements(), (int) totalPages);
+        return new PageResponse<>(items, request.page(), request.size(), result.totalElements(), (int) totalPages);
 
     }
 

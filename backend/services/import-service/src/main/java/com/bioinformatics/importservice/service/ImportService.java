@@ -4,8 +4,8 @@ import com.bioinformatics.common.exception.ConflictException;
 import com.bioinformatics.common.exception.ExecuteJobException;
 import com.bioinformatics.common.exception.MalformedFileException;
 import com.bioinformatics.common.exception.ResourceNotFoundException;
-import com.bioinformatics.common.models.PagedResponse;
-import com.bioinformatics.common.models.filter.SavedFilterDto;
+import com.bioinformatics.gene.model.v1.PageResponse;
+import com.bioinformatics.gene.model.v1.SavedFilter;
 import com.bioinformatics.common.providers.DataProvider;
 import com.bioinformatics.common.providers.uniprotkb.service.UniProtApiClient;
 import com.bioinformatics.importservice.client.SavedFilterService;
@@ -79,13 +79,13 @@ public class ImportService {
      * @param size page size
      * @return paginated list of import job summaries
      */
-    public PagedResponse<ImportJobSummary> listImportJobs(int page, int size) {
+    public PageResponse<ImportJobSummary> listImportJobs(int page, int size) {
         log.debug("[IMPORT] Listing import jobs - page={}, size={}", page, size);
         var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         var summaryPage = importJobRep.findAll(pageable).map(jobMapper::toSummary);
         log.debug("[IMPORT] Found {} import jobs", summaryPage.getTotalElements());
 
-        return new PagedResponse<>(summaryPage.getContent(),
+        return new PageResponse<>(summaryPage.getContent(),
                 summaryPage.getNumber(),
                 summaryPage.getSize(),
                 summaryPage.getTotalElements(),
@@ -282,7 +282,7 @@ public class ImportService {
      * @param filter saved filter with query criteria
      * @return job summary
      */
-    private ImportJobSummary saveRemoteJob(SavedFilterDto filter) {
+    private ImportJobSummary saveRemoteJob(SavedFilter filter) {
         log.debug("[IMPORT] Counting entries from UniProt API - filter='{}'", filter.name());
         var totalRecords = countRemoteUniprotEntries(filter);
         log.debug("[IMPORT] Remote count complete - filter='{}', totalRecords={}", filter.name(), totalRecords);
@@ -328,7 +328,7 @@ public class ImportService {
      * @param filter saved filter with query criteria
      * @return total records or 0 if query fails
      */
-    private int countRemoteUniprotEntries(SavedFilterDto filter) {
+    private int countRemoteUniprotEntries(SavedFilter filter) {
         try {
             log.debug("[IMPORT] Querying UniProt API for count - filter='{}'", filter.name());
             var query = filter.filterJson().copy().size(1).page(0).build();

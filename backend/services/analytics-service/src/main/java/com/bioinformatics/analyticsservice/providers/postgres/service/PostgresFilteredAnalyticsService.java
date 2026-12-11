@@ -6,7 +6,7 @@ import com.bioinformatics.analyticsservice.models.compare.CompareRequestDto;
 import com.bioinformatics.analyticsservice.models.compare.CompareResponseDto;
 import com.bioinformatics.analyticsservice.providers.postgres.repository.AnalyticsProteinRepository;
 import com.bioinformatics.common.gene.specification.GeneSpecification;
-import com.bioinformatics.common.models.gene.GeneSearchRequest;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.common.providers.postgres.AbstractPostgresProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

@@ -2,7 +2,7 @@ package com.bioinformatics.common.gene.specification;
 
 import com.bioinformatics.common.gene.entity.CrossReference;
 import com.bioinformatics.common.gene.entity.ProteinEntry;
-import com.bioinformatics.common.models.gene.GeneSearchRequest;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import jakarta.persistence.criteria.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

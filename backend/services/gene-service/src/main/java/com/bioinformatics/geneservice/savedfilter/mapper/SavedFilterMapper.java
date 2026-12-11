@@ -1,6 +1,5 @@
 package com.bioinformatics.geneservice.savedfilter.mapper;
 
-import com.bioinformatics.common.models.filter.SavedFilterDto;
 import com.bioinformatics.geneservice.savedfilter.dto.SavedFilterCreateRequest;
 import com.bioinformatics.geneservice.savedfilter.entity.SavedFilter;
 import org.mapstruct.Mapper;
@@ -9,7 +8,7 @@ import org.mapstruct.Mapping;
 @Mapper(componentModel = "spring")
 public interface SavedFilterMapper {
 
-    SavedFilterDto toDto(SavedFilter entity);
+    com.bioinformatics.gene.model.v1.SavedFilter toDto(SavedFilter entity);
 
 
     @Mapping(target = "id", ignore = true)

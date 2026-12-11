@@ -4,7 +4,7 @@ import com.bioinformatics.auditservice.dto.AuditLogDto;
 import com.bioinformatics.auditservice.dto.AuditSearchRequest;
 import com.bioinformatics.auditservice.service.AuditService;
 import com.bioinformatics.common.audit.annotation.Auditable;
-import com.bioinformatics.common.models.PagedResponse;
+import com.bioinformatics.gene.model.v1.PageResponse;
 import com.bioinformatics.common.ratelimit.annotation.RateLimited;
 import com.bioinformatics.shared.models.audit.AuditAction;
 import jakarta.validation.Valid;
@@ -26,7 +26,7 @@ public class AuditLogController {
     @PostMapping
     @RateLimited(key = "search")
     @Auditable(action = AuditAction.AUDIT_SEARCH)
-    public PagedResponse<AuditLogDto> listAuditLogs(@RequestBody @Valid AuditSearchRequest request){
+    public PageResponse<AuditLogDto> listAuditLogs(@RequestBody @Valid AuditSearchRequest request){
 
         return auditService.listAuditLogs(request);
 

@@ -2,7 +2,7 @@ package com.bioinformatics.importservice.controller;
 
 import com.bioinformatics.common.audit.annotation.Auditable;
 import com.bioinformatics.common.config.web.CurrentUser;
-import com.bioinformatics.common.models.PagedResponse;
+import com.bioinformatics.gene.model.v1.PageResponse;
 import com.bioinformatics.common.ratelimit.annotation.RateLimited;
 import com.bioinformatics.importservice.dto.ImportJobProgress;
 import com.bioinformatics.importservice.dto.ImportJobSummary;
@@ -96,7 +96,7 @@ public class ImportController {
      */
     @GetMapping("/status")
     @RateLimited
-    public PagedResponse<ImportJobSummary> listImportJobs(
+    public PageResponse<ImportJobSummary> listImportJobs(
             @RequestParam(defaultValue = "0") int page,
             @Min(value = 1, message = "Page size should be greater than 0")
             @Max(value = 200, message = "Page size should be lower than 201")

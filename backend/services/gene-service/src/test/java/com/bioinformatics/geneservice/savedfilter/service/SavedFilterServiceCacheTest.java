@@ -1,8 +1,7 @@
 package com.bioinformatics.geneservice.savedfilter.service;
 
-import com.bioinformatics.common.models.filter.SavedFilterDto;
+import com.bioinformatics.gene.model.v1.SavedFilter;
 import com.bioinformatics.geneservice.savedfilter.dto.SavedFilterCreateRequest;
-import com.bioinformatics.geneservice.savedfilter.entity.SavedFilter;
 import com.bioinformatics.geneservice.savedfilter.mapper.SavedFilterMapper;
 import com.bioinformatics.geneservice.savedfilter.repository.SavedFilterRepository;
 import com.bioinformatics.shared.models.security.UserPrincipal;
@@ -60,12 +59,12 @@ class SavedFilterServiceCacheTest {
     @Test
     @DisplayName("listForCurrentUser should cache the result for the given user")
     void listForCurrentUser_cachesResult() {
-        var entity = new SavedFilter();
-        var dto = new SavedFilterDto(1L, "My Filter", null, Instant.now());
+        var entity = new com.bioinformatics.geneservice.savedfilter.entity.SavedFilter();
+        var dto = new SavedFilter(1L, "My Filter", null, Instant.now());
 
         when(repository.findByOwner(eq(testUser.id()), any()))
                 .thenReturn(new PageImpl<>(List.of(entity)));
-        when(mapper.toDto(any(SavedFilter.class))).thenReturn(dto);
+        when(mapper.toDto(any(com.bioinformatics.geneservice.savedfilter.entity.SavedFilter.class))).thenReturn(dto);
 
         service.listForCurrentUser(testUser, 0, 20);
         verify(repository, times(1)).findByOwner(eq(testUser.id()), any());
@@ -80,14 +79,14 @@ class SavedFilterServiceCacheTest {
     @Test
     @DisplayName("create should evict the cache for the given user")
     void create_evictsCache() {
-        var entity = new SavedFilter();
-        var dto = new SavedFilterDto(1L, "My Filter", null, Instant.now());
+        var entity = new com.bioinformatics.geneservice.savedfilter.entity.SavedFilter();
+        var dto = new SavedFilter(1L, "My Filter", null, Instant.now());
 
         when(repository.findByOwner(eq(testUser.id()), any()))
                 .thenReturn(new PageImpl<>(List.of(entity)));
         when(repository.save(any())).thenReturn(entity);
         when(mapper.toEntity(any(), eq(testUser.id()))).thenReturn(entity);
-        when(mapper.toDto(any(SavedFilter.class))).thenReturn(dto);
+        when(mapper.toDto(any(com.bioinformatics.geneservice.savedfilter.entity.SavedFilter.class))).thenReturn(dto);
 
         service.listForCurrentUser(testUser, 0, 20);
         assertNotNull(Objects.requireNonNull(cacheManager.getCache("savedFilters")).get(testUser.id()));
@@ -102,7 +101,7 @@ class SavedFilterServiceCacheTest {
     @Test
     @DisplayName("deleteAndEvict should evict the cache for the given user")
     void deleteAndEvict_evictsCache() {
-        var entity = new SavedFilter();
+        var entity = new com.bioinformatics.geneservice.savedfilter.entity.SavedFilter();
 
         when(repository.findByOwner(eq(testUser.id()), any()))
                 .thenReturn(new PageImpl<>(List.of(entity)));

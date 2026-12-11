@@ -1,8 +1,8 @@
 package com.bioinformatics.geneservice.controller;
 
 import com.bioinformatics.common.audit.annotation.Auditable;
-import com.bioinformatics.common.models.PagedResponse;
-import com.bioinformatics.common.models.gene.GeneSearchRequest;
+import com.bioinformatics.gene.model.v1.PageResponse;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.common.ratelimit.annotation.RateLimited;
 import com.bioinformatics.gene.model.v1.ProteinDetailDto;
 import com.bioinformatics.gene.model.v1.ProteinSummaryDto;
@@ -48,7 +48,7 @@ public class GeneController {
     @GetMapping
     @Auditable(action = AuditAction.SEARCH_QUERY)
     @RateLimited(key = "search")
-    public ResponseEntity<PagedResponse<ProteinSummaryDto>> listGenes(
+    public ResponseEntity<PageResponse<ProteinSummaryDto>> listGenes(
             @RequestParam(defaultValue = "0") int page,
             @Min(value = 1, message = "Page size should be greater than 0")
             @Max(value = 200, message = "Page size should be lower than 201")
@@ -69,7 +69,7 @@ public class GeneController {
     @PostMapping("/search")
     @Auditable(action = AuditAction.SEARCH_QUERY)
     @RateLimited(key = "search")
-    public ResponseEntity<PagedResponse<ProteinSummaryDto>> searchGenes(
+    public ResponseEntity<PageResponse<ProteinSummaryDto>> searchGenes(
             @RequestBody @Valid GeneSearchRequest request) {
         log.info("[DASHBOARD][GENE] Searching genes with request={}", request);
         var result = geneService.searchGenes(request);

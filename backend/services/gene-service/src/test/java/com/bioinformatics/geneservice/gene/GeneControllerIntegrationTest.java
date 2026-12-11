@@ -2,7 +2,7 @@ package com.bioinformatics.geneservice.gene;
 
 import com.bioinformatics.common.gene.entity.ProteinEntry;
 import com.bioinformatics.common.gene.repository.ProteinEntryRepository;
-import com.bioinformatics.common.models.PagedResponse;
+import com.bioinformatics.gene.model.v1.PageResponse;
 import com.bioinformatics.gene.model.v1.ProteinSummaryDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,7 +51,7 @@ class GeneControllerIntegrationTest {
 
 
     @Test
-    void getGenes_returnsPagedResponse() {
+    void getGenes_returnsPageResponse() {
         var entry = ProteinEntry.builder()
                 .accession("ACC1")
                 .entryName("entry1")
@@ -74,7 +74,7 @@ class GeneControllerIntegrationTest {
                 .header(USER_ROLE_HEADER, ADMIN_ROLE)
                 .exchange()
                 .expectStatus().isOk()
-                .expectBody(new ParameterizedTypeReference<PagedResponse<ProteinSummaryDto>>() {
+                .expectBody(new ParameterizedTypeReference<PageResponse<ProteinSummaryDto>>() {
                 })
                 .consumeWith(result -> {
                     var body = result.getResponseBody();
@@ -117,7 +117,7 @@ class GeneControllerIntegrationTest {
                 .body(request)
                 .exchange()
                 .expectStatus().isOk()
-                .expectBody(new ParameterizedTypeReference<PagedResponse<ProteinSummaryDto>>() {
+                .expectBody(new ParameterizedTypeReference<PageResponse<ProteinSummaryDto>>() {
                 })
                 .consumeWith(result -> {
                     var body = result.getResponseBody();

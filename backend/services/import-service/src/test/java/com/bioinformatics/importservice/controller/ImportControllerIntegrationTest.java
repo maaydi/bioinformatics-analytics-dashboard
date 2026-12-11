@@ -1,9 +1,9 @@
 package com.bioinformatics.importservice.controller;
 
 import com.bioinformatics.common.exception.ErrorResponse;
-import com.bioinformatics.common.models.PagedResponse;
-import com.bioinformatics.common.models.filter.SavedFilterDto;
-import com.bioinformatics.common.models.gene.GeneSearchRequest;
+import com.bioinformatics.gene.model.v1.PageResponse;
+import com.bioinformatics.gene.model.v1.SavedFilter;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.importservice.client.SavedFilterService;
 import com.bioinformatics.importservice.config.ApplicationProperties;
 import com.bioinformatics.importservice.dto.ImportJobProgress;
@@ -219,7 +219,7 @@ class ImportControllerIntegrationTest {
 
         doNothing().when(importJobExecutor).execute(any());
         when(savedFilterService.getSavedFilterById(anyLong(), any(UserPrincipal.class))).thenReturn(Optional.of(
-                new SavedFilterDto(42L, "example-filter", GeneSearchRequest.builder().accession("ACC").build(), Instant.now())
+                new SavedFilter(42L, "example-filter", GeneSearchRequest.builder().accession("ACC").build(), Instant.now())
         ));
 
         restClient.post()
@@ -281,7 +281,7 @@ class ImportControllerIntegrationTest {
                 .header(USER_ROLE_HEADER, ADMIN_ROLE)
                 .exchange()
                 .expectStatus().isOk()
-                .expectBody(new ParameterizedTypeReference<PagedResponse<ImportJobSummary>>() {
+                .expectBody(new ParameterizedTypeReference<PageResponse<ImportJobSummary>>() {
                 })
                 .consumeWith(result -> {
                     var body = result.getResponseBody();
@@ -317,7 +317,7 @@ class ImportControllerIntegrationTest {
                 .header(USER_ROLE_HEADER, ADMIN_ROLE)
                 .exchange()
                 .expectStatus().isOk()
-                .expectBody(new ParameterizedTypeReference<PagedResponse<ImportJobSummary>>() {
+                .expectBody(new ParameterizedTypeReference<PageResponse<ImportJobSummary>>() {
                 })
                 .consumeWith(result -> {
                     var body = result.getResponseBody();
@@ -335,7 +335,7 @@ class ImportControllerIntegrationTest {
                 .header(USER_ROLE_HEADER, ADMIN_ROLE)
                 .exchange()
                 .expectStatus().isOk()
-                .expectBody(new ParameterizedTypeReference<PagedResponse<ImportJobSummary>>() {
+                .expectBody(new ParameterizedTypeReference<PageResponse<ImportJobSummary>>() {
                 })
                 .consumeWith(result -> {
                     var body = result.getResponseBody();
@@ -351,7 +351,7 @@ class ImportControllerIntegrationTest {
                 .header(USER_ROLE_HEADER, ADMIN_ROLE)
                 .exchange()
                 .expectStatus().isOk()
-                .expectBody(new ParameterizedTypeReference<PagedResponse<ImportJobSummary>>() {
+                .expectBody(new ParameterizedTypeReference<PageResponse<ImportJobSummary>>() {
                 })
                 .consumeWith(result -> {
                     var body = result.getResponseBody();
@@ -385,7 +385,7 @@ class ImportControllerIntegrationTest {
                 .header(USER_ROLE_HEADER, ADMIN_ROLE)
                 .exchange()
                 .expectStatus().isOk()
-                .expectBody(new ParameterizedTypeReference<PagedResponse<ImportJobSummary>>() {
+                .expectBody(new ParameterizedTypeReference<PageResponse<ImportJobSummary>>() {
                 })
                 .consumeWith(result -> {
                     var body = result.getResponseBody();
@@ -425,7 +425,7 @@ class ImportControllerIntegrationTest {
                 .header(USER_ROLE_HEADER, ADMIN_ROLE)
                 .exchange()
                 .expectStatus().isOk()
-                .expectBody(new ParameterizedTypeReference<PagedResponse<ImportJobSummary>>() {
+                .expectBody(new ParameterizedTypeReference<PageResponse<ImportJobSummary>>() {
                 })
                 .consumeWith(result -> {
                     var body = result.getResponseBody();
@@ -459,7 +459,7 @@ class ImportControllerIntegrationTest {
     }
 
     @Test
-    void listImportJobs_emptyList_returnsEmptyPagedResponse() {
+    void listImportJobs_emptyList_returnsEmptyPageResponse() {
 
 
         // Execute on empty repository
@@ -469,7 +469,7 @@ class ImportControllerIntegrationTest {
                 .header(USER_ROLE_HEADER, ADMIN_ROLE)
                 .exchange()
                 .expectStatus().isOk()
-                .expectBody(new ParameterizedTypeReference<PagedResponse<ImportJobSummary>>() {
+                .expectBody(new ParameterizedTypeReference<PageResponse<ImportJobSummary>>() {
                 })
                 .consumeWith(result -> {
                     var body = result.getResponseBody();

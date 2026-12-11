@@ -3,8 +3,8 @@ package com.bioinformatics.geneservice.savedfilter.service;
 import com.bioinformatics.common.exception.AccessDeniedException;
 import com.bioinformatics.common.exception.DuplicateFilterNameException;
 import com.bioinformatics.common.exception.ResourceNotFoundException;
-import com.bioinformatics.common.models.PagedResponse;
-import com.bioinformatics.common.models.filter.SavedFilterDto;
+import com.bioinformatics.gene.model.v1.PageResponse;
+import com.bioinformatics.gene.model.v1.SavedFilter;
 import com.bioinformatics.geneservice.savedfilter.dto.SavedFilterCreateRequest;
 import com.bioinformatics.geneservice.savedfilter.mapper.SavedFilterMapper;
 import com.bioinformatics.geneservice.savedfilter.repository.SavedFilterRepository;
@@ -28,7 +28,7 @@ import static com.bioinformatics.shared.models.security.Constants.ADMIN_ROLE;
  *
  * <p>This service is responsible for validating ownership, enforcing uniqueness constraints on filter names,
  * and exposing paginated access to the current user's saved analytical states. The persisted payload is a
- * {@link com.bioinformatics.common.models.gene.GeneSearchRequest}, allowing a saved filter to be reused as a
+ * {@link com.bioinformatics.gene.model.v1.GeneSearchRequest}, allowing a saved filter to be reused as a
  * searchable gene-query snapshot.</p>
  */
 @Service
@@ -48,7 +48,7 @@ public class SavedFilterService {
      * @param id unique saved-filter identifier
      * @return optional DTO containing the persisted filter when found
      */
-    public Optional<SavedFilterDto> getSavedFilterById(long id) {
+    public Optional<SavedFilter> getSavedFilterById(long id) {
         log.debug("[DASHBOARD][FILTER] Fetching saved filter id={}", id);
         return repository.findById(id).map(mapper::toDto);
     }
@@ -62,12 +62,12 @@ public class SavedFilterService {
      * @return paginated list of saved filters for the owner
      */
     @Cacheable(value = "savedFilters", key = "#user.id")
-    public PagedResponse<SavedFilterDto> listForCurrentUser(UserPrincipal user, int page, int size) {
+    public PageResponse<SavedFilter> listForCurrentUser(UserPrincipal user, int page, int size) {
         log.info("[DASHBOARD][FILTER] Retrieving saved filter page={} size={} for user={}", page, size, user.id());
         var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         var res = repository.findByOwner(user.id(), pageable)
                 .map(mapper::toDto);
-        return new PagedResponse<>(res.getContent(),
+        return new PageResponse<>(res.getContent(),
                 res.getNumber(),
                 res.getSize(),
                 res.getTotalElements(),
@@ -83,7 +83,7 @@ public class SavedFilterService {
      * @throws DuplicateFilterNameException when the same user already has a filter with the same name
      */
     @CacheEvict(value = "savedFilters", key = "#owner.id")
-    public SavedFilterDto create(SavedFilterCreateRequest request, UserPrincipal owner) {
+    public SavedFilter create(SavedFilterCreateRequest request, UserPrincipal owner) {
         log.info("[DASHBOARD][FILTER] Save filter requested name={} user={}", request.name(), owner.id());
         try {
             var entity = mapper.toEntity(request, owner.id());

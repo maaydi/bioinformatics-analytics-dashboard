@@ -5,7 +5,7 @@ import com.bioinformatics.analyticsservice.models.*;
 import com.bioinformatics.analyticsservice.models.compare.AnalyticsSubsetDto;
 import com.bioinformatics.analyticsservice.models.compare.CompareRequestDto;
 import com.bioinformatics.analyticsservice.models.compare.CompareResponseDto;
-import com.bioinformatics.common.models.gene.GeneSearchRequest;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.common.providers.ProviderContextHolder;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;

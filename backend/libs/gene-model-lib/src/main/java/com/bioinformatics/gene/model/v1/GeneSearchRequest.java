@@ -1,18 +1,12 @@
-package com.bioinformatics.common.models.gene;
+package com.bioinformatics.gene.model.v1;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.constraints.*;
 import lombok.Builder;
-import org.jspecify.annotations.NonNull;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
-
-import static com.bioinformatics.common.models.SearchRequestUtils.*;
 
 /**
  * Request body for {@code POST /api/genes/search} and {@code POST /api/genes/export-csv}.
@@ -46,6 +40,7 @@ import static com.bioinformatics.common.models.SearchRequestUtils.*;
  */
 @JsonInclude(JsonInclude.Include.NON_EMPTY)
 @Builder
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record GeneSearchRequest(
 
         @Size(max = 200, message = "Search query too long (max 200 characters)")
@@ -136,35 +131,15 @@ public record GeneSearchRequest(
     }
 
     /**
-     * Creates the pageable definition for this search request.
-     *
-     * @param sortFields       allowed sort-field names
-     * @param defaultSortField sort field used when no sort field was requested
-     * @return pageable containing the requested page, size, sort field, and direction
-     * @throws IllegalArgumentException if the requested sort field or direction is invalid
-     */
-    public Pageable getRequestPage(Set<String> sortFields, String defaultSortField) {
-        var dir = direction == null ? "asc" : direction;
-        var direct = Sort.Direction.fromString(dir);
-
-        var sortField = sort == null ? defaultSortField : sort;
-        if (!sortFields.contains(sortField)) {
-            throw new IllegalArgumentException("Invalid sort field: '" + sortField + "'. Allowed fields: " + sortFields);
-        }
-
-        return PageRequest.of(page, size, direct, sortField);
-    }
-
-    /**
      * Returns a diagnostic representation containing populated search and pagination fields.
      *
      * @return a string representation of this request
      */
     @Override
-    public @NonNull String toString() {
+    public String toString() {
         return "GeneSearchRequest[" + fieldsToString() +
                 ',' +
-                PaginationToString(page(), size(), sort(), direction()) +
+                paginationToString(page(), size(), sort(), direction()) +
                 "]";
     }
 
@@ -198,6 +173,25 @@ public record GeneSearchRequest(
             s = s.substring(0, s.length() - 1);
         }
         return s + "]";
+    }
+
+    private static String fieldToString(String fieldName, Object value) {
+        if (value == null || value instanceof List<?> list && list.isEmpty()) {
+            return "";
+        }
+        return fieldName + "=" + value + ", ";
+    }
+
+    private static String paginationToString(Integer page, Integer size, String sort, String direction) {
+        String fields = fieldToString("page", page)
+                + fieldToString("size", size)
+                + fieldToString("sort", sort)
+                + fieldToString("direction", direction);
+        var formatted = fields.trim();
+        if (formatted.endsWith(",")) {
+            formatted = formatted.substring(0, formatted.length() - 1);
+        }
+        return "Pagination=[" + formatted + "]";
     }
 
     /**
@@ -273,5 +267,11 @@ public record GeneSearchRequest(
                 organism(), taxid(), lineage(), lengthMin(), lengthMax(), molecularWeightMin(), molecularWeightMax(),
                 evidenceLevels(), keywords(), goTermId(), goAspect(), featureType(), crossRefSource(), page(), size(),
                 sort(), direction());
+    }
+
+    private static <T> boolean listEquals(List<T> first, List<T> second) {
+        if (first == second) return true;
+        if (first == null || second == null) return false;
+        return new java.util.HashSet<>(first).equals(new java.util.HashSet<>(second));
     }
 }

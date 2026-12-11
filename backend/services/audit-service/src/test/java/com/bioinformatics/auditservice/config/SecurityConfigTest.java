@@ -4,7 +4,7 @@ import com.bioinformatics.auditservice.controller.AuditLogController;
 import com.bioinformatics.auditservice.dto.AuditSearchRequest;
 import com.bioinformatics.auditservice.service.AuditService;
 import com.bioinformatics.common.config.security.GatewayUserAuthenticationFilter;
-import com.bioinformatics.common.models.PagedResponse;
+import com.bioinformatics.gene.model.v1.PageResponse;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -83,7 +83,7 @@ class SecurityConfigTest {
     @ValueSource(strings = {"ADMIN", "ROLE_ADMIN"})
     void gatewayAdminCanSearchWithoutCsrfAndDoesNotCreateSession(String role) throws Exception {
         when(service.listAuditLogs(any(AuditSearchRequest.class)))
-                .thenReturn(new PagedResponse<>(List.of(), 0, 20, 0L, 0));
+                .thenReturn(new PageResponse<>(List.of(), 0, 20, 0L, 0));
 
         mvc.perform(post(AUDIT_PATH).contentType(MediaType.APPLICATION_JSON).content(SEARCH_REQUEST)
                         .header(USER_ID_HEADER, "admin")

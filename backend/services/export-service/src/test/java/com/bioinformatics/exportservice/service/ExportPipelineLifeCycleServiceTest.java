@@ -1,6 +1,6 @@
 package com.bioinformatics.exportservice.service;
 
-import com.bioinformatics.common.models.gene.GeneSearchRequest;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.exportservice.dto.ExportStatus;
 import com.bioinformatics.exportservice.entity.ExportJobExecution;
 import com.bioinformatics.exportservice.entity.ExportPipeline;

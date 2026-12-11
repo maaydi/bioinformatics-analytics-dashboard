@@ -1,7 +1,7 @@
 package com.bioinformatics.exportservice.controller;
 
-import com.bioinformatics.common.models.PagedResponse;
-import com.bioinformatics.common.models.gene.GeneSearchRequest;
+import com.bioinformatics.gene.model.v1.PageResponse;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.exportservice.batch.ExportJobExecutor;
 import com.bioinformatics.exportservice.dto.*;
 import com.bioinformatics.exportservice.entity.ExportPipeline;
@@ -94,7 +94,7 @@ class ExportPipelineControllerIntegrationTest {
                 .header(USER_ROLE_HEADER, ADMIN_ROLE)
                 .exchange()
                 .expectStatus().isOk()
-                .expectBody(new ParameterizedTypeReference<PagedResponse<ExportPipelineResponse>>() {
+                .expectBody(new ParameterizedTypeReference<PageResponse<ExportPipelineResponse>>() {
                 })
                 .consumeWith(result -> {
                     var body = result.getResponseBody();

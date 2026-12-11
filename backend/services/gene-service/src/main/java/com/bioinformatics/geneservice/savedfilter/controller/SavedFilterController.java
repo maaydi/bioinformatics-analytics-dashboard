@@ -2,8 +2,8 @@ package com.bioinformatics.geneservice.savedfilter.controller;
 
 import com.bioinformatics.common.audit.annotation.Auditable;
 import com.bioinformatics.common.config.web.CurrentUser;
-import com.bioinformatics.common.models.PagedResponse;
-import com.bioinformatics.common.models.filter.SavedFilterDto;
+import com.bioinformatics.gene.model.v1.PageResponse;
+import com.bioinformatics.gene.model.v1.SavedFilter;
 import com.bioinformatics.common.ratelimit.annotation.RateLimited;
 import com.bioinformatics.geneservice.savedfilter.dto.SavedFilterCreateRequest;
 import com.bioinformatics.geneservice.savedfilter.service.SavedFilterService;
@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.*;
 /**
  * REST controller that persists and manages user-scoped gene-search snapshots.
  *
- * <p>Saved filters allow authenticated users to store a reusable {@link com.bioinformatics.common.models.gene.GeneSearchRequest}
+ * <p>Saved filters allow authenticated users to store a reusable {@link com.bioinformatics.gene.model.v1.GeneSearchRequest}
  * under a human-readable name. The saved state can later be reloaded and re-applied to the gene search endpoints,
  * enabling repeatable analytical workflows without re-entering all filter criteria.</p>
  *
@@ -48,7 +48,7 @@ public class SavedFilterController {
      */
     @GetMapping
     @RateLimited
-    public PagedResponse<SavedFilterDto> listSavedFilters(
+    public PageResponse<SavedFilter> listSavedFilters(
             @RequestParam(defaultValue = "0") int page,
             @Min(value = 1, message = "Page size should be greater than 0")
             @Max(value = 200, message = "Page size should be lower than 201")
@@ -68,7 +68,7 @@ public class SavedFilterController {
     @PostMapping
     @Auditable(action = AuditAction.FILTER_SAVE, targetId = "#result?.id")
     @RateLimited
-    public ResponseEntity<SavedFilterDto> createSavedFilter(@Valid @RequestBody SavedFilterCreateRequest request, @CurrentUser UserPrincipal user) {
+    public ResponseEntity<SavedFilter> createSavedFilter(@Valid @RequestBody SavedFilterCreateRequest request, @CurrentUser UserPrincipal user) {
         log.info("[DASHBOARD][FILTER] Creating saved filter name={} user={}", request.name(), user.id());
         var res = service.create(request, user);
         return ResponseEntity.status(HttpStatus.CREATED).body(res);
@@ -83,7 +83,7 @@ public class SavedFilterController {
     @GetMapping("/{id}")
     @Auditable(action = AuditAction.FILTER_LOAD, targetId = "#id")
     @RateLimited
-    public ResponseEntity<SavedFilterDto> getSavedFilterById(@PathVariable Long id) {
+    public ResponseEntity<SavedFilter> getSavedFilterById(@PathVariable Long id) {
         log.info("[DASHBOARD][FILTER] Loading saved filter id={}", id);
         return service.getSavedFilterById(id)
                 .map(ResponseEntity::ok)

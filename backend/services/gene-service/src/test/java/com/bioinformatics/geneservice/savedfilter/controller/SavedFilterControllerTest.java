@@ -3,9 +3,9 @@ package com.bioinformatics.geneservice.savedfilter.controller;
 import com.bioinformatics.common.exception.AccessDeniedException;
 import com.bioinformatics.common.exception.DuplicateFilterNameException;
 import com.bioinformatics.common.exception.ResourceNotFoundException;
-import com.bioinformatics.common.models.PagedResponse;
-import com.bioinformatics.common.models.filter.SavedFilterDto;
-import com.bioinformatics.common.models.gene.GeneSearchRequest;
+import com.bioinformatics.gene.model.v1.PageResponse;
+import com.bioinformatics.gene.model.v1.SavedFilter;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.geneservice.savedfilter.dto.SavedFilterCreateRequest;
 import com.bioinformatics.geneservice.savedfilter.service.SavedFilterService;
 import com.bioinformatics.shared.models.security.UserPrincipal;
@@ -70,7 +70,7 @@ class SavedFilterControllerTest {
     }
 
     private SavedFilterCreateRequest validRequest;
-    private SavedFilterDto testFilterDto;
+    private SavedFilter testFilterDto;
 
     @BeforeEach
     void setUp() {
@@ -103,7 +103,7 @@ class SavedFilterControllerTest {
         );
         validRequest = new SavedFilterCreateRequest("My Filter", geneSearchRequest);
         // Setup test filter DTO
-        testFilterDto = new SavedFilterDto(
+        testFilterDto = new SavedFilter(
                 1L,
                 "My Filter",
                 geneSearchRequest,
@@ -117,7 +117,7 @@ class SavedFilterControllerTest {
     @WithMockUser(roles = USER_ROLE)
     void listSavedFilters_withAuthenticatedUser_returnsFilters() throws Exception {
         var filters = List.of(testFilterDto);
-        when(service.listForCurrentUser(any(UserPrincipal.class), any(Integer.class), any(Integer.class))).thenReturn(new PagedResponse<>(filters, 0, 1, 1, 1));
+        when(service.listForCurrentUser(any(UserPrincipal.class), any(Integer.class), any(Integer.class))).thenReturn(new PageResponse<>(filters, 0, 1, 1, 1));
         mockMvc.perform(get("/api/saved-filters")
                         .header(USER_ID_HEADER, "test_user")
                         .header(USER_ROLE_HEADER, USER_ROLE))
@@ -134,7 +134,7 @@ class SavedFilterControllerTest {
     @DisplayName("GET /api/saved-filters - Should list empty filters when user has none")
     @WithMockUser(roles = USER_ROLE)
     void listSavedFilters_withNoFilters_returnsEmptyList() throws Exception {
-        when(service.listForCurrentUser(any(UserPrincipal.class), any(Integer.class), any(Integer.class))).thenReturn(new PagedResponse<>(List.of(), 0, 1, 1, 1));
+        when(service.listForCurrentUser(any(UserPrincipal.class), any(Integer.class), any(Integer.class))).thenReturn(new PageResponse<>(List.of(), 0, 1, 1, 1));
         mockMvc.perform(get("/api/saved-filters")
                         .header(USER_ID_HEADER, "test_user")
                         .header(USER_ROLE_HEADER, USER_ROLE))
@@ -149,7 +149,7 @@ class SavedFilterControllerTest {
     @WithMockUser(roles = ADMIN_ROLE)
     void listSavedFilters_withAdminRole_returnsFilters() throws Exception {
         var filters = List.of(testFilterDto);
-        when(service.listForCurrentUser(any(UserPrincipal.class), any(Integer.class), any(Integer.class))).thenReturn(new PagedResponse<>(filters, 0, 1, 1, 1));
+        when(service.listForCurrentUser(any(UserPrincipal.class), any(Integer.class), any(Integer.class))).thenReturn(new PageResponse<>(filters, 0, 1, 1, 1));
         mockMvc.perform(get("/api/saved-filters")
                         .header(USER_ID_HEADER, "admin_user")
                         .header(USER_ROLE_HEADER, ADMIN_ROLE))
@@ -170,20 +170,20 @@ class SavedFilterControllerTest {
     @DisplayName("GET /api/saved-filters - Should return multiple filters ordered correctly")
     @WithMockUser(roles = USER_ROLE)
     void listSavedFilters_withMultipleFilters_returnsAll() throws Exception {
-        var filter2 = new SavedFilterDto(
+        var filter2 = new SavedFilter(
                 2L,
                 "Filter 2",
                 validRequest.filterJson(),
                 Instant.now().plusSeconds(60)
         );
-        var filter3 = new SavedFilterDto(
+        var filter3 = new SavedFilter(
                 3L,
                 "Filter 3",
                 validRequest.filterJson(),
                 Instant.now().plusSeconds(120)
         );
         var filters = List.of(testFilterDto, filter2, filter3);
-        when(service.listForCurrentUser(any(UserPrincipal.class), any(Integer.class), any(Integer.class))).thenReturn(new PagedResponse<>(filters, 0, 1, 3, 3));
+        when(service.listForCurrentUser(any(UserPrincipal.class), any(Integer.class), any(Integer.class))).thenReturn(new PageResponse<>(filters, 0, 1, 3, 3));
         mockMvc.perform(get("/api/saved-filters")
                         .header(USER_ID_HEADER, "test_user")
                         .header(USER_ROLE_HEADER, USER_ROLE))
@@ -448,7 +448,7 @@ class SavedFilterControllerTest {
     @DisplayName("GET /api/saved-filters - Should return JSON content type")
     @WithMockUser(roles = USER_ROLE)
     void listSavedFilters_shouldReturnJsonContentType() throws Exception {
-        when(service.listForCurrentUser(any(UserPrincipal.class), any(Integer.class), any(Integer.class))).thenReturn(new PagedResponse<>(List.of(testFilterDto), 0, 1, 1, 1));
+        when(service.listForCurrentUser(any(UserPrincipal.class), any(Integer.class), any(Integer.class))).thenReturn(new PageResponse<>(List.of(testFilterDto), 0, 1, 1, 1));
         mockMvc.perform(get("/api/saved-filters")
                         .header(USER_ID_HEADER, "test_user")
                         .header(USER_ROLE_HEADER, USER_ROLE)

@@ -1,8 +1,8 @@
 package com.bioinformatics.geneservice.config;
 
 import com.bioinformatics.common.config.cache.CacheRegistryProvider;
-import com.bioinformatics.common.models.PagedResponse;
-import com.bioinformatics.common.models.filter.SavedFilterDto;
+import com.bioinformatics.gene.model.v1.PageResponse;
+import com.bioinformatics.gene.model.v1.SavedFilter;
 import com.bioinformatics.gene.model.v1.ProteinSummaryDto;
 import com.bioinformatics.shared.models.cache.TypedCacheSpec;
 import org.springframework.context.annotation.Bean;
@@ -28,8 +28,8 @@ public class DashboardCacheConfig {
     @Bean
     public CacheRegistryProvider analyticsCacheProvider() {
         return () -> List.of(
-                new TypedCacheSpec(PagedResponse.class, SavedFilterDto.class, "savedFilters"),
-                new TypedCacheSpec(PagedResponse.class, ProteinSummaryDto.class, "geneList", "geneSearch", "geneList-kb", "geneSearch-kb"),
+                new TypedCacheSpec(PageResponse.class, SavedFilter.class, "savedFilters"),
+                new TypedCacheSpec(PageResponse.class, ProteinSummaryDto.class, "geneList", "geneSearch", "geneList-kb", "geneSearch-kb"),
                 new TypedCacheSpec(List.class, String.class, "geneKeywords"));
     }
 }

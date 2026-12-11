@@ -1,6 +1,6 @@
 package com.bioinformatics.exportservice.dto;
 
-import com.bioinformatics.common.models.gene.GeneSearchRequest;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 
 import java.time.Instant;
 import java.util.List;

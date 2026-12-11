@@ -4,7 +4,7 @@ import com.bioinformatics.analyticsservice.interfaces.FilteredAnalyticsService;
 import com.bioinformatics.analyticsservice.models.*;
 import com.bioinformatics.analyticsservice.models.compare.CompareRequestDto;
 import com.bioinformatics.analyticsservice.models.compare.CompareResponseDto;
-import com.bioinformatics.common.models.gene.GeneSearchRequest;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.common.providers.AbstractProviderDispatcher;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Service;

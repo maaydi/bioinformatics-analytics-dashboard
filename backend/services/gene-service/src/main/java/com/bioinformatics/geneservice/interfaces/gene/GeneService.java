@@ -1,7 +1,7 @@
 package com.bioinformatics.geneservice.interfaces.gene;
 
-import com.bioinformatics.common.models.PagedResponse;
-import com.bioinformatics.common.models.gene.GeneSearchRequest;
+import com.bioinformatics.gene.model.v1.PageResponse;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.common.providers.Provider;
 import com.bioinformatics.gene.model.v1.ProteinDetailDto;
 import com.bioinformatics.gene.model.v1.ProteinSummaryDto;
@@ -32,7 +32,7 @@ public interface GeneService extends Provider {
      * @param direction ASC or DESC ordering
      * @return paginated summary payload
      */
-    PagedResponse<ProteinSummaryDto> listGenes(int pageNumber, int size, String sort, String direction);
+    PageResponse<ProteinSummaryDto> listGenes(int pageNumber, int size, String sort, String direction);
 
     /**
      * Executes a dynamic gene search based on the supplied request.
@@ -40,7 +40,7 @@ public interface GeneService extends Provider {
      * @param request structured filter and pagination criteria
      * @return paginated result set matching the request
      */
-    PagedResponse<ProteinSummaryDto> searchGenes(GeneSearchRequest request);
+    PageResponse<ProteinSummaryDto> searchGenes(GeneSearchRequest request);
 
     /**
      * Fetches the full detail of a single protein by accession.

@@ -1,8 +1,27 @@
 package com.bioinformatics.common.models;
 
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+
 import java.util.*;
 
 public class SearchRequestUtils {
+    public static Pageable getRequestPage(
+            GeneSearchRequest request,
+            Set<String> sortFields,
+            String defaultSortField
+    ) {
+        var direction = request.direction() == null ? "asc" : request.direction();
+        var sortDirection = Sort.Direction.fromString(direction);
+        var sortField = request.sort() == null ? defaultSortField : request.sort();
+        if (!sortFields.contains(sortField)) {
+            throw new IllegalArgumentException("Invalid sort field: '" + sortField + "'. Allowed fields: " + sortFields);
+        }
+        return PageRequest.of(request.page(), request.size(), sortDirection, sortField);
+    }
+
 
     /**
      * Formats a non-null, non-empty field for diagnostic output.

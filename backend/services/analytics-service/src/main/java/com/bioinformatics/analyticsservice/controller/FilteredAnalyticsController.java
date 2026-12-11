@@ -6,7 +6,7 @@ import com.bioinformatics.analyticsservice.models.*;
 import com.bioinformatics.analyticsservice.models.compare.CompareRequestDto;
 import com.bioinformatics.analyticsservice.models.compare.CompareResponseDto;
 import com.bioinformatics.common.audit.annotation.Auditable;
-import com.bioinformatics.common.models.gene.GeneSearchRequest;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.common.ratelimit.annotation.RateLimited;
 import com.bioinformatics.shared.models.audit.AuditAction;
 import jakarta.validation.Valid;

@@ -116,10 +116,11 @@ database access is needed in producer services.
 
 ```java
 import com.bioinformatics.common.audit.annotation.Auditable;
+import com.bioinformatics.gene.model.v1.SavedFilter;
 import com.bioinformatics.shared.models.audit.AuditAction;
 
 @Auditable(action = AuditAction.FILTER_SAVE, targetId = "#result.id")
-public SavedFilterDto saveFilter(SavedFilterCreateRequest request) {
+public SavedFilter saveFilter(SavedFilterCreateRequest request) {
     // ...
 }
 ```

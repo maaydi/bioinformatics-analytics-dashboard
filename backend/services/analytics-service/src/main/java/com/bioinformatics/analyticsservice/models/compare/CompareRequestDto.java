@@ -1,6 +1,6 @@
 package com.bioinformatics.analyticsservice.models.compare;
 
-import com.bioinformatics.common.models.gene.GeneSearchRequest;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import jakarta.validation.Valid;
 
 /**

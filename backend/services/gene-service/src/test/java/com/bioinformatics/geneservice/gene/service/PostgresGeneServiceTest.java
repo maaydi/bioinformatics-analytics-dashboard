@@ -4,8 +4,9 @@ import com.bioinformatics.common.exception.ResourceNotFoundException;
 import com.bioinformatics.common.gene.entity.ProteinEntry;
 import com.bioinformatics.common.gene.mapper.GeneMapper;
 import com.bioinformatics.common.gene.service.ProteinEntryService;
-import com.bioinformatics.common.models.PagedResponse;
-import com.bioinformatics.common.models.gene.GeneSearchRequest;
+import com.bioinformatics.common.models.SearchRequestUtils;
+import com.bioinformatics.gene.model.v1.PageResponse;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.gene.model.v1.ProteinDetailDto;
 import com.bioinformatics.gene.model.v1.ProteinSummaryDto;
 import com.bioinformatics.geneservice.providers.postgres.gene.service.PostgresGeneService;
@@ -89,7 +90,7 @@ class PostgresGeneServiceTest {
         var dto = new ProteinSummaryDto(1L, "ACC", "entry", "full", "gene", "org", 123, true, 100, 200, (short) 1, List.of());
         when(mapper.toSummary(entry)).thenReturn(dto);
 
-        PagedResponse<ProteinSummaryDto> result = service.listGenes(0, 10, "id", "asc");
+        PageResponse<ProteinSummaryDto> result = service.listGenes(0, 10, "id", "asc");
 
         assertNotNull(result);
         assertEquals(1, result.content().size());
@@ -187,7 +188,7 @@ class PostgresGeneServiceTest {
     void requestPage_invalidSort_throws() {
         var request = buildRequest(null, null, null, 10, "badSort");
         var allowed = Set.of("id");
-        assertThrows(IllegalArgumentException.class, () -> request.getRequestPage(allowed, "id"));
+        assertThrows(IllegalArgumentException.class, () -> SearchRequestUtils.getRequestPage(request, allowed, "id"));
     }
 }
 
