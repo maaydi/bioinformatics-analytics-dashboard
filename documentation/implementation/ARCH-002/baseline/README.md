@@ -7,7 +7,7 @@ production-like results.
 
 The repository's Docker Compose project had only `local-redis` running when checked. PostgreSQL and the application
 services were not running. No PERF-001 import file, merge fixture, or API golden file was checked in before this P0
-work. The PERF-001 journal contains estimates and targets, not measured actuals. Do not copy its `~120+ min`
+work. The PERF-001 plan contains estimates and targets, not measured actuals. Do not copy its `~120+ min`
 estimate into the baseline as a result.
 
 | P0 item | State | Evidence still required |

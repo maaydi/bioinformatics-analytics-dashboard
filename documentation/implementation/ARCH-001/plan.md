@@ -63,7 +63,7 @@ and annotates each item with its current owner.
 14. Write integration tests for all service boundaries
 15. Write end-to-end tests (Gateway → Service → DB)
 16. Write load tests for read replica routing
-17. Update documentation and journal
+17. Update documentation and implementation plan
 
 ## Status
 
@@ -93,7 +93,7 @@ its own schema migration, consumer, persistence/search implementation, and three
 Config Server files. Targeted producer and embedded-Kafka consumer checks passed
 during implementation. This does not close Phase 8: retention, batch ingestion,
 consumer failure handling/metrics, API qualification, clean-store rollout verification
-and exclusive database credentials remain outstanding. See the dated journal entry.
+and exclusive database credentials remain outstanding.
 
 **Rate-limiting update — 2026-10-30:** `@RateLimited`, its Bucket4j aspect and the
 independent `app.rate-limiter` binding now live in `common-starter`. Dashboard,
@@ -107,7 +107,7 @@ are still required; Gateway Redis rate limits are unchanged.
 
 **Reconciliation update — 2026-11-10:** This plan was reconciled with the current
 code and with PIPE-001, ARCH-002, OPS-002 and REMOTE-001 (see the ownership table
-above and the dated journal entry). This was a documentation-only change; no
+above). This was a documentation-only change; no
 new tests were run for it. Main corrections:
 
 - The `dashboard` module no longer exists. ARCH-002 P1 moved it to
@@ -907,8 +907,7 @@ consumes gene data via Feign or Kafka and produces files asynchronously.
 
 **Goal:** Implement STRUCT-001 as an independent microservice.
 
-> **Status (2026-11-10):** Not started. The STRUCT-001 journal contains only its 2026-08-12 ticket entry, and
-> no `structure-service` module, gateway route or frontend module exists.
+> **Status (2026-11-10):** Not started; no `structure-service` module, gateway route or frontend module exists.
 
 **Rationale:** 3D protein visualization is orthogonal to the core catalog. It has external API dependencies (AlphaFold,
 PDBe) and its own caching needs.
@@ -968,8 +967,7 @@ PDBe) and its own caching needs.
 
 **Goal:** Implement NLQ-001 as an independent microservice.
 
-> **Status (2026-11-10):** Not started. The NLQ-001 journal contains only its 2026-08-12 ticket entry, and
-> no `nlq-service` module or gateway route exists.
+> **Status (2026-11-10):** Not started; no `nlq-service` module or gateway route exists.
 
 **Rationale:** LLM integration is infrastructure-heavy (external API costs, rate limiting, prompt management) and
 benefits from independent scaling.
@@ -1389,7 +1387,6 @@ Kubernetes deployment commands are documented in OPS-002.
 | Service decomposition diagram    | `documentation/implementation/ARCH-001/overview.md`        |
 | Ambiguity analysis & decisions   | `documentation/implementation/ARCH-001/analyse.md`         |
 | Implementation plan (this file)  | `documentation/implementation/ARCH-001/plan.md`            |
-| Chronological journal            | `documentation/implementation/ARCH-001/journal.md`         |
 | API Gateway routing reference    | `backend-config/api-gateway.yml` (served by Config Server) |
 | Event catalog                    | `documentation/event-catalog.md` (created by ARCH-002 P0)  |
 | Database migration strategy      | `documentation/db-migration-strategy.md` (to be created)   |

@@ -31,7 +31,7 @@ This ticket addresses all identified bottlenecks from `analyse_db_model.md`.
 1. **ID Generation** — All entities use `GenerationType.SEQUENCE` with `allocationSize = 500`
 2. **JDBC Batching** — `hibernate.jdbc.batch_size=1000`, `order_inserts=true`, `order_updates=true`,
    `batch_versioned_data=true` enabled in `application.yml`
-3. **Import throughput** — Full 570k import benchmark recorded in `journal.md`
+3. **Import throughput** — Full 570k import benchmark results and environment recorded in the implementation plan
 4. **Memory stability** — JVM heap peak recorded; target < 2 GB sustained
 5. **Aggregate refactoring** — `ProteinEntry` no longer holds `@OneToMany` for `CrossReference`, `ProteinComment`,
    `ProteinPublication`; these become unidirectional (`ManyToOne` side only)

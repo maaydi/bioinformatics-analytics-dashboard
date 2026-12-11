@@ -137,5 +137,5 @@
 ### General
 
 - [x] Code reviewed
-- [ ] Coverage ≥ 80% (JaCoCo report recorded in journal)
+- [ ] Coverage ≥ 80% (JaCoCo result recorded in this plan or a linked report)
 

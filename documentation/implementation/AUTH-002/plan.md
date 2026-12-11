@@ -27,7 +27,7 @@ All the following tasks are `not-started`.
 | P3 — Relay and Resource Servers | Backend / Platform                      | Inventory method+route+destination, streaming relay, header and cookie cleanup, Keycloak JWT/audience validation in gateway/services, removal of trust in `X-User-*`; no return to auth-service via gateway    | AC-10 and AC-11; all business APIs operate through BFF without bypass           |
 | P4 — Angular session-only       | Frontend                                | SessionService, CsrfState, credentials interceptor, guards, single-flight coordinator, 401/403 errors; removal of Bearer/refresh/sessionStorage; anonymous SSR strategy                                        | AC-02, AC-03, and AC-07; guard/interceptor browser tests                        |
 | P5 — Coordinated migration      | Architecture / Backend / Frontend / IAM | Match `(iss, sub)` and historical data, remove legacy endpoints, separate machine accounts, change Nginx/proxy dev routing, publish Config Server changes actually consumed; update API contract and consumers | AC-14; no browser emission of tokens; documented secure rollback                |
-| P6 — Approval and operations    | Security / QA / Platform                | End-to-end tests, targeted pentest, CVE reports, load/streaming, secret rotation, monitoring, canary, and restoration drill                                                                                    | All ACs validated, coverage ≥ 80%, residual risks accepted, evidence in journal |
+| P6 — Approval and operations    | Security / QA / Platform                | End-to-end tests, targeted pentest, CVE reports, load/streaming, secret rotation, monitoring, canary, and restoration drill                                                                                    | All ACs validated, coverage ≥ 80%, residual risks accepted, evidence in this plan and linked reports |
 
 **Critical dependencies:** P1 before P2; P2/P3/P4 validated together before P5. Removing Angular tokens without an
 operational BFF relay would break business APIs and is not a deployable production increment. No fallback to the browser
@@ -54,6 +54,6 @@ JWT model is allowed.
 
 ## 4. Follow-up rules
 
-Record in [journal.md](journal.md) the commands and results actually obtained, environments, versions, and test
-evidence. Do not declare a criterion validated from the single YAML example or a mocked test. Any deviation from the BFF
-model, cookie attributes, or absence of browser tokens requires an explicit architecture decision and security review.
+Record commands and results actually obtained, environments, versions, and test evidence in this plan or linked reports.
+Do not declare a criterion validated from the single YAML example or a mocked test. Any deviation from the BFF model,
+cookie attributes, or absence of browser tokens requires an explicit architecture decision and security review.

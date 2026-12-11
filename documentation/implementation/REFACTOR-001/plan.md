@@ -62,7 +62,6 @@
 
 - [x] `documentation/implementation/REFACTOR-001/overview.md` (this folder)
 - [x] `documentation/implementation/REFACTOR-001/plan.md` (this file)
-- [ ] `documentation/implementation/REFACTOR-001/journal.md` (to record commits & dates)
 
 ## How to add a new provider (quick)
 

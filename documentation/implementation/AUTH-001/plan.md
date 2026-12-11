@@ -60,7 +60,7 @@
 - [x] API contract reviewed/updated if changes required
 - [x] Domain model unaffected (no DB schema changes)
 - [x] Validation rules documented (notably password validation changes)
-- [x] Implementation journal updated (`journal.md`)
+- [x] Implementation plan updated with status and evidence
 
 ### General
 

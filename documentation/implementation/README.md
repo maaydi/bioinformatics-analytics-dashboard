@@ -1,17 +1,17 @@
-# Implementation Journals
+# Implementation Plans
 
-This folder contains per-ticket implementation artifacts, created as development progresses.
+This folder contains per-ticket implementation artifacts. Each ticket's `plan.md` is the source of truth for task status,
+acceptance evidence, verification results, coverage, and deviations.
 
 ## Workflow (from documentation/constitution.md)
 
 When starting a ticket, create a subfolder `<Ticket-ID>/` containing:
 
-| File          | Purpose                                                                     |
-|---------------|-----------------------------------------------------------------------------|
-| `overview.md` | Ticket description and acceptance criteria (copied from backlog)            |
-| `journal.md`  | Chronological log of actions: date, action taken, outcome                   |
-| `analyse.md`  | Ambiguity analysis — if any exist, add this file and wait for clarification |
-| `plan.md`     | Task breakdown with status tracking (not-started / in-progress / done)      |
+| File          | Purpose                                                                            |
+|---------------|------------------------------------------------------------------------------------|
+| `overview.md` | Ticket description and acceptance criteria (copied from backlog)                    |
+| `analyse.md`  | Ambiguity analysis — if any exist, add this file and wait for clarification         |
+| `plan.md`     | Task breakdown, status, dated verification evidence, coverage, and deviations       |
 
 ## Example structure
 
@@ -19,16 +19,13 @@ When starting a ticket, create a subfolder `<Ticket-ID>/` containing:
 documentation/implementation/
 ├── GENE-001/
 │   ├── overview.md
-│   ├── journal.md
 │   ├── plan.md
 │   └── analyse.md    ← only if ambiguities exist
 ├── IMPORT-001/
 │   ├── overview.md
-│   ├── journal.md
 │   └── plan.md
 └── AUTH-001/
     ├── overview.md
-    ├── journal.md
     └── plan.md
 ```
 

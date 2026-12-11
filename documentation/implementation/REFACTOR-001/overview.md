@@ -40,7 +40,7 @@ Goals:
   error (preferably a domain exception mapped to HTTP 400 or 404).
 - [ ] Unit tests cover dispatcher resolution logic and `ProviderFilter` behavior.
 - [ ] Integration tests demonstrate switching provider via `X-Data-Provider` header (mock provider acceptable).
-- [ ] Documentation added: `documentation/implementation/REFACTOR-001` with overview, plan, and journal.
+- [ ] Documentation added: `documentation/implementation/REFACTOR-001` with overview and plan.
 
 ## References
 

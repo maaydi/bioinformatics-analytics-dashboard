@@ -32,7 +32,8 @@ the rewritten baselines. No running database or volume is reset by this change. 
 approved current layout, with catalog in `public` until P7; physical database separation is not implemented here.
 This override supersedes historical upgrade, data-transfer, history-relocation and V22 move-migration requirements.
 Verification: 885 tests across 154 suites pass on an isolated clean reactor (zero failures/errors/skips);
-reactor packaging passes and all six service JARs contain exactly one V1 migration. See the dated journal entry.
+reactor packaging passes and all six service JARs contain exactly one V1 migration. Details and remaining limits are in
+the verification record below.
 
 | ID  | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Evidence                                                                      | Resolution                                                                                                                                                        |
 |-----|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -322,7 +323,7 @@ P9  Qualification, rollout & handover
 - [ ] P7 — Database isolation
 - [ ] P8 — Legacy removal & enforcement
 - [ ] P9 — Qualification & rollout
-- [ ] Coverage ≥ 80 % (JaCoCo) recorded in `journal.md`
+- [ ] Coverage ≥ 80 % (JaCoCo) measured and recorded in this plan or linked reports
 
 **Decision update — 2026-11-06:** D1–D4 My Decision notes are incorporated in this plan and the companion
 analysis/overview. This is a documentation update only; it does not close implementation phases or acceptance gates.
@@ -336,7 +337,7 @@ The existing gene-service move is completed across leftover scripts, Compose ref
 Public paths, migration files/history, database objects and Kafka topics are unchanged. Item 1.10 records the
 clean-install history scope; retention and deployed authorization/route qualification remain open. Item 1.9 retains
 the credential-denial, deployed-startup and missing P0 golden-file acceptance gates.
-See the journal for current verification evidence rather than treating implementation as production acceptance.
+The verification record below summarizes local evidence without treating implementation as production acceptance.
 
 **Historical update — 2026-10-30:** Item 1.8 is implemented against the existing
 `backend/dashboard` module, ahead of the full planned P-1/P0/P1 sequence.
@@ -345,8 +346,33 @@ audit-service Config Server profiles and an embedded-Kafka publisher-to-consumer
 check are present. This is partial AC-13/AC-14 evidence, not phase acceptance.
 The gene-service module/runtime rename has not occurred. Explicit feature
 auto-configuration/opt-in, credential isolation, retention, historical-data
-handoff and deployment qualification remain open. See `journal.md` for evidence
-and limits; the rollout order below remains the required acceptance gate.
+handoff and deployment qualification remain open; the rollout order below remains
+the required acceptance gate.
+
+**Verification record — 2026-12-11 (P2):**
+
+- The targeted P2.3 serialization and service test runs reported 45 executions across gene-service, audit-service,
+  analytics-service, import-service, export-service and serialization checks, with zero failures, errors or skips.
+  `git diff --check` passed.
+- `mvn -f backend/pom.xml -pl libs/gene-model-lib -am verify` and the matching compile-scope dependency-tree check
+  passed. The focused `GeneModelContractSerializationTest` run passed 6 tests; source inventory confirmed unknown-field
+  coverage for all 36 shared record types.
+- Invoking the library POM without the reactor could not resolve the internal `shared-models` prerequisite because it
+  was not installed locally. This is not a standalone-POM pass; the successful build was reactor-based.
+- Module-specific JaCoCo coverage for `gene-model-lib` was not measured. Provider and WireMock consumer contract tests
+  required by P4/P5 remain pending, as do the wider AC-9 and release qualification gates.
+
+**Coverage tracking — 2026-12-11:**
+
+| Component                                  | Target             | Current                                         | Status / remaining work                                      |
+|--------------------------------------------|--------------------|-------------------------------------------------|--------------------------------------------------------------|
+| `gene-model-lib` (shared contracts)         | ≥ 80 %              | Not measured                                    | P2 implemented; module-specific JaCoCo not configured        |
+| `gene-service` (catalog, outbox)            | ≥ 80 %              | Not measured                                    | P1 groundwork complete; catalog/outbox work pending          |
+| `import-service` (writer, ACL)               | ≥ 80 %              | Not measured                                    | Not started                                                   |
+| `analytics-service` (API-backed refresh)     | ≥ 80 %              | Not measured                                    | Not started                                                   |
+| `api-gateway` (trust filters)                | ≥ 80 %              | Not measured                                    | Not started                                                   |
+| `common-starter` (auto-config, S2S, audit)   | ≥ 80 %              | 35.2 % lines / 28.3 % branches                  | Below target; audit-package subset is 99.2 % lines / 92.6 % branches |
+| `audit-service` (consumer boundary)          | ≥ 75 % (ARCH-001)   | Not measured                                    | Embedded-Kafka contract check passed; storage/auth/retention qualification pending |
 
 ---
 
@@ -677,7 +703,7 @@ returned aggregate results in its own refresh tables/views, proven equal to the 
 ### P9 — Qualification, rollout & handover
 
 - [ ] 9.1 Full `./mvnw verify`; JaCoCo ≥ 80 % on new / changed code (merge policy, ingestion, relay, writer, consumer,
-  refresh coordinator, gateway filters); results recorded in `journal.md`; anything below 80 % is a blocker.
+  refresh coordinator, gateway filters); results recorded in this plan or linked reports; anything below 80 % is a blocker.
 - [ ] 9.2 Contract tests (provider + WireMock consumers) in CI (AC-9).
 - [ ] 9.3 Golden-file comparison of the public APIs; Playwright smoke suite (`frontend/e2e`) unchanged (AC-10).
 - [ ] 9.4 Performance: import duration ≤ baseline + 30 %; relay p95 ≤ 5 s in steady state; backlog drain time,
@@ -695,7 +721,7 @@ returned aggregate results in its own refresh tables/views, proven equal to the 
   audit consumer lag/failures and retention-job failures, import retry exhaustion, 401/403 rate on `/internal/**`.
 - [ ] 9.7 Runbooks: initial/API-triggered rebuild and failed-refresh recovery, outbox poison row, fresh database
   provisioning and schema-local V1 initialization, role / credential rotation, service-token secret rotation, audit retention.
-- [ ] 9.8 Final `journal.md` entry with evidence per AC and deferred items (Stage B → ARCH-001 Phase 10; Debezium).
+- [ ] 9.8 Final evidence summary in this plan, including evidence per AC and deferred items (Stage B → ARCH-001 Phase 10; Debezium).
 
 **Exit:** all ACs green; operational sign-off recorded.
 
@@ -746,7 +772,7 @@ returned aggregate results in its own refresh tables/views, proven equal to the 
 
 ## 8. Definition of done
 
-- [ ] P−1–P9 checked in this plan; `journal.md` has a dated entry per implementation phase.
+- [ ] P−1–P9 status, dated verification evidence, coverage and deviations are recorded in this plan or linked reports.
 - [ ] `analyse.md`, `overview.md`, `domain-model.md` and `event-catalog.md` match the implementation.
 - [ ] AC-1 … AC-14 have automated, repeatable evidence.
 - [ ] `api-contract.md` unchanged; frontend unchanged; Playwright smoke green.

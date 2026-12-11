@@ -17,7 +17,7 @@
 13. Write backend unit tests (`StructureServiceTest`, client tests)
 14. Write frontend unit tests (`StructureTabComponent`, `StructureViewerComponent`)
 15. Write integration tests (`StructureControllerIntegrationTest`)
-16. Update documentation and journal
+16. Update documentation and implementation plan
 
 ## Status
 

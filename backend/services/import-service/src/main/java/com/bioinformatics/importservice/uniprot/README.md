@@ -245,7 +245,7 @@ reconciliation):
 
 - **Spring Batch
   Documentation:** [JobExecutionDecider](https://docs.spring.io/spring-batch/reference/job.html#decidingFlows)
-- **PIPE-001 Journal:** `documentation/implementation/PIPE-001/journal.md`
+- **PIPE-001 implementation plan:** `documentation/implementation/PIPE-001/plan.md`
 - **API Contract:** `documentation/api-contract.md` (if applicable to import endpoints)
 - **Validation Rules:** `documentation/validation-rules.md` (protein data validation)
 

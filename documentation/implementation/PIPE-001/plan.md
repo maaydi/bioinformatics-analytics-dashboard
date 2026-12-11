@@ -24,7 +24,7 @@
 20. Write backend unit tests
 21. Write frontend unit tests
 22. Write integration tests
-23. Update documentation and journal
+23. Update documentation and implementation plan
 
 ## Status
 

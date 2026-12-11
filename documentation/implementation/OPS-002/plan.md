@@ -23,7 +23,7 @@
 | #  | Task                                                                                                    | Status                                        |
 |----|---------------------------------------------------------------------------------------------------------|-----------------------------------------------|
 | 1  | Analyse `docker-compose.yml`, Dockerfiles, `.env.example`, config-repo env references                   | done                                          |
-| 2  | Write `overview.md`, `plan.md`, `journal.md`                                                            | done                                          |
+| 2  | Write `overview.md` and `plan.md`                                                                        | done                                          |
 | 3  | Namespace + shared `common` ConfigMap / Secret                                                          | done                                          |
 | 4  | Data stores: `postgres`, `postgres-replica`, `redis`                                                    | done                                          |
 | 5  | Observability & messaging: `zipkin`, `zookeeper`, `kafka`, `kafka-init-topics`, `kafka-ui`              | done                                          |

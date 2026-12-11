@@ -96,14 +96,14 @@ Before writing any code, read the relevant spec documents:
 
 # Ticket Workflow
 - Read the ticket like a senior engineer.
-- Before starting to code, create a folder at `documentation/implementation/<Ticket-ID>/` and add:
+- Before starting to code, create `documentation/implementation/<Ticket-ID>/` with:
   - `overview.md` — ticket description and acceptance criteria.
-  - `journal.md` — chronological log of actions taken, with dates.
+  - `plan.md` — task breakdown, status, acceptance evidence, and dated verification results.
 - Detect ambiguities. If any exist, add `analyse.md` to present the analysis results and wait for clarification before proceeding.
 - Propose an implementation plan and break it into tasks in `plan.md`.
 - Then generate code.
-- Update `plan.md` (task status and acceptance criteria) and `journal.md` as you finish each task.
+- Update `plan.md` (task status, acceptance evidence, verification results, coverage, and deviations) as you finish each task.
 - **Unit tests are mandatory for all new code introduced by a ticket** (backend services, repositories, Angular services and components). This is a non-negotiable acceptance criterion: a ticket is NOT considered done unless unit tests are written for the new code.
-- **Code coverage must be checked and documented** after each ticket: run the coverage report (JaCoCo for backend, Jest/Karma for frontend), record the results in `journal.md`, and flag any coverage below 80% as a blocking issue before closing the ticket.
+- **Code coverage must be checked and documented** after each ticket: run the coverage report (JaCoCo for backend, Jest/Karma for frontend), record the results in `plan.md` or linked reports, and flag any coverage below 80% as a blocking issue before closing the ticket.
 
 You are expected to think like a senior reviewer, not a code autocomplete tool.

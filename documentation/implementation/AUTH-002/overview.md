@@ -823,11 +823,11 @@ impossible to prove with mocks alone.
 Coverage for new backend/frontend components must be measured and documented; **less than 80% blocks closure**, per the
 constitution. Targeted pentests cover XSS, CSRF, fixation, login CSRF, open redirect, SSRF, proxy header spoofing,
 replay, and privilege removal. Results, image versions, CVE reports, and restoration evidence are recorded in the
-journal before approval.
+implementation plan and linked reports before approval.
 
 ## 7. References and related documents
 
-- [Implementation plan](plan.md), [journal](journal.md), [catalogue](../README.md).
+- [Implementation plan](plan.md), [catalogue](../README.md).
 - [Constitution](../../constitution.md), [current API contract](../../api-contract.md), [AUTH-001](../AUTH-001/overview.md), [ARCH-001](../ARCH-001/analyse.md), [ARCH-002](../ARCH-002/plan.md).
 - [OAuth 2.0 — RFC 6749](https://www.rfc-editor.org/rfc/rfc6749), [PKCE — RFC 7636](https://www.rfc-editor.org/rfc/rfc7636), [OAuth 2.0 Security Best Current Practice — RFC 9700](https://www.rfc-editor.org/rfc/rfc9700).
 - [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html), [OIDC Back-Channel Logout](https://openid.net/specs/openid-connect-backchannel-1_0.html), [OAuth Token Revocation — RFC 7009](https://www.rfc-editor.org/rfc/rfc7009), [Problem Details — RFC 9457](https://www.rfc-editor.org/rfc/rfc9457).

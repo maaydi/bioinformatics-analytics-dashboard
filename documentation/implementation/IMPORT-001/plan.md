@@ -55,7 +55,7 @@
 - [x] API contract updated if changed
 - [x] Domain model updated if changed
 - [x] Validation rules documented
-- [x] Implementation journal updated
+- [x] Implementation plan updated with status and evidence
 
 ### General
 

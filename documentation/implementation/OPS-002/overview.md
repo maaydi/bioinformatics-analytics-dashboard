@@ -81,7 +81,8 @@ before moving to the next (Kubernetes equivalent of compose `depends_on: conditi
   `backend-config/README.md`), unless `--yes` is passed.
 - [ ] `devops/scripts/undeploy-minikube.sh` removes the stack in reverse order.
 - [ ] `docker-compose.yml` and `run-all-docker.sh` remain untouched and functional.
-- [ ] **Not validated on a live cluster in this ticket** — Minikube is not installed yet (see `journal.md`).
+- [x] Live Minikube deployment and smoke-test results are recorded in `plan.md`; authenticated workflows, real imports/exports,
+  and load testing remain untested.
 
 ## Out of Scope
 

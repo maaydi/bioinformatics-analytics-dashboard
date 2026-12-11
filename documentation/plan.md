@@ -937,7 +937,7 @@ And application.yml sets hibernate.jdbc.batch_size = 1000, order_inserts = true
 When a 570k UniProt import runs
 Then the JVM heap stays below 2 GB sustained
   and Hibernate issues batched INSERTs (verifiable via hibernate statistics or SQL logging)
-  and the full import completes in < 30 min (benchmark recorded in journal.md)
+  and the full import completes in < 30 min (benchmark results and environment recorded in the implementation plan)
   and all existing unit and integration tests pass without regression
 ```
 
@@ -1050,5 +1050,5 @@ A story is **only** considered done when:
    (`backend/src/main/resources/db/migration/V<n>__<desc>.sql`).
 9. Frontend states (loading / error / empty) are implemented (US-36).
 10. Accessibility checks (US-37) pass on changed pages.
-11. `documentation/implementation/<TICKET>/journal.md` is updated with
-    coverage numbers and any deviations from this plan.
+11. `documentation/implementation/<TICKET>/plan.md` records dated verification
+    results, coverage numbers, and any deviations from the plan.
