@@ -305,10 +305,70 @@ terminated or directory forcibly removed. Remaining copied migration resources
 were checked and contain only V1; the full clean/test verification uses an
 isolated worktree to avoid IDE writes and file locks.
 
+### 2026-12-11 — P2.3 shared gene-model-lib contracts
+
+Implemented the shared record contracts in `gene-model-lib`. `ProteinEntryUpsert`
+is a separate write DTO with ID-free child records; existing protein detail,
+summary and read-child DTO names remain unchanged. Moved `GeneSearchRequest`,
+`PageResponse` and saved-filter response data into the shared module while
+preserving their JSON field shapes, and updated the consumers. Added the
+statistics request/result aggregate set and catalog event envelope/payloads.
+Updated P2.3 status in `plan.md`; P2.4–P2.7 were pending at the time of this entry.
+
+**Verification:** targeted serialization, gene-service, audit-service,
+analytics-service, import-service and export-service tests passed (45 test
+executions across the targeted Maven runs; 0 failures/errors/skips). `git diff
+--check` passed. `mvn -f backend\pom.xml -pl libs\gene-model-lib -am verify`
+and the matching compile-scope dependency-tree check passed. Invoking the
+library POM without the reactor could not resolve its internal `shared-models`
+prerequisite, which is not installed locally. A module-specific JaCoCo
+percentage for `gene-model-lib` was not measured; its contract serialization
+tests run from `common-starter`, and the project coverage gate remains open.
+
+### 2026-12-11 — P2.4 tolerant shared records
+
+Annotated all 36 record declarations in `gene-model-lib`, including nested
+records, with `@JsonIgnoreProperties(ignoreUnknown = true)`. Documented
+`absent = keep` sparse-merge semantics on nullable fields in the write contract
+and nullable child upserts. P2.4 is complete; P2.5–P2.7 remain pending.
+
+**Verification:** a source inventory confirmed that every record declaration
+has the annotation. The focused `GeneModelContractSerializationTest` run passed
+through the common-starter reactor; `git diff --check` passed.
+
+### 2026-12-11 — P2.5 shared Feign client contracts
+
+Added the four shared OpenFeign interfaces in `gene-model-lib`, using unique
+`contextId` values and the configurable gene-service ID. The methods map to the
+P2.3 internal API paths for chunk writes (including `sourceType`), ingestion
+completion, protein detail/search, statistics, and saved-filter lookup. They
+use only the portable Spring mapping annotations allowed by D10. These are
+client contracts only; the provider controllers and service migrations remain
+in later phases.
+
+**Verification:** `mvn -f backend\pom.xml -pl libs\gene-model-lib -am verify`
+passed. The compile dependency tree confirms OpenFeign and Spring Web are
+provided dependencies of the contract module; no Spring Data/JPA dependency was
+added.
+
+### 2026-12-11 — P2.6/P2.7 topics and contract compatibility tests
+
+Added `CatalogTopics` constants for the versioned entry-change and ingestion
+completion topics. Expanded `GeneModelContractSerializationTest` to deserialize
+an unknown field for all 36 shared record types, verify the topic names, and
+compare stable JSON snapshots for search/page/saved-filter, upsert, ingestion,
+event and statistics contracts. P2 is complete; provider and consumer contract
+tests required by P4/P5 remain pending.
+
+**Verification:** the targeted serialization suite passed 6 tests with zero
+failures, errors or skips. A source/test inventory confirmed every record is
+included in the tolerant-reader test; `git diff --check` passed.
+
 ## Coverage Tracking
 
 | Component                         | Target | Current | Status      |
 |-----------------------------------|--------|---------|-------------|
+| gene-model-lib (shared contracts) | ≥ 80 % | Not measured | P2.3 implemented; module-specific JaCoCo report not configured |
 | gene-service (catalog, outbox)    | ≥ 80 % | —       | P1 groundwork complete; catalog/outbox work pending |
 | import-service (writer, ACL)      | ≥ 80 % | —       | Not started |
 | analytics-service (API-backed refresh) | ≥ 80 % | — | Not started |
@@ -316,4 +376,4 @@ isolated worktree to avoid IDE writes and file locks.
 | common-starter (auto-config, S2S, audit) | ≥ 80 % | Module 35.2 % lines (below target); audit packages 99.2 % lines / 92.6 % branches | P1 auto-config/correlation/audit implemented; S2S work remains P3 |
 | audit-service (consumer boundary) | ≥ 75 % (ARCH-001) | Not measured | Embedded-Kafka contract check passed; storage/authorization/retention qualification pending |
 
-**Last Updated:** 2026-11-16
+**Last Updated:** 2026-12-11

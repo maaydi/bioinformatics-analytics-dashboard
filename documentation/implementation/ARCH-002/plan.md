@@ -314,7 +314,7 @@ P9  Qualification, rollout & handover
 - [ ] P-1 — Pre-start refactor plan
 - [ ] P0 — Baseline & documentation alignment
 - [ ] P1 — Platform groundwork (implementation delivered; release qualification/history/parity gates remain open)
-- [ ] P2 — `gene-model-lib` v1
+- [x] P2 — `gene-model-lib` v1
 - [ ] P3 — Trust-model hardening & S2S security
 - [ ] P4 — Catalog ownership in gene-service
 - [ ] P5 — Import cutover
@@ -484,18 +484,22 @@ and golden files still match (AC-13, AC-14).
   implementation DTOs, JPA entities, repositories or auto-configuration.
 - [x] 2.2 Dependencies: `jakarta.validation-api`, `jackson-annotations`, `spring-cloud-openfeign-core` (`provided`).
   Enforcer rule: no Spring Boot starter, JPA, Hibernate or Spring Data.
-- [ ] 2.3 Shared records: `ProteinEntryUpsert` (+ child records), `IngestionChunkResult`, `IngestionCompletion`,
-  `ProteinEntrySummary`, `GeneSearchRequest` (reused search contract, unchanged JSON), `PageResponse<T>`, `SavedFilter`,
-  statistics request/result records covering all analytics aggregates, `CatalogEvent<T>`,
-  `ProteinEntryChangedPayload`, `ProteinIngestionCompletedPayload`. Inventory actual reuse before moving a type;
-  service-only records remain local.
-- [ ] 2.4 All records annotated `@JsonIgnoreProperties(ignoreUnknown = true)`; nullable fields documented as "absent =
+- [x] 2.3 Shared records: `ProteinEntryUpsert` is a new write contract, not a rename or replacement for read contract
+  `ProteinDetailDto`. Keep `ProteinDetailDto`, `ProteinSummaryDto`, and read child DTO names unchanged; do not add a
+  duplicate `ProteinEntrySummary`. The read child DTOs contain server-owned IDs, so upsert children use ID-free records
+  (`ProteinFeatureUpsert`, `GoTermUpsert`, `CrossReferenceUpsert`, `HostOrganismUpsert`, `ProteinCommentUpsert`,
+  `ProteinPublicationUpsert`); keywords remain strings. Move `GeneSearchRequest` from `common-starter` with its JSON
+  shape unchanged. `PageResponse<T>` uses the existing `PagedResponse<T>` wire fields; `SavedFilter` replaces the
+  `SavedFilterDto` contract with the same JSON fields. Add ingestion chunk/completion records, statistics request/result
+  records covering all KPI, distribution, length/weight and compare aggregates, and the catalog event envelope and
+  payload records. Service-only records remain local.
+- [x] 2.4 All records annotated `@JsonIgnoreProperties(ignoreUnknown = true)`; nullable write fields documented as "absent =
   keep" (§3.2).
-- [ ] 2.5 Feign interfaces `ProteinIngestionClient`, `ProteinEntryClient`, `ProteinStatisticsClient`, `SavedFilterClient` with
+- [x] 2.5 Feign interfaces `ProteinIngestionClient`, `ProteinEntryClient`, `ProteinStatisticsClient`, `SavedFilterClient` with
   `@FeignClient(name = "${catalog.client.service-id:gene-service}", contextId = …)`; only `@GetMapping` / `@PostMapping` /
   `@PathVariable` / `@RequestBody` / `@RequestParam` (D10).
-- [ ] 2.6 `CatalogTopics` constants.
-- [ ] 2.7 Tests: tolerant-reader test per record (unknown field), JSON snapshot tests guarding additive-only evolution.
+- [x] 2.6 `CatalogTopics` constants.
+- [x] 2.7 Tests: tolerant-reader test per record (unknown field), JSON snapshot tests guarding additive-only evolution.
 
 **Exit:** the module builds standalone; dependency tree verified; unit part of AC-9 green.
 
