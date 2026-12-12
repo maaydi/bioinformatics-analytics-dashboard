@@ -1,7 +1,8 @@
 package com.bioinformatics.analyticsservice.config;
 
 import com.bioinformatics.common.config.security.GatewayUserAuthenticationFilter;
-import lombok.RequiredArgsConstructor;
+import com.bioinformatics.common.config.security.ResourceServerSecurityConfigurer;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -11,8 +12,8 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 /**
  * Spring Security configuration.
@@ -28,13 +29,19 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
-@RequiredArgsConstructor
 public class SecurityConfig {
 
-    private final GatewayUserAuthenticationFilter gatewayUserAuthenticationFilter;
-
+    /**
+     * Builds the stateless security chain for the analytics service.
+     *
+     * @param http HTTP security configuration
+     * @param jwtDecoder decoder used to validate bearer tokens
+     * @param headerAuthenticationFilter optional gateway header-authentication fallback filter
+     * @return configured security filter chain
+     */
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtDecoder jwtDecoder,
+                                                   ObjectProvider<GatewayUserAuthenticationFilter> headerAuthenticationFilter) {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -42,8 +49,9 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/api/v1/analytics/**").authenticated()
                         .anyRequest().authenticated()
-                )
-                .addFilterBefore(gatewayUserAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                );
+
+        ResourceServerSecurityConfigurer.configure(http, jwtDecoder, headerAuthenticationFilter);
 
         return http.build();
     }

@@ -1,9 +1,11 @@
 package com.bioinformatics.authservice.config;
 
 import com.bioinformatics.common.config.security.GatewayUserAuthenticationFilter;
-import lombok.RequiredArgsConstructor;
+import com.bioinformatics.common.config.security.ResourceServerSecurityConfigurer;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -14,8 +16,10 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 
 /**
  * Auth service-specific security rules.
@@ -23,26 +27,53 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
-@RequiredArgsConstructor
 public class SecurityConfig {
-    private final GatewayUserAuthenticationFilter gatewayUserAuthenticationFilter;
 
+    /**
+     * Public chain for the unauthenticated auth endpoints (login and token refresh).
+     *
+     * <p>These endpoints must be reachable without a bearer token, so they are isolated into a
+     * dedicated, higher-priority chain that permits all requests matching the login/refresh paths.
+     *
+     * @param http HTTP security configuration
+     * @return security filter chain for public auth endpoints
+     */
     @Bean
-    public SecurityFilterChain securityFilterChain(final HttpSecurity http) {
+    @Order(1)
+    public SecurityFilterChain publicAuthFilterChain(HttpSecurity http) {
+        var paths = PathPatternRequestMatcher.withDefaults();
+        return http
+                .securityMatcher(new OrRequestMatcher(paths.matcher(HttpMethod.POST, "/api/v1/auth/login"),
+                        paths.matcher(HttpMethod.POST, "/api/v1/auth/refresh")))
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+                .build();
+    }
+
+    /**
+     * Default stateless security chain for the auth service.
+     *
+     * @param http HTTP security configuration
+     * @param jwtDecoder decoder used to validate bearer tokens
+     * @param headerAuthenticationFilter optional gateway header-authentication fallback filter
+     * @return configured security filter chain
+     */
+    @Bean
+    public SecurityFilterChain securityFilterChain(final HttpSecurity http, JwtDecoder jwtDecoder,
+                                                   ObjectProvider<GatewayUserAuthenticationFilter> headerAuthenticationFilter) {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST,
-                                "/api/v1/auth/login",
-                                "/api/v1/auth/refresh").permitAll()
                         .requestMatchers(
                                 "/actuator/health",
                                 "/actuator/health/**",
                                 "/actuator/info").permitAll()
                         .anyRequest().authenticated()
-                )
-                .addFilterBefore(gatewayUserAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                );
+
+        ResourceServerSecurityConfigurer.configure(http, jwtDecoder, headerAuthenticationFilter);
 
         return http.build();
     }
@@ -57,4 +88,3 @@ public class SecurityConfig {
         return config.getAuthenticationManager();
     }
 }
-
