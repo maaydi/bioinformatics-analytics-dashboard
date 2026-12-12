@@ -533,7 +533,10 @@ and golden files still match (AC-13, AC-14).
 
 **Goal:** no service trusts caller-supplied identity headers; `/internal/**` is private and scoped.
 
-- [ ] 3.1 Gateway: global pre-filter stripping inbound `X-User-*` and internal headers on **every** route (F6-b).
+- [x] 3.1 Gateway: global pre-filter stripping inbound `X-User-*` and internal headers on **every** route (F6-b).
+  Verified 2026-12-12: the filter removes `X-User-*`, `X-Internal-*` and `X-Service-*` case-insensitively before JWT
+  processing. Gateway route tests cover public and protected requests, repeated headers, and preservation of
+  JWT-derived identity, bearer authorization, `X-Correlation-Id` and `X-Data-Provider`.
 - [ ] 3.2 Gateway: replace `path::contains` with exact method + path matching for public endpoints (F6-a); regression
   test for `POST /api/genes/x/auth/login`.
 - [ ] 3.3 Gateway: `discovery.locator.enabled: false`; explicit deny route for `/internal/**` and `/{service-id}/**` →
