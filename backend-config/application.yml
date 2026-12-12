@@ -52,6 +52,9 @@ spring:
 
 # ── Application: JWT (shared) ────────────────────────────────────────────────
 app:
+  security:
+    header-auth:
+      enabled: ${APP_SECURITY_HEADER_AUTH_ENABLED:true}
   rate-limiter:
     enabled: ${APP_RATE_LIMITER_ENABLED:true}
     global:
@@ -61,13 +64,19 @@ app:
       seconds: ${APP_RATE_LIMITER_GLOBAL_SECONDS:60}
 
   jwt:
-    secret: ${APP_JWT_SECRET:CHANGE_ME_IN_ALL_ENVIRONMENTS}
+    secret: ${APP_JWT_SECRET}
     issuer: bioinformatics-auth
     audience: bioinformatics-dashboard-clients
     access-token-expiry-seconds: ${APP_JWT_ACCESS_TOKEN_EXPIRY_SECONDS:3600}
     refresh-token-expiry-seconds: ${APP_JWT_REFRESH_TOKEN_EXPIRY_SECONDS:604800}
     service-token-expiry-seconds: 300
     key-bytes-len: 32
+
+common:
+  jwt:
+    secret: ${app.jwt.secret}
+    issuer: ${app.jwt.issuer}
+    audience: ${app.jwt.audience}
 
 # ── Logging ──────────────────────────────────────────────────────────────────
 logging:
