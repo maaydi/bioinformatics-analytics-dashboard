@@ -155,7 +155,7 @@ class ImportControllerIntegrationTest {
         mockMvc.perform(multipart("/api/v1/admin/import/uniprot")
                         .file(file)
                         .param("strategy", "overwrite"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -455,7 +455,7 @@ class ImportControllerIntegrationTest {
         restClient.get()
                 .uri("/api/v1/admin/import/status?page=0&size=10")
                 .exchange()
-                .expectStatus().isForbidden();
+                .expectStatus().isUnauthorized();
     }
 
     @Test
@@ -621,7 +621,7 @@ class ImportControllerIntegrationTest {
     }
 
     @Test
-    void getImportJobStatus_withoutAuthentication_returnsForbidden() {
+    void getImportJobStatus_withoutAuthentication_returnsUnauthorized() {
 
 
         var jobId = UUID.randomUUID().toString();
@@ -629,7 +629,7 @@ class ImportControllerIntegrationTest {
         restClient.get()
                 .uri("/api/v1/admin/import/status/{jobId}", jobId)
                 .exchange()
-                .expectStatus().isForbidden();
+                .expectStatus().isUnauthorized();
     }
 
     @Test

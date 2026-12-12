@@ -166,11 +166,11 @@ class ExportPipelineControllerIntegrationTest {
     }
 
     @Test
-    void listPipelines_withoutAuthentication_returnsForbidden() {
+    void listPipelines_withoutAuthentication_returnsUnauthorized() {
         restClient.get()
                 .uri("/api/v1/exports/pipelines?page=0&size=10")
                 .exchange()
-                .expectStatus().isForbidden();
+                .expectStatus().isUnauthorized();
     }
 
     @Test

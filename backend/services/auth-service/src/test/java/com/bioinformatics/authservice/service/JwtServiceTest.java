@@ -1,12 +1,18 @@
 package com.bioinformatics.authservice.service;
 
 import com.bioinformatics.authservice.config.ApplicationProperties;
+import com.bioinformatics.common.config.jwt.JwtDecoderConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 
 import java.time.Instant;
 import java.util.Collection;
@@ -50,6 +56,24 @@ class JwtServiceTest {
         assertThat(token).isNotBlank();
         assertThat(jwtService.extractUsername(token)).isEqualTo("alice");
         assertThat(jwtService.isTokenValid(token, testUser)).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {32, 48, 64})
+    void resourceServerAcceptsIssuedAccessToken(int secretLength) {
+        var secret = "x".repeat(secretLength);
+        var jwt = new ApplicationProperties.Jwt(secret, TEST_ISSUER, TEST_AUDIENCE,
+                EXPIRY_SECONDS, 86400, 2592000, KEY_BYTES_LEN);
+        var issuer = new JwtService(new ApplicationProperties(jwt, properties.token(), properties.password(),
+                properties.auditPool()));
+
+        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(JwtDecoderConfig.class))
+                .withPropertyValues("common.jwt.secret=" + secret, "common.jwt.issuer=" + TEST_ISSUER,
+                        "common.jwt.audience=" + TEST_AUDIENCE)
+                .run(context -> {
+                    var decoded = context.getBean(JwtDecoder.class).decode(issuer.generateAccessToken(testUser));
+                    assertThat(decoded.getSubject()).isEqualTo("alice");
+                });
     }
 
     @Test

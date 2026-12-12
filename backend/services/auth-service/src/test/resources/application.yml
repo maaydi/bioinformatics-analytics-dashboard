@@ -16,6 +16,10 @@ eureka:
     enabled: false
 common:
   enabled: true
+  jwt:
+    secret: ${app.jwt.secret}
+    issuer: bioinformatics-auth
+    audience: bioinformatics-dashboard-clients
   datasource:
     # Testcontainers auto-starts PostgreSQL via tc: JDBC URL (ContainerDatabaseDriver)
     primary-url: ${TEST_DB_URL:jdbc:tc:postgresql:16:///bio_test}
@@ -29,10 +33,13 @@ common:
     enabled: false
 
 app:
+  security:
+    header-auth:
+      enabled: true
   audit:
     enabled: false
   jwt:
-    secret: ${APP_JWT_SECRET:CHANGE_ME_IN_ALL_ENVIRONMENTS}
+    secret: test-signing-secret-for-jwt-32bytes
     issuer: bioinformatics-auth
     audience: bioinformatics-dashboard-clients
     access-token-expiry-seconds: ${APP_JWT_ACCESS_TOKEN_EXPIRY_SECONDS:3600}

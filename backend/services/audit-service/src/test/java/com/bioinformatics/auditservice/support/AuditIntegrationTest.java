@@ -1,8 +1,6 @@
 package com.bioinformatics.auditservice.support;
 
 import com.bioinformatics.auditservice.AuditServiceApplication;
-import com.bioinformatics.common.config.security.GatewayUserAuthenticationFilter;
-import com.bioinformatics.common.exception.GlobalExceptionHandler;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -17,7 +15,7 @@ import org.testcontainers.utility.DockerImageName;
 @SpringBootTest(classes = AuditServiceApplication.class)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import({AuditIntegrationTest.Containers.class, GatewayUserAuthenticationFilter.class, GlobalExceptionHandler.class})
+@Import(AuditIntegrationTest.Containers.class)
 public abstract class AuditIntegrationTest {
 
     @TestConfiguration(proxyBeanMethods = false)

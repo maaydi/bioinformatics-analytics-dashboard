@@ -97,7 +97,7 @@ class AuditLogControllerIntegrationTest extends AuditIntegrationTest {
 
         mvc.perform(post(AUDIT_PATH).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"page\":0,\"size\":20}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

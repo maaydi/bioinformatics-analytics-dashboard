@@ -31,8 +31,15 @@ eureka:
     enabled: false
 common:
   enabled: true
+  jwt:
+    secret: test-signing-secret-for-jwt-32bytes
+    issuer: bioinformatics-auth
+    audience: bioinformatics-dashboard-clients
 
 app:
+  security:
+    header-auth:
+      enabled: true
   legacy-catalog:
     enabled: true
   audit:

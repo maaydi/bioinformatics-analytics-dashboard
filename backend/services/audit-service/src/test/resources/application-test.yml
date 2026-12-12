@@ -26,7 +26,12 @@ eureka:
     enabled: false
 
 common:
-  enabled: false
+  kafka:
+    enabled: false
+  jwt:
+    secret: test-signing-secret-for-jwt-32bytes
+    issuer: bioinformatics-auth
+    audience: bioinformatics-dashboard-clients
 
 management:
   tracing:
@@ -40,6 +45,11 @@ logging:
     kafka: WARN
     org.springframework.security: WARN
 app:
+  audit:
+    enabled: false
+  security:
+    header-auth:
+      enabled: true
   rate-limiter:
     endpoints:
       - name: search

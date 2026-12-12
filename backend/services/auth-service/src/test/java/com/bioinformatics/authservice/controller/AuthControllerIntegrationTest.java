@@ -69,7 +69,7 @@ class AuthControllerIntegrationTest {
 
         restClient.post()
                 .uri(AUTH_BASE_URL + "/refresh")
-                .header(HttpHeaders.AUTHORIZATION, BEARER + loginResult.accessToken())
+                .header(HttpHeaders.AUTHORIZATION, BEARER + "stale-access-token")
                 .body(new RefreshRequest(loginResult.refreshToken()))
                 .exchange()
                 .expectStatus().isOk()
@@ -89,7 +89,7 @@ class AuthControllerIntegrationTest {
                 .uri("/api/auth/login")
                 .body(new LoginRequest("alice", "secret"))
                 .exchange()
-                .expectStatus().isForbidden();
+                .expectStatus().isUnauthorized();
     }
 
     @Test
@@ -113,8 +113,7 @@ class AuthControllerIntegrationTest {
 
         restClient.post()
                 .uri(AUTH_BASE_URL + "/logout")
-                .header(USER_ID_HEADER, "alice")
-                .header(USER_ROLE_HEADER, USER_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + loginResult.accessToken())
                 .exchange()
                 .expectStatus().isNoContent();
 

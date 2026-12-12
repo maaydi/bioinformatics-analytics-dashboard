@@ -22,6 +22,9 @@ spring:
       enabled: false
 
 app:
+  security:
+    header-auth:
+      enabled: true
   legacy-catalog:
     enabled: true
   audit:
@@ -82,6 +85,10 @@ logging:
 
 common:
   enabled: true
+  jwt:
+    secret: ${APP_JWT_SECRET:test-secret-key-at-least-32-characters-long}
+    issuer: bioinformatics-auth
+    audience: bioinformatics-dashboard-clients
   cache:
     enabled: false
 
