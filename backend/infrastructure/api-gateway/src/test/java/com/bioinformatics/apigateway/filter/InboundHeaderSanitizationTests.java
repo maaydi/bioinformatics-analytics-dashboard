@@ -62,10 +62,7 @@ class InboundHeaderSanitizationTests {
 
     @Test
     void retainsOnlyJwtDerivedIdentityOnProtectedRoute() {
-        var jwt = Jwts.builder().subject("verified-user")
-                .claim(AppClaims.ROLES.getClaim(), List.of("USER"))
-                .signWith(Keys.hmacShaKeyFor(SIGNING_SECRET.getBytes(StandardCharsets.UTF_8)))
-                .compact();
+        var jwt = validJwt();
 
         client.get().uri("/api/protected-test")
                 .headers(InboundHeaderSanitizationTests::setClientHeaders)
@@ -120,6 +117,76 @@ class InboundHeaderSanitizationTests {
                 .expectStatus().isUnauthorized();
     }
 
+    @Test
+    void rejectsInternalPathWithoutJwt() {
+        client.get().uri("/internal/test")
+                .exchange()
+                .expectStatus().isNotFound();
+    }
+
+    @Test
+    void rejectsInternalPathBeforeValidatingJwt() {
+        client.get().uri("/internal/test")
+                .headers(headers -> headers.setBearerAuth(validJwt()))
+                .exchange()
+                .expectStatus().isNotFound();
+    }
+
+    @Test
+    void rejectsServiceIdPathWithoutJwt() {
+        client.get().uri("/gene-service/internal/test")
+                .exchange()
+                .expectStatus().isNotFound();
+    }
+
+    @Test
+    void rejectsBareServiceIdPath() {
+        client.get().uri("/gene-service")
+                .exchange()
+                .expectStatus().isNotFound();
+    }
+
+    @Test
+    void rejectsServiceIdPathBeforeValidatingJwt() {
+        client.get().uri("/gene-service/internal/test")
+                .headers(headers -> headers.setBearerAuth(validJwt()))
+                .exchange()
+                .expectStatus().isNotFound();
+    }
+
+    @Test
+    void rejectsPrivatePathPreflight() {
+        client.options().uri("/internal/test")
+                .header(HttpHeaders.ORIGIN, "https://example.com")
+                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET")
+                .exchange()
+                .expectStatus().isNotFound();
+    }
+
+    @Test
+    void doesNotApplyPrivateDenialToApiPreflight() {
+        client.options().uri("/api/protected-test")
+                .header(HttpHeaders.ORIGIN, "https://example.com")
+                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET")
+                .exchange()
+                .expectStatus().isForbidden();
+    }
+
+    @Test
+    void doesNotBlockManagementNamespace() {
+        client.get().uri("/actuator/test/health")
+                .headers(headers -> headers.setBearerAuth(validJwt()))
+                .exchange()
+                .expectStatus().isOk();
+    }
+
+    private static String validJwt() {
+        return Jwts.builder().subject("verified-user")
+                .claim(AppClaims.ROLES.getClaim(), List.of("USER"))
+                .signWith(Keys.hmacShaKeyFor(SIGNING_SECRET.getBytes(StandardCharsets.UTF_8)))
+                .compact();
+    }
+
     private static void setClientHeaders(HttpHeaders headers) {
         headers.add("x-uSeR-id", "client-id-1");
         headers.add("X-User-Id", "client-id-2");
@@ -139,6 +206,9 @@ class InboundHeaderSanitizationTests {
             return builder.routes()
                     .route("auth-header-test", route -> route.path("/api/auth/**").uri("forward:/test/headers"))
                     .route("gene-header-test", route -> route.path("/api/genes/**").uri("forward:/test/headers"))
+                    .route("internal-deny-test", route -> route.path("/internal/**").uri("forward:/test/headers"))
+                    .route("service-id-deny-test", route -> route.path("/gene-service/**").uri("forward:/test/headers"))
+                    .route("management-test", route -> route.path("/actuator/test/**").uri("forward:/test/headers"))
                     .route("protected-header-test", route -> route.path("/api/protected-test").uri("forward:/test/headers"))
                     .build();
         }

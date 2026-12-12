@@ -542,8 +542,12 @@ and golden files still match (AC-13, AC-14).
   Verified 2026-12-12: anonymous `POST` is allowed only for the exact configured `/api/auth/login` and
   `/api/auth/refresh` paths. Regression tests reject the nested gene path, an extended login path, and non-`POST`
   access to a public path; query strings do not affect matching.
-- [ ] 3.3 Gateway: `discovery.locator.enabled: false`; explicit deny route for `/internal/**` and `/{service-id}/**` →
+- [x] 3.3 Gateway: `discovery.locator.enabled: false`; explicit deny route for `/internal/**` and `/{service-id}/**` →
   404; relay `Authorization`.
+  Verified 2026-12-12: discovery-generated routes are disabled; the highest-priority deny route and pre-JWT guard return
+  404 for internal and non-API service-prefix paths regardless of bearer token. Private preflights are rejected before
+  CORS, while `/api/**` and `/actuator/**` remain excluded; protected API routing continues to relay `Authorization`.
+  Tests also confirm the API preflight keeps its existing 403 behavior in the gateway test context.
 - [ ] 3.4 Services: authenticate users from the relayed JWT (resource server); map claims to `UserPrincipal`;
   `GatewayUserAuthenticationFilter` active only while `app.security.header-auth.enabled=true`.
 - [ ] 3.5 Service tokens: extend auth-service to issue client-credentials tokens (`sub`, `aud`, `scope`, optional
