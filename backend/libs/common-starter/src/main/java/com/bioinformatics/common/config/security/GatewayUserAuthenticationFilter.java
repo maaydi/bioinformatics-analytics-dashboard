@@ -7,11 +7,11 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
-import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
@@ -28,7 +28,7 @@ import static com.bioinformatics.shared.models.security.Constants.ROLE_PREFIX;
  * allowing downstream services to work with standard Spring Security access checks without directly
  * reading gateway-specific metadata in each controller or service.
  */
-@Component
+@ConditionalOnProperty(prefix = "app.security.header-auth", name = "enabled", havingValue = "true")
 @Slf4j
 public class GatewayUserAuthenticationFilter extends OncePerRequestFilter {
 
@@ -78,7 +78,10 @@ public class GatewayUserAuthenticationFilter extends OncePerRequestFilter {
         request.getHeaders(USER_ROLE.getHeader()).asIterator().forEachRemaining(roles::add);
         var dataProvider = request.getHeader(DATA_PROVIDER.getHeader());
 
-        if (userId != null && !userId.isBlank()) {
+        var existingAuthentication = SecurityContextHolder.getContext().getAuthentication();
+        if (existingAuthentication != null && existingAuthentication.isAuthenticated()) {
+            log.debug("[COMMON_AUTH] Existing authentication retained for path={}", servletPath);
+        } else if (userId != null && !userId.isBlank()) {
             log.debug("[COMMON_AUTH] Gateway headers resolved - userId='{}', roles={}, dataProvider='{}'",
                     userId, roles, dataProvider);
             var authentication = getAuthentication(userId, roles, dataProvider);

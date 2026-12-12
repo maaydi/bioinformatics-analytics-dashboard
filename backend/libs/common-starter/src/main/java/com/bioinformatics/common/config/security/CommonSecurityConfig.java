@@ -2,6 +2,8 @@ package com.bioinformatics.common.config.security;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.*;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
@@ -40,7 +42,8 @@ public class CommonSecurityConfig {
     @Bean
     @ConditionalOnMissingBean(SecurityFilterChain.class)
     @ConditionalOnBean(JwtDecoder.class)
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtDecoder jwtDecoder) {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtDecoder jwtDecoder,
+                                                  ObjectProvider<GatewayUserAuthenticationFilter> headerAuthenticationFilter) {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -52,14 +55,19 @@ public class CommonSecurityConfig {
                                 "/actuator/prometheus").permitAll()
                         .requestMatchers("/actuator/**").authenticated()
                         .anyRequest().authenticated()
-                )
-                .oauth2ResourceServer(oauth2 -> oauth2
-                        .jwt(jwt -> jwt
-                                .decoder(jwtDecoder)
-                                .jwtAuthenticationConverter(CustomJwtAuthenticationConverter.jwtAuthenticationConverter())
-                        )
                 );
 
+        ResourceServerSecurityConfigurer.configure(http, jwtDecoder, headerAuthenticationFilter);
+
         return http.build();
+    }
+
+    @Bean
+    @ConditionalOnBean(GatewayUserAuthenticationFilter.class)
+    public FilterRegistrationBean<GatewayUserAuthenticationFilter> gatewayUserFilterRegistration(
+            GatewayUserAuthenticationFilter filter) {
+        var registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
     }
 }

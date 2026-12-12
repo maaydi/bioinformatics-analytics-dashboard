@@ -31,15 +31,18 @@ public record CommonProperties(
     /**
      * JWT-related shared settings for services using the common starter.
      *
-     * @param secret                   shared HS256 secret
+     * @param secret                   shared HMAC signing secret
      * @param issuer                   expected JWT issuer claim
+     * @param audience                 expected JWT audience claim
      * @param accessTokenExpirySeconds access-token lifetime in seconds
      */
     public record Jwt(
-            // Shared HS256 secret (injected from Config Server / Vault).
+            // Shared HMAC signing secret (injected from Config Server / Vault).
             String secret,
             // Expected token issuer claim.
             @DefaultValue("bioinformatics-auth") String issuer,
+            // Expected token audience claim.
+            @DefaultValue("bioinformatics-dashboard-clients") String audience,
             // Access-token TTL in seconds (used only when generating tokens).
             @DefaultValue("3600") long accessTokenExpirySeconds
     ) {
