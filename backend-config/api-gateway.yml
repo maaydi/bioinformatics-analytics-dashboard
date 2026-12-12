@@ -152,8 +152,8 @@ resilience4j:
 app:
   security:
     public-endpoints:
-      - auth/login
-      - auth/refresh
+      - /api/auth/login
+      - /api/auth/refresh
 
 eureka:
   client:

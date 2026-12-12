@@ -537,8 +537,11 @@ and golden files still match (AC-13, AC-14).
   Verified 2026-12-12: the filter removes `X-User-*`, `X-Internal-*` and `X-Service-*` case-insensitively before JWT
   processing. Gateway route tests cover public and protected requests, repeated headers, and preservation of
   JWT-derived identity, bearer authorization, `X-Correlation-Id` and `X-Data-Provider`.
-- [ ] 3.2 Gateway: replace `path::contains` with exact method + path matching for public endpoints (F6-a); regression
+- [x] 3.2 Gateway: replace `path::contains` with exact method + path matching for public endpoints (F6-a); regression
   test for `POST /api/genes/x/auth/login`.
+  Verified 2026-12-12: anonymous `POST` is allowed only for the exact configured `/api/auth/login` and
+  `/api/auth/refresh` paths. Regression tests reject the nested gene path, an extended login path, and non-`POST`
+  access to a public path; query strings do not affect matching.
 - [ ] 3.3 Gateway: `discovery.locator.enabled: false`; explicit deny route for `/internal/**` and `/{service-id}/**` →
   404; relay `Authorization`.
 - [ ] 3.4 Services: authenticate users from the relayed JWT (resource server); map claims to `UserPrincipal`;

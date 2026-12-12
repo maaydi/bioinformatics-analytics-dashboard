@@ -25,7 +25,8 @@ import java.util.List;
 
 @SpringBootTest(properties = {
         "spring.cloud.config.enabled=false",
-        "app.security.public-endpoints[0]=auth/login",
+        "app.security.public-endpoints[0]=/api/auth/login",
+        "app.security.public-endpoints[1]=/api/auth/refresh",
         "app.jwt.secret=" + InboundHeaderSanitizationTests.SIGNING_SECRET,
         "app.jwt.key-bytes-len=32"
 })
@@ -91,6 +92,34 @@ class InboundHeaderSanitizationTests {
                 .expectHeader().valueEquals("X-Correlation-Id", "request-456");
     }
 
+    @Test
+    void forwardsAnonymousRefreshRequest() {
+        client.post().uri("/api/auth/refresh?source=test")
+                .exchange()
+                .expectStatus().isOk();
+    }
+
+    @Test
+    void rejectsAuthPathThatExtendsPublicLoginPath() {
+        client.post().uri("/api/auth/login/extra")
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
+    @Test
+    void rejectsNestedGenePathContainingAuthLogin() {
+        client.post().uri("/api/genes/x/auth/login")
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
+    @Test
+    void rejectsNonPostRequestToPublicPath() {
+        client.get().uri("/api/auth/login")
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
     private static void setClientHeaders(HttpHeaders headers) {
         headers.add("x-uSeR-id", "client-id-1");
         headers.add("X-User-Id", "client-id-2");
@@ -108,7 +137,8 @@ class InboundHeaderSanitizationTests {
         @Bean
         RouteLocator headerTestRoutes(RouteLocatorBuilder builder) {
             return builder.routes()
-                    .route("public-header-test", route -> route.path("/api/auth/login").uri("forward:/test/headers"))
+                    .route("auth-header-test", route -> route.path("/api/auth/**").uri("forward:/test/headers"))
+                    .route("gene-header-test", route -> route.path("/api/genes/**").uri("forward:/test/headers"))
                     .route("protected-header-test", route -> route.path("/api/protected-test").uri("forward:/test/headers"))
                     .build();
         }

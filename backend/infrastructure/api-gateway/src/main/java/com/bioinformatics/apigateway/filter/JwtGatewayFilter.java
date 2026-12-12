@@ -85,7 +85,7 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
     private boolean shouldNotFilter(final ServerHttpRequest request) {
         var path = request.getURI().getPath();
         return HttpMethod.POST.matches(request.getMethod().name())
-                && properties.security().publicEndpoints().stream().anyMatch(path::contains);
+                && properties.security().publicEndpoints().stream().anyMatch(path::equals);
     }
 
     private SecretKey getSigningKey() {
