@@ -116,6 +116,34 @@ public class AuthController {
     }
 
     /**
+     * Issues a client-credentials service token for service-to-service communication.
+     *
+     * <p>The token carries:
+     * <ul>
+     *   <li>{@code sub} — calling service ID
+     *   <li>{@code aud} — target service
+     *   <li>{@code scope} — space-delimited scope string
+     *   <li>{@code act} — optional RFC 8693 actor claim (originating user)
+     * </ul>
+     *
+     * <p>Only administrators can issue client-credentials tokens.
+     *
+     * @param request  client-credentials request body
+     * @param user     authenticated admin user
+     * @return OK (200) with the service token
+     * @throws AccessDeniedException if user is not admin
+     */
+    @PostMapping("/client-credentials")
+    @RateLimited(key = "client-credentials")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Auditable(action = AuditAction.SERVICE_TOKEN_ISSUE, targetId = "#user?.id")
+    public ResponseEntity<TokenResponse> issueClientCredentialsToken(
+            @Valid @RequestBody ClientCredentialsRequest request,
+            @CurrentUser UserPrincipal user) {
+        return ResponseEntity.ok(authService.issueClientCredentialsToken(request, user.id()));
+    }
+
+    /**
      * Updates authenticated user's password.
      *
      * <p>Requires current password for verification (defense against session hijacking).

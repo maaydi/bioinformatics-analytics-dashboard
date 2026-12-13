@@ -13,5 +13,6 @@ com.bioinformatics.common.config.web.WebClientConfig
 com.bioinformatics.common.config.web.WebMvcConfig
 com.bioinformatics.common.config.correlation.CorrelationAutoConfiguration
 com.bioinformatics.common.config.correlation.FeignCorrelationAutoConfiguration
+com.bioinformatics.common.config.security.ServiceTokenAutoConfiguration
 com.bioinformatics.common.audit.config.AuditPublisherConfig
 com.bioinformatics.common.ratelimit.config.RateLimitConfig

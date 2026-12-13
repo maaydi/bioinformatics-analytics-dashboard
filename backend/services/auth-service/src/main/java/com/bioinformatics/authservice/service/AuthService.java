@@ -258,6 +258,36 @@ public class AuthService {
     }
 
     /**
+     * Issues a client-credentials service token for service-to-service communication.
+     *
+     * <p>Unlike the admin-issued service token, this token is scoped to a specific
+     * target service and carries a {@code scope} claim. The {@code sub} claim is the
+     * calling service ID, and the {@code aud} claim is the target service.
+     *
+     * <p>Only administrators can issue client-credentials tokens.
+     *
+     * @param request  client-credentials request (clientId, audience, scope, optional actorSub)
+     * @param username authenticated admin user
+     * @return token response with the service token
+     * @throws AccessDeniedException if user is not admin
+     */
+    public TokenResponse issueClientCredentialsToken(final ClientCredentialsRequest request, final String username) {
+        var authenticatedUser = Objects.requireNonNull(currentUser(username), "Authenticated user is required");
+
+        if (!authenticatedUser.isAdmin()) {
+            log.warn("[AUTH] Client-credentials token issuance denied - not admin - username='{}'", username);
+            throw new AccessDeniedException("Only administrators can issue client-credentials tokens");
+        }
+
+        var serviceToken = jwtService.generateClientCredentialsToken(
+                request.clientId(), request.audience(), request.scope(), request.actorSub());
+        log.info("[AUTH] Client-credentials token issued - clientId='{}', audience='{}', scope='{}', actorSub='{}', expiresInSeconds={}",
+                request.clientId(), request.audience(), request.scope(), request.actorSub(),
+                properties.jwt().serviceTokenExpirySeconds());
+        return TokenResponse.serviceBearer(serviceToken, properties.jwt().serviceTokenExpirySeconds());
+    }
+
+    /**
      * Updates authenticated user's password.
      *
      * <p>Security:
@@ -374,4 +404,3 @@ public class AuthService {
                 .orElseThrow(() -> new BadCredentialsException("Invalid credentials"));
     }
 }
-

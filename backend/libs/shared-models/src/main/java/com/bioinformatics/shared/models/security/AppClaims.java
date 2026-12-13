@@ -9,6 +9,8 @@ public enum AppClaims {
     USER_ID("userId"),
     ROLES("roles"),
     TYPE("type"),
-    DATA_PROVIDER("dataProvider");
+    DATA_PROVIDER("dataProvider"),
+    SCOPE("scope"),
+    ACTOR("act");
     private final String claim;
 }

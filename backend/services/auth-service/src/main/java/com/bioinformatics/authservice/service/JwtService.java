@@ -16,6 +16,7 @@ import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -128,6 +129,52 @@ public class JwtService {
                 Map.of(AppClaims.TYPE.getClaim(), TypeClaimValue.SERVICE_TOKEN.getValue(), AppClaims.ROLES.getClaim(), roles),
                 properties.jwt().serviceTokenExpirySeconds()
         );
+    }
+
+    /**
+     * Generates a client-credentials service token for service-to-service communication.
+     *
+     * <p>Unlike the admin-issued service token, this token is scoped to a specific
+     * target service and carries a {@code scope} claim. The {@code sub} claim is the
+     * calling service ID, and the {@code aud} claim is the target service.
+     *
+     * <p>Claims:
+     * <ul>
+     *   <li>sub: calling service ID (e.g. {@code import-service})
+     *   <li>aud: target service (e.g. {@code gene-service})
+     *   <li>type: service
+     *   <li>scope: space-delimited scope string
+     *   <li>act: optional RFC 8693 actor claim ({@code {"sub": "user-id"}})
+     *   <li>exp: current time + serviceTokenExpirySeconds
+     * </ul>
+     *
+     * @param clientId the calling service identifier
+     * @param audience the target service
+     * @param scope    space-delimited scope string
+     * @param actorSub optional originating user subject (may be null)
+     * @return signed JWT service token (never logged)
+     */
+    public String generateClientCredentialsToken(final String clientId, final String audience,
+                                                 final String scope, final String actorSub) {
+        var now = Instant.now();
+        var claims = new LinkedHashMap<String, Object>();
+        claims.put(AppClaims.TYPE.getClaim(), TypeClaimValue.SERVICE_TOKEN.getValue());
+        claims.put(AppClaims.SCOPE.getClaim(), scope);
+        if (actorSub != null && !actorSub.isBlank()) {
+            claims.put(AppClaims.ACTOR.getClaim(), Map.of("sub", actorSub));
+        }
+
+        return Jwts.builder()
+                .id(UUID.randomUUID().toString())
+                .issuer(properties.jwt().issuer())
+                .subject(clientId)
+                .audience().add(audience)
+                .and()
+                .claims(claims)
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plusSeconds(properties.jwt().serviceTokenExpirySeconds())))
+                .signWith(buildSignKey())
+                .compact();
     }
 
     /**
@@ -284,4 +331,3 @@ public class JwtService {
     }
 
 }
-

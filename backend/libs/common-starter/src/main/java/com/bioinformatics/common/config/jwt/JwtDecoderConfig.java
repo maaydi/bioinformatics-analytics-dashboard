@@ -24,8 +24,10 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 
 import static com.bioinformatics.common.config.security.JwtClaimUtils.roles;
+import static com.bioinformatics.shared.models.security.AppClaims.SCOPE;
 import static com.bioinformatics.shared.models.security.AppClaims.TYPE;
 import static com.bioinformatics.shared.models.security.TypeClaimValue.ACCESS_TOKEN;
+import static com.bioinformatics.shared.models.security.TypeClaimValue.SERVICE_TOKEN;
 
 /**
  * Configures a {@link JwtDecoder} that validates incoming tokens using the
@@ -45,6 +47,7 @@ import static com.bioinformatics.shared.models.security.TypeClaimValue.ACCESS_TO
 @Slf4j
 public class JwtDecoderConfig {
 
+    private static final String INVALID_TOKEN_ERROR_CODE = "invalid_token";
     private final CommonProperties commonProperties;
 
     @Bean
@@ -66,27 +69,46 @@ public class JwtDecoderConfig {
                 .build();
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
                 JwtValidators.createDefaultWithIssuer(settings.issuer()),
-                audienceValidator(settings.audience()),
-                userAccessTokenValidator()));
+                tokenTypeValidator(settings.audience())));
         return decoder;
     }
 
-    private static OAuth2TokenValidator<Jwt> audienceValidator(String expectedAudience) {
+    /**
+     * Validates that the token is either a user access token or a service token.
+     *
+     * <p>User access tokens ({@code type=access}) must carry a non-empty roles claim
+     * and an audience containing the configured audience.
+     * Service tokens ({@code type=service}) must carry a non-empty scope claim.
+     * Both must have a non-blank subject and a non-empty audience.
+     *
+     * <p>Service-token audience validation (matching the receiving service's own name)
+     * is the responsibility of the receiving service's security chain (task 3.6).
+     */
+    private static OAuth2TokenValidator<Jwt> tokenTypeValidator(String expectedUserAudience) {
         return jwt -> {
+            var type = jwt.getClaimAsString(TYPE.getClaim());
+            if (type == null || jwt.getExpiresAt() == null || jwt.getSubject() == null || jwt.getSubject().isBlank()) {
+                return OAuth2TokenValidatorResult.failure(new OAuth2Error(INVALID_TOKEN_ERROR_CODE, "Invalid token type or missing claims", null));
+            }
             var audiences = jwt.getAudience();
-            return audiences != null && audiences.contains(expectedAudience)
-                    ? OAuth2TokenValidatorResult.success()
-                    : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Invalid JWT audience", null));
+            if (audiences == null || audiences.isEmpty()) {
+                return OAuth2TokenValidatorResult.failure(new OAuth2Error(INVALID_TOKEN_ERROR_CODE, "Missing JWT audience", null));
+            }
+            if (ACCESS_TOKEN.getValue().equals(type)) {
+                if (!audiences.contains(expectedUserAudience)) {
+                    return OAuth2TokenValidatorResult.failure(new OAuth2Error(INVALID_TOKEN_ERROR_CODE, "Invalid JWT audience", null));
+                }
+                return !roles(jwt).isEmpty()
+                        ? OAuth2TokenValidatorResult.success()
+                        : OAuth2TokenValidatorResult.failure(new OAuth2Error(INVALID_TOKEN_ERROR_CODE, "Access token missing roles", null));
+            }
+            if (SERVICE_TOKEN.getValue().equals(type)) {
+                var scope = jwt.getClaimAsString(SCOPE.getClaim());
+                return scope != null && !scope.isBlank()
+                        ? OAuth2TokenValidatorResult.success()
+                        : OAuth2TokenValidatorResult.failure(new OAuth2Error(INVALID_TOKEN_ERROR_CODE, "Service token missing scope", null));
+            }
+            return OAuth2TokenValidatorResult.failure(new OAuth2Error(INVALID_TOKEN_ERROR_CODE, "Unsupported token type: " + type, null));
         };
-    }
-
-    private static OAuth2TokenValidator<Jwt> userAccessTokenValidator() {
-        return jwt -> ACCESS_TOKEN.getValue().equals(jwt.getClaimAsString(TYPE.getClaim()))
-                && jwt.getExpiresAt() != null
-                && jwt.getSubject() != null
-                && !jwt.getSubject().isBlank()
-                && !roles(jwt).isEmpty()
-                ? OAuth2TokenValidatorResult.success()
-                : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Invalid user access token", null));
     }
 }
