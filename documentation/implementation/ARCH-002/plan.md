@@ -553,10 +553,8 @@ and golden files still match (AC-13, AC-14).
 - [x] 3.5 Service tokens: extend auth-service to issue client-credentials tokens (`sub`, `aud`, `scope`, optional
   `act`); interim HMAC minting in `common-starter` behind a property (R8). A Feign `RequestInterceptor` attaches the
   token and caches it until shortly before expiry.
-- [ ] 3.6 Gene-service `/internal/**` security chain: `typ=service` required; scopes per §3.3; user token ⇒ 403; no token ⇒
-  401.
-- [ ] 3.7 Migrate import-service `SavedFilterClient` (F7) to `GET /internal/v1/saved-filters/{id}` with `act.sub` =
-  initiating admin; gene-service checks ownership / visibility against `act.sub`.
+- [x] 3.6 Gene-service `/internal/**` security chain: `typ=service` required; scopes per §3.3; user token ⇒ 403; no token ⇒ 401.
+- [ ] 3.7 Migrate import-service `SavedFilterClient` (F7) to `GET /internal/v1/saved-filters/{id}` with `act.sub` = initiating admin; gene-service checks ownership / visibility against `act.sub`.
 - [ ] 3.8 Traceability: `audit_log.correlation_id`, `audit_log.actor_service` (Flyway + `domain-model.md`); structured
   logs carry `correlationId`, `userId`, `actor`, `serviceId`.
 - [ ] 3.9 Set `app.security.header-auth.enabled=false` in all services once every caller is migrated.

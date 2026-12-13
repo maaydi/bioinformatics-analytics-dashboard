@@ -30,7 +30,7 @@ public final class ResourceServerSecurityConfigurer {
     public static void configure(HttpSecurity http, JwtDecoder jwtDecoder,
                                  ObjectProvider<GatewayUserAuthenticationFilter> headerAuthenticationFilter) {
         var provider = new JwtAuthenticationProvider(jwtDecoder);
-        provider.setJwtAuthenticationConverter(CustomJwtAuthenticationConverter.jwtAuthenticationConverter());
+        provider.setJwtAuthenticationConverter(new TypeAwareJwtAuthenticationConverter());
         http.oauth2ResourceServer(oauth2 -> oauth2
                 .jwt(jwt -> jwt.authenticationManager(new ProviderManager(provider)))
         );

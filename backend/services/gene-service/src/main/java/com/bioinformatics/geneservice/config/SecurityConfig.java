@@ -1,11 +1,16 @@
 package com.bioinformatics.geneservice.config;
 
+import com.bioinformatics.common.config.security.AudienceValidatingJwtDecoder;
 import com.bioinformatics.common.config.security.GatewayUserAuthenticationFilter;
 import com.bioinformatics.common.config.security.ResourceServerSecurityConfigurer;
+import com.bioinformatics.common.config.security.TypeAwareJwtAuthenticationConverter;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -13,14 +18,25 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationProvider;
 import org.springframework.security.web.SecurityFilterChain;
 
+import java.util.Set;
+
 /**
- * Spring Security configuration for the dashboard application.
+ * Spring Security configuration for the gene-service.
  *
- * <p>The application uses a gateway-authenticated, stateless security model in which authenticated requests are
- * validated upstream and then authorized via role checks on controller methods. This configuration centralizes the
- * HTTP security policy and keeps the authorization matrix predictable across the dashboard API.</p>
+ * <p>Two security chains are defined:
+ * <ol>
+ *   <li><b>Internal chain</b> ({@code /internal/**}) — requires a service token ({@code type=service})
+ *       with a {@code catalog:read} or {@code catalog:write} scope. User tokens ({@code type=access})
+ *       are rejected with 403; missing tokens are rejected with 401. Header-based authentication
+ *       ({@code X-User-*}) is not accepted on internal endpoints.</li>
+ *   <li><b>Public chain</b> (all other paths) — standard user-token authentication with
+ *       optional gateway header fallback during the P3 transition.</li>
+ * </ol>
+ *
+ * <p>See ARCH-002 §3.3 (Internal API v1) and §3.5 (Trust model) for the normative design.
  */
 @Configuration
 @EnableWebSecurity
@@ -28,12 +44,60 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
     /**
-     * Builds the HTTP security chain for the dashboard API.
+     * Security chain for {@code /internal/**} endpoints.
      *
-     * @param http HTTP security builder
-     * @return configured security filter chain
+     * <p>Requires a valid service token ({@code type=service}) carrying at least one
+     * {@code catalog:*} scope. User access tokens are rejected (403) because they carry
+     * {@code ROLE_} authorities, not {@code SCOPE_catalog:*}. Missing or invalid tokens
+     * result in 401.
+     *
+     * <p>Per-endpoint scope enforcement (e.g. {@code catalog:write} for ingestion endpoints,
+     * {@code catalog:read} for read endpoints) is applied via {@code @PreAuthorize} on the
+     * controller methods (delivered in P4).
+     *
+     * @param http       HTTP security builder
+     * @param jwtDecoder JWT decoder for bearer token validation
+     * @return configured security filter chain for internal endpoints
      */
     @Bean
+    @Order(1)
+    public SecurityFilterChain internalSecurityFilterChain(HttpSecurity http, JwtDecoder jwtDecoder,
+                                                           @Value("${spring.application.name:gene-service}") String serviceName) {
+        var audienceValidatingDecoder = new AudienceValidatingJwtDecoder(jwtDecoder, Set.of(serviceName));
+        http
+                .securityMatcher("/internal/**")
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/internal/v1/protein-ingestions/**").hasAuthority("SCOPE_catalog:write")
+                        .requestMatchers("/internal/v1/**").hasAuthority("SCOPE_catalog:read")
+                )
+                .oauth2ResourceServer(oauth2 -> oauth2
+                        .jwt(jwt -> {
+                            var provider = new JwtAuthenticationProvider(audienceValidatingDecoder);
+                            provider.setJwtAuthenticationConverter(new TypeAwareJwtAuthenticationConverter());
+                            jwt.authenticationManager(new ProviderManager(provider));
+                        })
+                );
+
+        return http.build();
+    }
+
+    /**
+     * Security chain for all public ({@code /api/**}) and other endpoints.
+     *
+     * <p>Accepts user access tokens ({@code type=access}) and, during the P3 transition,
+     * gateway-supplied {@code X-User-*} headers. Service tokens are also accepted here
+     * (they carry {@code SCOPE_} authorities) but the {@code @PreAuthorize} role checks
+     * on controllers will reject them since they lack {@code ROLE_} authorities.
+     *
+     * @param http                     HTTP security builder
+     * @param jwtDecoder               JWT decoder for bearer token validation
+     * @param headerAuthenticationFilter optional gateway header-authentication fallback filter
+     * @return configured security filter chain for public endpoints
+     */
+    @Bean
+    @Order(2)
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtDecoder jwtDecoder,
                                                    ObjectProvider<GatewayUserAuthenticationFilter> headerAuthenticationFilter) {
         http
