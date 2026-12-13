@@ -68,6 +68,27 @@ P7 will provision `gene_data` directly on a fresh database and initialize the ca
 or validation-only migrations. Audit-service alone initializes `audit_log`. The SQL below is the ARCH-002 target
 blueprint (including not-yet-implemented revision/outbox/ingestion state), not the current V1 installation.
 
+### Audit event table (`audit_log.audit_event`)
+
+| Column | Type | Constraints | Description |
+|--------|------|-------------|-------------|
+| `id` | `BIGINT` | PK, default `nextval('audit_log.audit_log_seq')` | Surrogate key (pooled sequence, increment 500) |
+| `event_id` | `UUID` | NOT NULL, UNIQUE | Producer-generated event identifier; idempotency key |
+| `actor_identity` | `VARCHAR(255)` | nullable | Authenticated user ID or `UNKNOWN` |
+| `actor_type` | `VARCHAR(30)` | nullable | `USER`, `SYSTEM`, or `ANONYMOUS` |
+| `source_service` | `VARCHAR(100)` | NOT NULL | Service that produced the event (actor service) |
+| `correlation_id` | `VARCHAR(100)` | nullable | Distributed trace correlation ID (`X-Correlation-Id`) |
+| `action` | `VARCHAR(50)` | NOT NULL | Audited action (enum) |
+| `target_type` | `VARCHAR(50)` | nullable | Audited target type (enum) |
+| `target_id` | `VARCHAR(100)` | nullable | Identifier of the target resource |
+| `status` | `VARCHAR(20)` | nullable | `SUCCESS` or `FAILURE` |
+| `ip_address` | `INET` | nullable | Client IP address |
+| `metadata` | `JSONB` | nullable | Allow-listed key-value metadata (httpMethod, endpoint, etc.) |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL, default `NOW()` | Event creation timestamp |
+
+`correlation_id` and `source_service` are the traceability fields required by ARCH-002 §3.5.
+Structured logs in every service carry `correlationId`, `userId`, `actor`, and `serviceId` as MDC keys.
+
 ---
 
 ## Entity Relationship Overview

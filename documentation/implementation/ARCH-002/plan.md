@@ -2,20 +2,20 @@
 
 > **Revision history**
 >
-> | Rev | Date       | Change                                                                                                                                                                  |
-> |-----|------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-> | 1   | 2026-09-29 | First phased plan derived from `overview.md` and `analyse.md`                                                                                                           |
-> | 2   | 2026-09-29 | Review against the Q1–Q7 answers and the codebase: schema `gene_data`, merge semantics, header-trust hardening in scope, phase re-ordering, 15 review findings (§1)     |
-> | 3   | 2026-10-28 | Add pre-start dashboard → gene-service refactor and move audit package under common, preserving gene_data persistence ownership and migration history                  |
-> | 4   | 2026-10-28 | Separate producer-side common audit instrumentation, existing Kafka transport, and audit-service-owned persistence/API/retention; exclude audit data from `gene_data` |
-> | 5   | 2026-10-30 | Record completed shared audit producer migration and targeted Kafka verification; keep module rename, explicit auto-configuration, ownership/history and rollout gates open |
-> | 6   | 2026-11-06 | Apply D1–D4 My Decision: `libs/gene-model-lib`, Feign chunk writes, Kafka-triggered API-backed analytics refresh and retained transactional outbox; remove analytics CQRS/backfill requirements |
+> | Rev | Date       | Change                                                                                                                                                                                                                        |
+> |-----|------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+> | 1   | 2026-09-29 | First phased plan derived from `overview.md` and `analyse.md`                                                                                                                                                                 |
+> | 2   | 2026-09-29 | Review against the Q1–Q7 answers and the codebase: schema `gene_data`, merge semantics, header-trust hardening in scope, phase re-ordering, 15 review findings (§1)                                                           |
+> | 3   | 2026-10-28 | Add pre-start dashboard → gene-service refactor and move audit package under common, preserving gene_data persistence ownership and migration history                                                                         |
+> | 4   | 2026-10-28 | Separate producer-side common audit instrumentation, existing Kafka transport, and audit-service-owned persistence/API/retention; exclude audit data from `gene_data`                                                         |
+> | 5   | 2026-10-30 | Record completed shared audit producer migration and targeted Kafka verification; keep module rename, explicit auto-configuration, ownership/history and rollout gates open                                                   |
+> | 6   | 2026-11-06 | Apply D1–D4 My Decision: `libs/gene-model-lib`, Feign chunk writes, Kafka-triggered API-backed analytics refresh and retained transactional outbox; remove analytics CQRS/backfill requirements                               |
 > | 7   | 2026-11-06 | Implement P1 explicit feature configuration, optional infrastructure dependencies, header-free Kafka/correlation, producer opt-in and remaining gene-service rename wiring; retain deployment/history/parity acceptance gates |
-> | 8   | 2026-11-10 | Complete P0 task 0.1: record confirmed Q1–Q8 resolutions and align ARCH-002 decisions D5, D7, D9, D11–D15 with D1–D4 |
-> | 9   | 2026-11-10 | Complete P0 task 0.2: align overview acceptance criteria, decision summary and effort estimate with confirmed design |
-> | 10  | 2026-11-10 | Complete P0 task 0.3: align domain model with gene_data ownership, catalog traceability/outbox, analytics refresh state, and schema roles |
-> | 11  | 2026-11-10 | Complete P0 task 0.4: document catalog and audit event contracts, delivery semantics, ownership, and no-delete policy |
-> | 12  | 2026-11-10 | Add P0 baseline capture aids, AC-7 and merge fixtures, approved module map and operator access boundaries; record runtime-dependent blockers |
+> | 8   | 2026-11-10 | Complete P0 task 0.1: record confirmed Q1–Q8 resolutions and align ARCH-002 decisions D5, D7, D9, D11–D15 with D1–D4                                                                                                          |
+> | 9   | 2026-11-10 | Complete P0 task 0.2: align overview acceptance criteria, decision summary and effort estimate with confirmed design                                                                                                          |
+> | 10  | 2026-11-10 | Complete P0 task 0.3: align domain model with gene_data ownership, catalog traceability/outbox, analytics refresh state, and schema roles                                                                                     |
+> | 11  | 2026-11-10 | Complete P0 task 0.4: document catalog and audit event contracts, delivery semantics, ownership, and no-delete policy                                                                                                         |
+> | 12  | 2026-11-10 | Add P0 baseline capture aids, AC-7 and merge fixtures, approved module map and operator access boundaries; record runtime-dependent blockers                                                                                  |
 
 ---
 
@@ -35,48 +35,48 @@ Verification: 885 tests across 154 suites pass on an isolated clean reactor (zer
 reactor packaging passes and all six service JARs contain exactly one V1 migration. Details and remaining limits are in
 the verification record below.
 
-| ID  | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Evidence                                                                      | Resolution                                                                                                                                                        |
-|-----|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| F1  | Rev. 1 kept schema `dashboard`; the Q1 answer requires **`gene_data`** (the service will be renamed `gene-service`)                                                                                                                                                                                                                                                                                                                                                                    | Q1 answer; existing convention `export_data`                                  | Schema `gene_data` everywhere (§3.1); AC-2 updated in `overview.md`                                                                                              |
-| F2 | `entry_version` is the UniProt source version, not a technical version | `domain-model.md`; `ProteinEntry.entry_version` | `revision BIGINT` drives catalog event ordering; analytics refreshes API aggregate results, not entry events |
-| F3  | Rev. 1 removed catalog classes from `common-starter` in Phase 2, but import-service (`ProteinAggregateItemWriter`) and analytics-service (`AnalyticsProteinRepository extends ProteinEntryRepository`) still compile against them until they are migrated                                                                                                                                                                                                                              | C4, C5 in `overview.md`                                                       | Strangler order: gene-service gets its own copy in P4; the legacy package is `@Deprecated` and deleted only in **P8**, after P5 and P6                              |
-| F4  | Rev. 1 Phase 3 ingestion endpoint wrote outbox rows that were only created in Phase 4                                                                                                                                                                                                                                                                                                                                                                                                  | Rev. 1 §3.2 vs §4.1                                                           | Outbox, merge service and internal API are delivered together in **P4** (provider side), before the import cutover in **P5**                                     |
-| F5  | The Q3 answer is **merge** ("new data updates current"); rev. 1 left source precedence and empty-collection behaviour open                                                                                                                                                                                                                                                                                                                                                             | Q3, Q4 answers                                                                | Normative merge rules in §3.2: present-field last-writer-wins, additive collections, never delete, UniProt-version downgrade guard                               |
-| F6  | The Q6 answer puts header hardening **in scope**. The code shows concrete weaknesses: (a) `JwtGatewayFilter.shouldNotFilter` uses `path::contains` on POST, so any POST path containing `auth/login` bypasses JWT validation **and** forwards client-supplied `X-User-*` headers; (b) inbound `X-User-*` are never stripped on bypassed routes; (c) every service authenticates from `X-User-*` via `GatewayUserAuthenticationFilter`, so any in-network caller can impersonate a user | `JwtGatewayFilter` l.85-89; `GatewayUserAuthenticationFilter` l.52-65         | New phase **P3** + AC-11 (§3.5)                                                                                                                                  |
-| F7  | `SavedFilterClient` (import-service) calls the **public** `/api/saved-filters/{id}` and **forges** `X-User-Id` / `X-User-Role` headers                                                                                                                                                                                                                                                                                                                                                 | `SavedFilterClient` l.15-18                                                   | Replaced by `GET /internal/v1/saved-filters/{id}` with a service token carrying an `act` (actor) claim — P3                                                      |
-| F8 | Historical dashboard Flyway history was in `public`; changing its schema would have required an upgrade strategy | Earlier dashboard configuration | Superseded by the all-service fresh-install decision: no history relocation or existing-database upgrade; P7 provisions `gene_data` directly on a fresh target |
-| F9  | Disabling Kafka type headers globally (C11) would break the legacy `ViewRefreshRequestedEvent` consumer, which must keep running in shadow mode (Q7)                                                                                                                                                                                                                                                                                                                                   | `KafkaProducerConfig` l.46 `ADD_TYPE_INFO_HEADERS = true`                     | P1 binds the legacy consumer to an explicit default type **before** headers are disabled                                                                         |
-| F10 | Shadow mode needs two comparable read paths | Q7 answer; D3 My Decision | Legacy views and API-backed aggregate tables coexist behind `analytics.read-model.source`; automated parity in P6 |
-| F11 | The former CQRS design required an initial topic backfill | D3 My Decision supersedes CQRS | Initial population and recovery call the statistics API through the same refresh coordinator; no republish endpoint or protein projection |
-| F12 | AC-5 "published within 5 s (p95)" is not achievable while a 570 k-entry ingestion backlog drains                                                                                                                                                                                                                                                                                                                                                                                       | D4 (≈ 570 k events per ingestion)                                             | AC-5 latency measured in steady state; bulk ingestion measured as backlog drain time (P9)                                                                        |
-| F13 | Internal search must not be dispatched to the remote UniProt provider (REFACTOR-001 / REMOTE-001 `X-Data-Provider`), otherwise AC-7 compares against remote data                                                                                                                                                                                                                                                                                                                       | Provider dispatcher; `AppHeaders.DATA_PROVIDER`                               | `/internal/v1/protein-entries/search` always uses the local PostgreSQL catalog                                                                                   |
-| F14 | Analytics local Flyway fallback incorrectly selected `auth` | `analytics-service/src/main/resources/application.yml` | Fixed during fresh-baseline implementation (2026-11-16): local fallback is `analytics`; 7.3 is complete |
-| F15 | Shared search DTOs must retain public JSON compatibility without sharing persistence or internal implementation types | D1 My Decision | Reused `GeneSearchRequest` and cross-service contracts live in `libs/gene-model-lib`; service-specific/internal records stay local; additive changes and public JSON contract tests remain mandatory |
-| F16 | The requested change is a module refactor (`backend/dashboard` → `backend/services/gene-service`), not only a config-only service-ID change. The existing dashboard audit package mixes producer instrumentation with persistence; the target separates these concerns. | `backend/dashboard/pom.xml`; `AuditAspect.java`; `AuditService.java`; `AuditLog.java`; `AuditLogRepository.java`; `AuditAsyncConfig.java`; migrations V13–V17 | P−1 inventories the data/history handoff; P1 moves only the annotation, AOP event creation, event contract and Kafka publisher to common-starter. The new audit-service consumes the existing topic and alone owns audit persistence, search and retention (Q8, AC-13, AC-14) |
+| ID  | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Evidence                                                                                                                                                      | Resolution                                                                                                                                                                                                                                                                    |
+|-----|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| F1  | Rev. 1 kept schema `dashboard`; the Q1 answer requires **`gene_data`** (the service will be renamed `gene-service`)                                                                                                                                                                                                                                                                                                                                                                    | Q1 answer; existing convention `export_data`                                                                                                                  | Schema `gene_data` everywhere (§3.1); AC-2 updated in `overview.md`                                                                                                                                                                                                           |
+| F2  | `entry_version` is the UniProt source version, not a technical version                                                                                                                                                                                                                                                                                                                                                                                                                 | `domain-model.md`; `ProteinEntry.entry_version`                                                                                                               | `revision BIGINT` drives catalog event ordering; analytics refreshes API aggregate results, not entry events                                                                                                                                                                  |
+| F3  | Rev. 1 removed catalog classes from `common-starter` in Phase 2, but import-service (`ProteinAggregateItemWriter`) and analytics-service (`AnalyticsProteinRepository extends ProteinEntryRepository`) still compile against them until they are migrated                                                                                                                                                                                                                              | C4, C5 in `overview.md`                                                                                                                                       | Strangler order: gene-service gets its own copy in P4; the legacy package is `@Deprecated` and deleted only in **P8**, after P5 and P6                                                                                                                                        |
+| F4  | Rev. 1 Phase 3 ingestion endpoint wrote outbox rows that were only created in Phase 4                                                                                                                                                                                                                                                                                                                                                                                                  | Rev. 1 §3.2 vs §4.1                                                                                                                                           | Outbox, merge service and internal API are delivered together in **P4** (provider side), before the import cutover in **P5**                                                                                                                                                  |
+| F5  | The Q3 answer is **merge** ("new data updates current"); rev. 1 left source precedence and empty-collection behaviour open                                                                                                                                                                                                                                                                                                                                                             | Q3, Q4 answers                                                                                                                                                | Normative merge rules in §3.2: present-field last-writer-wins, additive collections, never delete, UniProt-version downgrade guard                                                                                                                                            |
+| F6  | The Q6 answer puts header hardening **in scope**. The code shows concrete weaknesses: (a) `JwtGatewayFilter.shouldNotFilter` uses `path::contains` on POST, so any POST path containing `auth/login` bypasses JWT validation **and** forwards client-supplied `X-User-*` headers; (b) inbound `X-User-*` are never stripped on bypassed routes; (c) every service authenticates from `X-User-*` via `GatewayUserAuthenticationFilter`, so any in-network caller can impersonate a user | `JwtGatewayFilter` l.85-89; `GatewayUserAuthenticationFilter` l.52-65                                                                                         | New phase **P3** + AC-11 (§3.5)                                                                                                                                                                                                                                               |
+| F7  | `SavedFilterClient` (import-service) calls the **public** `/api/saved-filters/{id}` and **forges** `X-User-Id` / `X-User-Role` headers                                                                                                                                                                                                                                                                                                                                                 | `SavedFilterClient` l.15-18                                                                                                                                   | Replaced by `GET /internal/v1/saved-filters/{id}` with a service token carrying an `act` (actor) claim — P3                                                                                                                                                                   |
+| F8  | Historical dashboard Flyway history was in `public`; changing its schema would have required an upgrade strategy                                                                                                                                                                                                                                                                                                                                                                       | Earlier dashboard configuration                                                                                                                               | Superseded by the all-service fresh-install decision: no history relocation or existing-database upgrade; P7 provisions `gene_data` directly on a fresh target                                                                                                                |
+| F9  | Disabling Kafka type headers globally (C11) would break the legacy `ViewRefreshRequestedEvent` consumer, which must keep running in shadow mode (Q7)                                                                                                                                                                                                                                                                                                                                   | `KafkaProducerConfig` l.46 `ADD_TYPE_INFO_HEADERS = true`                                                                                                     | P1 binds the legacy consumer to an explicit default type **before** headers are disabled                                                                                                                                                                                      |
+| F10 | Shadow mode needs two comparable read paths                                                                                                                                                                                                                                                                                                                                                                                                                                            | Q7 answer; D3 My Decision                                                                                                                                     | Legacy views and API-backed aggregate tables coexist behind `analytics.read-model.source`; automated parity in P6                                                                                                                                                             |
+| F11 | The former CQRS design required an initial topic backfill                                                                                                                                                                                                                                                                                                                                                                                                                              | D3 My Decision supersedes CQRS                                                                                                                                | Initial population and recovery call the statistics API through the same refresh coordinator; no republish endpoint or protein projection                                                                                                                                     |
+| F12 | AC-5 "published within 5 s (p95)" is not achievable while a 570 k-entry ingestion backlog drains                                                                                                                                                                                                                                                                                                                                                                                       | D4 (≈ 570 k events per ingestion)                                                                                                                             | AC-5 latency measured in steady state; bulk ingestion measured as backlog drain time (P9)                                                                                                                                                                                     |
+| F13 | Internal search must not be dispatched to the remote UniProt provider (REFACTOR-001 / REMOTE-001 `X-Data-Provider`), otherwise AC-7 compares against remote data                                                                                                                                                                                                                                                                                                                       | Provider dispatcher; `AppHeaders.DATA_PROVIDER`                                                                                                               | `/internal/v1/protein-entries/search` always uses the local PostgreSQL catalog                                                                                                                                                                                                |
+| F14 | Analytics local Flyway fallback incorrectly selected `auth`                                                                                                                                                                                                                                                                                                                                                                                                                            | `analytics-service/src/main/resources/application.yml`                                                                                                        | Fixed during fresh-baseline implementation (2026-11-16): local fallback is `analytics`; 7.3 is complete                                                                                                                                                                       |
+| F15 | Shared search DTOs must retain public JSON compatibility without sharing persistence or internal implementation types                                                                                                                                                                                                                                                                                                                                                                  | D1 My Decision                                                                                                                                                | Reused `GeneSearchRequest` and cross-service contracts live in `libs/gene-model-lib`; service-specific/internal records stay local; additive changes and public JSON contract tests remain mandatory                                                                          |
+| F16 | The requested change is a module refactor (`backend/dashboard` → `backend/services/gene-service`), not only a config-only service-ID change. The existing dashboard audit package mixes producer instrumentation with persistence; the target separates these concerns.                                                                                                                                                                                                                | `backend/dashboard/pom.xml`; `AuditAspect.java`; `AuditService.java`; `AuditLog.java`; `AuditLogRepository.java`; `AuditAsyncConfig.java`; migrations V13–V17 | P−1 inventories the data/history handoff; P1 moves only the annotation, AOP event creation, event contract and Kafka publisher to common-starter. The new audit-service consumes the existing topic and alone owns audit persistence, search and retention (Q8, AC-13, AC-14) |
 
 ---
 
 ## 2. Confirmed decisions (Q1–Q8)
 
-| Question | Answer                                                                                         | Applied as                                                                                                                                                                                                                                  |
-|----------|------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Q1       | Schema `gene_data` — the dashboard module/service will be moved and renamed `gene-service`    | P-1 plans the refactor; P1 moves the Maven module and runtime identity. Keep catalog schema `gene_data` and public/internal API paths stable; audit data is separately owned by audit-service (§3.1)                                         |
-| Q2       | Stage B (physical cluster split) stays in ARCH-001 Phase 10                                  | Stage A only for catalog isolation; audit-service has its own schema owner and credentials (§3.1)                                                                                                                                           |
-| Q3       | **Merge**: newer data updates existing data (light file first, detailed API later)             | Normative merge rules §3.2 — supersedes D11 "replace"                                                                                                                                                                                       |
-| Q4       | No delete — only add or merge                                                                  | No delete endpoint, no tombstones; event types `CREATED` / `UPDATED` (`DELETED` reserved, unused)                                                                                                                                           |
-| Q5 | Freshness depends on data size / hardware → configurable, default 60 s | `analytics.refresh.*` properties §3.6; default maximum scheduling delay 60 s, with API/refresh duration reported separately |
-| Q6       | Header-trust hardening **in scope** (other services rely on it; traceability)                  | New phase P3 and AC-11; the `overview.md` non-goal is removed                                                                                                                                                                               |
-| Q7       | Keep the legacy refresh in parallel until parity is proven                                     | Shadow mode with read switch (P6); legacy code removed in P8 only                                                                                                                                                                           |
+| Question | Answer                                                                                                                     | Applied as                                                                                                                                                                                                       |
+|----------|----------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Q1       | Schema `gene_data` — the dashboard module/service will be moved and renamed `gene-service`                                 | P-1 plans the refactor; P1 moves the Maven module and runtime identity. Keep catalog schema `gene_data` and public/internal API paths stable; audit data is separately owned by audit-service (§3.1)             |
+| Q2       | Stage B (physical cluster split) stays in ARCH-001 Phase 10                                                                | Stage A only for catalog isolation; audit-service has its own schema owner and credentials (§3.1)                                                                                                                |
+| Q3       | **Merge**: newer data updates existing data (light file first, detailed API later)                                         | Normative merge rules §3.2 — supersedes D11 "replace"                                                                                                                                                            |
+| Q4       | No delete — only add or merge                                                                                              | No delete endpoint, no tombstones; event types `CREATED` / `UPDATED` (`DELETED` reserved, unused)                                                                                                                |
+| Q5       | Freshness depends on data size / hardware → configurable, default 60 s                                                     | `analytics.refresh.*` properties §3.6; default maximum scheduling delay 60 s, with API/refresh duration reported separately                                                                                      |
+| Q6       | Header-trust hardening **in scope** (other services rely on it; traceability)                                              | New phase P3 and AC-11; the `overview.md` non-goal is removed                                                                                                                                                    |
+| Q7       | Keep the legacy refresh in parallel until parity is proven                                                                 | Shadow mode with read switch (P6); legacy code removed in P8 only                                                                                                                                                |
 | Q8       | Common-starter supplies shared AOP audit-event production; Kafka transports events; audit-service owns audit data and APIs | P−1/P1 define producer-only boundaries; audit-service alone owns its schema, migrations, persistence, APIs and retention. All services use fresh V1 baselines, without historical-row or Flyway-history handoff. |
 
 ### Confirmed My Decision overrides (D1–D4)
 
-| Decision | Applied as |
-|----------|------------|
-| D1 — C, shared common-use DTOs; service-specific/internal types local | `backend/libs/gene-model-lib` (the backend's `libs` folder), not `dashboard-client` or `gene-service-client`; thin provider-owned DTO/Feign contracts only |
-| D2 — A, Feign bulk upsert | Keep P4/P5: import-service parses/orchestrates and gene-service merges/persists each chunk |
-| D3 — B, adapted to the existing end-of-import refresh | Kafka ingestion completion triggers analytics to call gene-service's statistics API and save aggregate results in analytics-owned refresh tables/views. No `protein_fact`, entry-event consumer or duplicated filter specification |
-| D4 — OK, transactional outbox | Keep catalog outbox/relay, including reliable ingestion-completed publication. D5 entry-change events remain catalog contracts, but analytics does not consume them |
+| Decision                                                              | Applied as                                                                                                                                                                                                                         |
+|-----------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| D1 — C, shared common-use DTOs; service-specific/internal types local | `backend/libs/gene-model-lib` (the backend's `libs` folder), not `dashboard-client` or `gene-service-client`; thin provider-owned DTO/Feign contracts only                                                                         |
+| D2 — A, Feign bulk upsert                                             | Keep P4/P5: import-service parses/orchestrates and gene-service merges/persists each chunk                                                                                                                                         |
+| D3 — B, adapted to the existing end-of-import refresh                 | Kafka ingestion completion triggers analytics to call gene-service's statistics API and save aggregate results in analytics-owned refresh tables/views. No `protein_fact`, entry-event consumer or duplicated filter specification |
+| D4 — OK, transactional outbox                                         | Keep catalog outbox/relay, including reliable ingestion-completed publication. D5 entry-change events remain catalog contracts, but analytics does not consume them                                                                |
 
 The D3 change intentionally trades live-query independence for owner-side aggregation: cached dashboard aggregates
 remain readable during a gene-service outage, but refreshes and live filtered/compare queries require that service.
@@ -90,24 +90,25 @@ These rules are the reference for implementation and tests. Any deviation must b
 
 ### 3.1 Database ownership (Stage A)
 
-| Object                         | Target                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-|--------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Object                         | Target                                                                                                                                                                                                                                                                                                       |
+|--------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Catalog schema                 | Target `gene_data`: catalog tables, pooled sequences, FTS functions, `saved_filter`, `catalog_outbox`, `protein_ingestion` and independent gene-service Flyway history. Current fresh V1 creates catalog/saved-filter objects in `public`; P4/P7 work remains. **No audit tables, sequences or migrations.** |
-| Audit schema                   | `audit_log` (the established ARCH-001 schema name), separate from `gene_data`; audit-service alone owns audit tables, indexes, Flyway history, persistence, search and retention. Confirm its database/cluster placement in P−1. |
-| Group role                     | `gene_data_rw` (NOLOGIN): `USAGE` on `gene_data`, DML on tables, `USAGE`/`SELECT` on sequences, `EXECUTE` on functions                                                                                                                                                                                                                                                                                                                                                          |
-| Migration role                 | `gene_data_owner` (LOGIN, used only by Flyway via `spring.flyway.user`): owns every `gene_data` object                                                                                                                                                                                                                                                                                                                                                                          |
-| Runtime login                  | `gene_service_svc` (member of `gene_data_rw`; replace the transitional `dashboard_svc` at P7). No other service receives catalog privileges                                                                                                                                                                                                                                                                                                                                      |
-| Audit roles                    | `audit_service_owner` (Flyway only) and `audit_service_svc` (runtime), scoped to the audit schema only; no producer, common-starter consumer or audit-service role receives `gene_data` privileges. |
-| Other services                 | `analytics_svc` → `analytics`; `import_svc` → `import_batch`; `auth_svc` → `auth`; `export_svc` → `export_data`. No privilege on `gene_data` or the audit schema. |
-| `public` schema                | `REVOKE ALL ON SCHEMA public FROM PUBLIC`; `REVOKE ALL ON DATABASE … FROM PUBLIC`; explicit per-role `CONNECT`                                                                                                                                                                                                                                                                                                                                                                  |
-| Default privileges             | `ALTER DEFAULT PRIVILEGES FOR ROLE gene_data_owner IN SCHEMA gene_data GRANT … TO gene_data_rw`, so future tables are covered                                                                                                                                                                                                                                                                                                                                                   |
-| Replica                        | Physical replication copies roles and grants; `gene_service_svc` is read-only there by nature                                                                                                                                                                                                                                                                                                                                                                                   |
-| Hibernate                      | `hibernate.default_schema: gene_data` (same pattern as the other services)                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Flyway history (supersedes F8) | Fresh schema-local histories only. Do not relocate `public.flyway_schema_history`, baseline/repair an existing database or preserve removed audit versions for validation. |
-| P7 schema initialization       | Initialize `gene_data` directly on a fresh database after P6 parity sign-off; update mappings, dependent queries and the baseline together. No V22 table move or historical upgrade path. |
-| Removed obsolete objects       | Gene V1 does not create audit, auth, import-job, materialized-view or refresh-log objects. Analytics V1 owns its views and refresh log; the old create-then-drop migrations are removed. |
+| Audit schema                   | `audit_log` (the established ARCH-001 schema name), separate from `gene_data`; audit-service alone owns audit tables, indexes, Flyway history, persistence, search and retention. Confirm its database/cluster placement in P−1.                                                                             |
+| Group role                     | `gene_data_rw` (NOLOGIN): `USAGE` on `gene_data`, DML on tables, `USAGE`/`SELECT` on sequences, `EXECUTE` on functions                                                                                                                                                                                       |
+| Migration role                 | `gene_data_owner` (LOGIN, used only by Flyway via `spring.flyway.user`): owns every `gene_data` object                                                                                                                                                                                                       |
+| Runtime login                  | `gene_service_svc` (member of `gene_data_rw`; replace the transitional `dashboard_svc` at P7). No other service receives catalog privileges                                                                                                                                                                  |
+| Audit roles                    | `audit_service_owner` (Flyway only) and `audit_service_svc` (runtime), scoped to the audit schema only; no producer, common-starter consumer or audit-service role receives `gene_data` privileges.                                                                                                          |
+| Other services                 | `analytics_svc` → `analytics`; `import_svc` → `import_batch`; `auth_svc` → `auth`; `export_svc` → `export_data`. No privilege on `gene_data` or the audit schema.                                                                                                                                            |
+| `public` schema                | `REVOKE ALL ON SCHEMA public FROM PUBLIC`; `REVOKE ALL ON DATABASE … FROM PUBLIC`; explicit per-role `CONNECT`                                                                                                                                                                                               |
+| Default privileges             | `ALTER DEFAULT PRIVILEGES FOR ROLE gene_data_owner IN SCHEMA gene_data GRANT … TO gene_data_rw`, so future tables are covered                                                                                                                                                                                |
+| Replica                        | Physical replication copies roles and grants; `gene_service_svc` is read-only there by nature                                                                                                                                                                                                                |
+| Hibernate                      | `hibernate.default_schema: gene_data` (same pattern as the other services)                                                                                                                                                                                                                                   |
+| Flyway history (supersedes F8) | Fresh schema-local histories only. Do not relocate `public.flyway_schema_history`, baseline/repair an existing database or preserve removed audit versions for validation.                                                                                                                                   |
+| P7 schema initialization       | Initialize `gene_data` directly on a fresh database after P6 parity sign-off; update mappings, dependent queries and the baseline together. No V22 table move or historical upgrade path.                                                                                                                    |
+| Removed obsolete objects       | Gene V1 does not create audit, auth, import-job, materialized-view or refresh-log objects. Analytics V1 owns its views and refresh log; the old create-then-drop migrations are removed.                                                                                                                     |
 
-All-service persistence history (decision 2026-11-16): initialize empty service schemas from their independent V1 scripts.
+All-service persistence history (decision 2026-11-16): initialize empty service schemas from their independent V1
+scripts.
 There is no historical row transfer/archive/purge, Flyway-history relocation or old-version validation requirement.
 Gene-service's old audit scripts are removed. Never run two services' migration chains against the same history.
 Use fresh databases explicitly; the baseline reset does not delete live records or Docker volumes.
@@ -122,7 +123,7 @@ Use fresh databases explicitly; the baseline reset does not delete live records 
 | Staleness guard                 | If the incoming UniProt `entry_version` is present **and lower** than the stored one, the entry is a no-op counted as `stale`. Equal version ⇒ merge (enrichment of the same UniProt release)                                                                                      |
 | Child collections               | **Additive**: each incoming child is matched by natural key; match ⇒ scalar merge rules; no match ⇒ insert. Absent or empty collection ⇒ no change. Nothing is ever deleted                                                                                                        |
 | Natural keys                    | keyword: `keyword_id` (else normalized name) · GO term: `go_id` · cross reference: (`database`, `ref_id`) · host organism: `taxon_id` · feature: (`type`, `begin`, `end`, `description`) · comment: (`type`, text hash) · publication: PubMed ID, else DOI, else citation hash     |
-| Material change detection | Merge compares before/after. Change ⇒ `revision = revision + 1`, `updated_at`, `last_ingestion_id`, one entry-change outbox event. No change ⇒ no entry write/event; ingestion completion still emits its marker |
+| Material change detection       | Merge compares before/after. Change ⇒ `revision = revision + 1`, `updated_at`, `last_ingestion_id`, one entry-change outbox event. No change ⇒ no entry write/event; ingestion completion still emits its marker                                                                   |
 | Idempotency                     | By construction: re-applying the same payload is a no-op. No request-level dedup table is needed. Chunk retries and job restarts are safe (AC-4)                                                                                                                                   |
 | Concurrency                     | One transaction per chunk; existing rows loaded with `SELECT … FOR UPDATE` **ordered by accession** (deadlock-free); children fetched in batch (no N+1); new entries use the PERF-001 sequence / batch-insert path                                                                 |
 | Delete                          | Not supported (Q4). No endpoint, no tombstone                                                                                                                                                                                                                                      |
@@ -130,14 +131,14 @@ Use fresh databases explicitly; the baseline reset does not delete live records 
 
 ### 3.3 Internal API v1 (`gene-service`, never routed by the gateway)
 
-| Method & path                                                   | Scope            | Purpose                                                                                                             |
-|-----------------------------------------------------------------|------------------|---------------------------------------------------------------------------------------------------------------------|
-| `POST /internal/v1/protein-ingestions/{ingestionId}/entries`    | `catalog:write`  | Merge one chunk; the first call registers the ingestion. Returns chunk counters and rejected items                  |
-| `POST /internal/v1/protein-ingestions/{ingestionId}/completion` | `catalog:write`  | Idempotent; marks the ingestion completed, writes the completion outbox event, evicts gene-service caches after commit |
-| `GET /internal/v1/protein-entries/{accession}`                  | `catalog:read`   | Single entry read (AC-8 probe; export-service later)                                                                |
-| `POST /internal/v1/protein-entries/search` | `catalog:read` | Paged search on the **local** catalog only (F13); AC-7 reference counts |
-| `POST /internal/v1/protein-entries/statistics` | `catalog:read` | Owner-side aggregate results for refresh, filtered analytics and compare; shared search criteria, local catalog only |
-| `GET /internal/v1/saved-filters/{id}`                           | `catalog:read`   | Replaces the forged-header call (F7); ownership checked against the token `act.sub`                                 |
+| Method & path                                                   | Scope           | Purpose                                                                                                                |
+|-----------------------------------------------------------------|-----------------|------------------------------------------------------------------------------------------------------------------------|
+| `POST /internal/v1/protein-ingestions/{ingestionId}/entries`    | `catalog:write` | Merge one chunk; the first call registers the ingestion. Returns chunk counters and rejected items                     |
+| `POST /internal/v1/protein-ingestions/{ingestionId}/completion` | `catalog:write` | Idempotent; marks the ingestion completed, writes the completion outbox event, evicts gene-service caches after commit |
+| `GET /internal/v1/protein-entries/{accession}`                  | `catalog:read`  | Single entry read (AC-8 probe; export-service later)                                                                   |
+| `POST /internal/v1/protein-entries/search`                      | `catalog:read`  | Paged search on the **local** catalog only (F13); AC-7 reference counts                                                |
+| `POST /internal/v1/protein-entries/statistics`                  | `catalog:read`  | Owner-side aggregate results for refresh, filtered analytics and compare; shared search criteria, local catalog only   |
+| `GET /internal/v1/saved-filters/{id}`                           | `catalog:read`  | Replaces the forged-header call (F7); ownership checked against the token `act.sub`                                    |
 
 Rules: reused cross-service request/response records live in `backend/libs/gene-model-lib`; service-specific/internal
 records remain in their service. Controllers do not implement the Feign interfaces;
@@ -169,15 +170,15 @@ completion calls create no additional marker. Ordering between the two topics is
 
 ### 3.5 Trust model (Q6, D9) — new AC-11
 
-| Layer                | Rule                                                                                                                                                                                                                                                      |
-|----------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Gateway ingress      | Always strip inbound `X-User-*` (and any other internal header) **before** routing, on every route including public ones                                                                                                                                  |
-| Public endpoints     | Exact `method + path` matching (no `contains`), declared in configuration                                                                                                                                                                                 |
-| Routing              | `discovery.locator.enabled: false`; only explicit `/api/**` routes; explicit deny for `/internal/**` and `/{service-id}/**` ⇒ 404                                                                                                                         |
-| Identity to services | The gateway relays the validated `Authorization` bearer token. Services authenticate with the resource server (`CommonSecurityConfig` / `JwtDecoderConfig`) and build `UserPrincipal` from claims. `X-User-*` become informational only, then are removed |
-| Transition switch    | `app.security.header-auth.enabled` (`true` during the P3 rollout, `false` at P3 exit); removed in P8                                                                                                                                                      |
-| Service-to-service   | Service JWT: `typ=service`, `sub=<service-id>`, `aud=<target-service>`, `scope`, short TTL (`app.jwt.service-token-expiry-seconds`, today 300 s). Optional `act.sub` = originating user when the call is made on behalf of a user (RFC 8693 actor claim)  |
-| Issuance             | Preferred: auth-service client credentials (it already issues `typ=service` tokens). Interim: HMAC minting in `common-starter` (risk R8)                                                                                                                  |
+| Layer                | Rule                                                                                                                                                                                                                                                                                   |
+|----------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Gateway ingress      | Always strip inbound `X-User-*` (and any other internal header) **before** routing, on every route including public ones                                                                                                                                                               |
+| Public endpoints     | Exact `method + path` matching (no `contains`), declared in configuration                                                                                                                                                                                                              |
+| Routing              | `discovery.locator.enabled: false`; only explicit `/api/**` routes; explicit deny for `/internal/**` and `/{service-id}/**` ⇒ 404                                                                                                                                                      |
+| Identity to services | The gateway relays the validated `Authorization` bearer token. Services authenticate with the resource server (`CommonSecurityConfig` / `JwtDecoderConfig`) and build `UserPrincipal` from claims. `X-User-*` become informational only, then are removed                              |
+| Transition switch    | `app.security.header-auth.enabled` (`true` during the P3 rollout, `false` at P3 exit); removed in P8                                                                                                                                                                                   |
+| Service-to-service   | Service JWT: `typ=service`, `sub=<service-id>`, `aud=<target-service>`, `scope`, short TTL (`app.jwt.service-token-expiry-seconds`, today 300 s). Optional `act.sub` = originating user when the call is made on behalf of a user (RFC 8693 actor claim)                               |
+| Issuance             | Preferred: auth-service client credentials (it already issues `typ=service` tokens). Interim: HMAC minting in `common-starter` (risk R8)                                                                                                                                               |
 | Traceability         | `X-Correlation-Id` generated at the gateway if absent and propagated (HTTP, Feign, Kafka headers, outbox rows); MDC keys `correlationId`, `userId`, `actor`, `serviceId`; audit events retain correlation ID, actor and source service as distinct fields; audit-service persists them |
 
 ### 3.6 Configuration properties
@@ -291,20 +292,20 @@ P8  Legacy removal & architecture enforcement                    (D8)
 P9  Qualification, rollout & handover
 ```
 
-| Phase | Depends on  | Primary ACs       | Estimate (eng-days) | Rollback                                                                              |
-|-------|-------------|-------------------|--------------------:|---------------------------------------------------------------------------------------|
-| P-1   | —           | —                 |                   2 | n/a                                                                                   |
-| P0    | P-1         | —                 |                   2 | n/a                                                                                   |
+| Phase | Depends on  | Primary ACs       | Estimate (eng-days) | Rollback                                                                                                    |
+|-------|-------------|-------------------|--------------------:|-------------------------------------------------------------------------------------------------------------|
+| P-1   | —           | —                 |                   2 | n/a                                                                                                         |
+| P0    | P-1         | —                 |                   2 | n/a                                                                                                         |
 | P1    | P0          | AC-5, AC-13       |                   8 | Restore the previous module path, artifact/service IDs and producer instrumentation from the release commit |
-| P2    | P1          | AC-9              |                   3 | Unused module, no runtime effect                                                      |
-| P3    | P2          | AC-8, AC-11       |                   6 | `app.security.header-auth.enabled=true`; restore previous gateway routes              |
-| P4    | P2, P3      | AC-5, AC-12       |                   8 | `catalog.outbox.relay.enabled=false`; endpoints unused by callers                     |
-| P5    | P4          | AC-3, AC-4, AC-10 |                   5 | `import.writer.mode=legacy-jpa`                                                       |
-| P6    | P4, P5      | AC-6, AC-7        |                   8 | `analytics.read-model.source=legacy` (before P7 grant revocation)                      |
-| P7    | P5, P6 exit | AC-2, AC-10       |                   5 | Re-grant script (kept until P9 exit); the schema move is metadata-only and reversible |
-| P8    | P7          | AC-1              |                   3 | Git revert (no data impact)                                                           |
-| P9    | P8          | AC-1 … AC-13      |                   4 | Per-phase switches above                                                              |
-|       |             | **Total**         |            **≈ 54** | ≈ 8–10 weeks for 1–2 engineers                                                        |
+| P2    | P1          | AC-9              |                   3 | Unused module, no runtime effect                                                                            |
+| P3    | P2          | AC-8, AC-11       |                   6 | `app.security.header-auth.enabled=true`; restore previous gateway routes                                    |
+| P4    | P2, P3      | AC-5, AC-12       |                   8 | `catalog.outbox.relay.enabled=false`; endpoints unused by callers                                           |
+| P5    | P4          | AC-3, AC-4, AC-10 |                   5 | `import.writer.mode=legacy-jpa`                                                                             |
+| P6    | P4, P5      | AC-6, AC-7        |                   8 | `analytics.read-model.source=legacy` (before P7 grant revocation)                                           |
+| P7    | P5, P6 exit | AC-2, AC-10       |                   5 | Re-grant script (kept until P9 exit); the schema move is metadata-only and reversible                       |
+| P8    | P7          | AC-1              |                   3 | Git revert (no data impact)                                                                                 |
+| P9    | P8          | AC-1 … AC-13      |                   4 | Per-phase switches above                                                                                    |
+|       |             | **Total**         |            **≈ 54** | ≈ 8–10 weeks for 1–2 engineers                                                                              |
 
 > The estimate grows from the original 4–6 weeks because Q6 (header hardening), Q3 (merge instead of replace), and
 > the pre-start/service refactor plus shared-audit migration were added to the scope.
@@ -364,15 +365,15 @@ the required acceptance gate.
 
 **Coverage tracking — 2026-12-11:**
 
-| Component                                  | Target             | Current                                         | Status / remaining work                                      |
-|--------------------------------------------|--------------------|-------------------------------------------------|--------------------------------------------------------------|
-| `gene-model-lib` (shared contracts)         | ≥ 80 %              | Not measured                                    | P2 implemented; module-specific JaCoCo not configured        |
-| `gene-service` (catalog, outbox)            | ≥ 80 %              | Not measured                                    | P1 groundwork complete; catalog/outbox work pending          |
-| `import-service` (writer, ACL)               | ≥ 80 %              | Not measured                                    | Not started                                                   |
-| `analytics-service` (API-backed refresh)     | ≥ 80 %              | Not measured                                    | Not started                                                   |
-| `api-gateway` (trust filters)                | ≥ 80 %              | Not measured                                    | Not started                                                   |
-| `common-starter` (auto-config, S2S, audit)   | ≥ 80 %              | 35.2 % lines / 28.3 % branches                  | Below target; audit-package subset is 99.2 % lines / 92.6 % branches |
-| `audit-service` (consumer boundary)          | ≥ 75 % (ARCH-001)   | Not measured                                    | Embedded-Kafka contract check passed; storage/auth/retention qualification pending |
+| Component                                  | Target            | Current                        | Status / remaining work                                                            |
+|--------------------------------------------|-------------------|--------------------------------|------------------------------------------------------------------------------------|
+| `gene-model-lib` (shared contracts)        | ≥ 80 %            | Not measured                   | P2 implemented; module-specific JaCoCo not configured                              |
+| `gene-service` (catalog, outbox)           | ≥ 80 %            | Not measured                   | P1 groundwork complete; catalog/outbox work pending                                |
+| `import-service` (writer, ACL)             | ≥ 80 %            | Not measured                   | Not started                                                                        |
+| `analytics-service` (API-backed refresh)   | ≥ 80 %            | Not measured                   | Not started                                                                        |
+| `api-gateway` (trust filters)              | ≥ 80 %            | Not measured                   | Not started                                                                        |
+| `common-starter` (auto-config, S2S, audit) | ≥ 80 %            | 35.2 % lines / 28.3 % branches | Below target; audit-package subset is 99.2 % lines / 92.6 % branches               |
+| `audit-service` (consumer boundary)        | ≥ 75 % (ARCH-001) | Not measured                   | Embedded-Kafka contract check passed; storage/auth/retention qualification pending |
 
 ---
 
@@ -380,13 +381,17 @@ the required acceptance gate.
 
 ### P-1 — Pre-start refactor plan
 
-**Goal:** agree the module-rename and audit-ownership boundaries before implementation; this phase changes documentation only.
+**Goal:** agree the module-rename and audit-ownership boundaries before implementation; this phase changes documentation
+only.
 
 - [x] -1.1 Inventory every reference to `backend/dashboard`, Maven artifact `dashboard`, Java package
-  `com.bioinformatics.dashboard`, and runtime/config/deployment ID `dashboard` across Maven, source, tests, Config Server,
-  gateway routes, Docker Compose, Kubernetes, scripts and documentation. Record the current build, test and API baselines.
+  `com.bioinformatics.dashboard`, and runtime/config/deployment ID `dashboard` across Maven, source, tests, Config
+  Server,
+  gateway routes, Docker Compose, Kubernetes, scripts and documentation. Record the current build, test and API
+  baselines.
 - [x] -1.2 Confirm the target module path `backend/services/gene-service`, artifact/service ID `gene-service`, and Java
-  root package `com.bioinformatics.geneservice`; list all files and config keys that will change, plus any stable aliases
+  root package `com.bioinformatics.geneservice`; list all files and config keys that will change, plus any stable
+  aliases
   needed during rollout.
 - [x] -1.3 Split the current dashboard audit package by responsibility. Move only `@Auditable`, the producer-side AOP
   aspect, audit event contract/context and Kafka publisher/configuration to `com.bioinformatics.common.audit` in
@@ -408,11 +413,13 @@ the required acceptance gate.
   histories reset under the fresh-install decision rather than being preserved. Change runtime IDs
   and deployment selectors together, with compatibility aliases only where the inventory proves they are needed.
 
-**Exit:** approved reference map, ownership/configuration decisions, verification matrix and rollback sequence are recorded before P0 implementation work begins.
+**Exit:** approved reference map, ownership/configuration decisions, verification matrix and rollback sequence are
+recorded before P0 implementation work begins.
 
 ### P0 — Baseline & documentation alignment
 
-**Goal:** freeze the public surface, measure the baseline, and align every spec document with Q1–Q8 and D1–D4 My Decision.
+**Goal:** freeze the public surface, measure the baseline, and align every spec document with Q1–Q8 and D1–D4 My
+Decision.
 
 - [x] 0.1 `analyse.md`: record resolutions (Q1–Q8); amend D5 (`revision`), D7 (`gene_data`), D9 (+ trust model), D11
   (merge); add D12 (trust model), D13 (configurable freshness), D14 (gene-service refactor), and D15 (producer-side
@@ -423,12 +430,15 @@ the required acceptance gate.
   update the decision table and the estimate; AC-6 must exercise completion-triggered API fetch and atomic aggregate
   publication, not entry-event projection.
 - [x] 0.3 `domain-model.md`: target catalog `gene_data` schema, `revision`, `last_ingestion_id`, `protein_ingestion`,
-  `catalog_outbox`, analytics-owned aggregate refresh tables/metadata, roles and grants; explicitly exclude audit tables and audit credentials
+  `catalog_outbox`, analytics-owned aggregate refresh tables/metadata, roles and grants; explicitly exclude audit tables
+  and audit credentials
   from gene-service ownership.
-- [x] 0.4 Create `documentation/event-catalog.md` covering catalog and audit topics, event envelopes, actor/source-service/
+- [x] 0.4 Create `documentation/event-catalog.md` covering catalog and audit topics, event envelopes,
+  actor/source-service/
   correlation context, payloads, ordering, delivery/retries, duplicates, and catalog no-delete rule.
 - [ ] 0.5 Baseline: PERF-001 import fixture → processed / skipped counts, duration, chunk size, row counts per table.
-  BLOCKED: no PERF-001 input or running import/database stack; see `baseline/README.md` and `baseline/catalog-row-counts.sql`.
+  BLOCKED: no PERF-001 input or running import/database stack; see `baseline/README.md` and
+  `baseline/catalog-row-counts.sql`.
 - [ ] 0.6 Snapshot public responses for `/api/genes/**`, `/api/v1/analytics/**`, `/api/v1/admin/import/**`,
   `/api/saved-filters/**` (golden files). Route inventory exists at `baseline/api-snapshot-inventory.md`; response
   capture is blocked until services and a fixed database fixture are available.
@@ -436,7 +446,8 @@ the required acceptance gate.
   pagination and sorting.
 - [ ] 0.8 Record current KPI totals and MV refresh durations. BLOCKED: database unavailable; see `baseline/README.md`.
 - [ ] 0.9 Merge fixtures: a light `.tsv` entry and a detailed `.dat` / API entry for the same accessions, plus a lower-
-  `entry_version` file (staleness guard). Fixture inputs exist, but the current TSV parser cannot produce the light entry;
+  `entry_version` file (staleness guard). Fixture inputs exist, but the current TSV parser cannot produce the light
+  entry;
   run evidence is blocked pending a supported TSV mapping or approved fixture contract.
 - [x] 0.10 Include the P-1 approved module/package/service-ID map in `analyse.md` and `overview.md`; update references
   to the former dashboard module without changing public API paths or the catalog schema.
@@ -447,7 +458,8 @@ the required acceptance gate.
 
 ### P1 — Platform groundwork
 
-**Goal:** decouple shared infrastructure and perform the approved module/audit refactor without changing externally observable behavior.
+**Goal:** decouple shared infrastructure and perform the approved module/audit refactor without changing externally
+observable behavior.
 
 - [x] 1.1 `common-starter`: replace `@ComponentScan("com.bioinformatics.common")` with explicit
   `AutoConfiguration.imports` entries, each guarded by `@ConditionalOnClass` / `@ConditionalOnProperty`.
@@ -475,7 +487,8 @@ the required acceptance gate.
   migration and removal of local audit persistence/executor. `AuditLogEvent` and audit enums are reused from
   `shared-models`; legacy migrations/rows are preserved and rate limiting stays local.
 - [x] 1.9 Configure producer-side auto-configuration explicitly and opt-in for services that emit audit events; ensure
-  it only requires Kafka and has no audit-persistence/JPA or audit-service runtime dependency. Verify AOP pointcuts, async
+  it only requires Kafka and has no audit-persistence/JPA or audit-service runtime dependency. Verify AOP pointcuts,
+  async
   publishing, actor/correlation/source-service propagation, and fail/retry policy. Run common-starter and gene-service
   tests, reactor tests, gateway route checks, Compose validation and Kubernetes manifest checks. Confirm producer
   services have no audit DB credentials and public API golden files remain unchanged.
@@ -483,7 +496,8 @@ the required acceptance gate.
   pool settings are validated. A filtered-classpath context runs without JPA/JDBC/Flyway/Batch/Redis or servlet APIs.
   Tests exercise actual AOP, caller-context snapshot and logged queue/send failures; embedded Kafka reaches the real
   `AuditConsumer` with storage mocked and asserts header-free transport and consumer MDC. Source service, actor and
-  correlation remain distinct. Full-reactor testing passed (883 tests, zero failures/errors/skips), followed by successful
+  correlation remain distinct. Full-reactor testing passed (883 tests, zero failures/errors/skips), followed by
+  successful
   reactor packaging. Remaining release gates: publish the Config Server files, deployed independent startup,
   exclusive credential/access-denial proof and P0 public-response golden files (not available before this change).
 - [x] 1.10 Update audit-service creation/integration in the ARCH-001 implementation plan: consume existing
@@ -519,10 +533,13 @@ and golden files still match (AC-13, AC-14).
   `SavedFilterDto` contract with the same JSON fields. Add ingestion chunk/completion records, statistics request/result
   records covering all KPI, distribution, length/weight and compare aggregates, and the catalog event envelope and
   payload records. Service-only records remain local.
-- [x] 2.4 All records annotated `@JsonIgnoreProperties(ignoreUnknown = true)`; nullable write fields documented as "absent =
+- [x] 2.4 All records annotated `@JsonIgnoreProperties(ignoreUnknown = true)`; nullable write fields documented as
+  "absent =
   keep" (§3.2).
-- [x] 2.5 Feign interfaces `ProteinIngestionClient`, `ProteinEntryClient`, `ProteinStatisticsClient`, `SavedFilterClient` with
-  `@FeignClient(name = "${catalog.client.service-id:gene-service}", contextId = …)`; only `@GetMapping` / `@PostMapping` /
+- [x] 2.5 Feign interfaces `ProteinIngestionClient`, `ProteinEntryClient`, `ProteinStatisticsClient`,
+  `SavedFilterClient` with
+  `@FeignClient(name = "${catalog.client.service-id:gene-service}", contextId = …)`; only `@GetMapping` /
+  `@PostMapping` /
   `@PathVariable` / `@RequestBody` / `@RequestParam` (D10).
 - [x] 2.6 `CatalogTopics` constants.
 - [x] 2.7 Tests: tolerant-reader test per record (unknown field), JSON snapshot tests guarding additive-only evolution.
@@ -553,9 +570,11 @@ and golden files still match (AC-13, AC-14).
 - [x] 3.5 Service tokens: extend auth-service to issue client-credentials tokens (`sub`, `aud`, `scope`, optional
   `act`); interim HMAC minting in `common-starter` behind a property (R8). A Feign `RequestInterceptor` attaches the
   token and caches it until shortly before expiry.
-- [x] 3.6 Gene-service `/internal/**` security chain: `typ=service` required; scopes per §3.3; user token ⇒ 403; no token ⇒ 401.
-- [x] 3.7 Migrate import-service `SavedFilterClient` (F7) to `GET /internal/v1/saved-filters/{id}` with `act.sub` = initiating admin; gene-service checks ownership / visibility against `act.sub`.
-- [ ] 3.8 Traceability: `audit_log.correlation_id`, `audit_log.actor_service` (Flyway + `domain-model.md`); structured
+- [x] 3.6 Gene-service `/internal/**` security chain: `typ=service` required; scopes per §3.3; user token ⇒ 403; no
+  token ⇒ 401.
+- [x] 3.7 Migrate import-service `SavedFilterClient` (F7) to `GET /internal/v1/saved-filters/{id}` with `act.sub` =
+  initiating admin; gene-service checks ownership / visibility against `act.sub`.
+- [x] 3.8 Traceability: `audit_log.correlation_id`, `audit_log.actor_service` (Flyway + `domain-model.md`); structured
   logs carry `correlationId`, `userId`, `actor`, `serviceId`.
 - [ ] 3.9 Set `app.security.header-auth.enabled=false` in all services once every caller is migrated.
 - [ ] 3.10 Tests: spoofed `X-User-Id` through the gateway is ignored; direct call with forged headers and no JWT ⇒ 401;
@@ -577,3 +596,224 @@ and golden files still match (AC-13, AC-14).
 - [ ] 4.3 Flyway (still in `public`, qualified names): `revision BIGINT NOT NULL DEFAULT 0`, `created_at`, `updated_at`,
   `last_ingestion_id` on `protein_entry`; `protein_ingestion`; `catalog_outbox` (id, aggregate_type, aggregate_id,
   aggregate_version, event_type, topic, message_key, payload `JSONB`, correlation_id, occurred_at, published_at,
+  attempts, last_error) with a partial index on unpublished rows.
+- [ ] 4.4 `ProteinMergeService` implementing §3.2, backed by a pure `ProteinMergePolicy` (no I/O) that is fully
+  unit-testable.
+- [ ] 4.5 `ProteinIngestionService`: chunk transaction = lock ordered by accession → merge → batch write → outbox rows
+  (JDBC batch) → counters.
+- [ ] 4.6 Thin internal controllers per §3.3; Bean Validation per `validation-rules.md`; max chunk size; errors in the
+  platform envelope.
+- [ ] 4.7 Outbox relay: `FOR UPDATE SKIP LOCKED` batches ordered by `id`; publish; set `published_at` after broker
+  acknowledgement; bounded retries with backoff; poison rows flagged; cleanup job driven by `catalog.outbox.retention`.
+  `SKIP LOCKED` makes multiple instances safe without an extra distributed lock.
+- [ ] 4.8 Topic provisioning (`NewTopic` beans or init script) per §3.4.
+- [ ] 4.9 Completion endpoint: idempotent; evicts **gene-service's own** cache names (CACHE-001) after commit (C10).
+- [ ] 4.10 Statistics API (D3): compute all required aggregate results in a consistent local-catalog read transaction,
+  reuse `GeneSpecification`, support unfiltered refresh and filtered/compare criteria, include generation metadata.
+  No remote UniProt dispatch, protein snapshot backfill or republish endpoint.
+- [ ] 4.11 Metrics: outbox backlog size, oldest unpublished age, publish rate / failures, merge counters.
+- [ ] 4.12 Tests: merge policy matrix (enrichment, absent fields, empty collections, staleness guard, conflicting
+  values, child natural keys); idempotent re-apply; rollback ⇒ no outbox row; commit ⇒ one event, key = accession, no
+  `__TypeId__`; concurrent chunks on overlapping accessions (no deadlock); relay crash / restart; provider contract
+  tests for every internal endpoint; search always local (F13).
+
+**Exit:** AC-5 and AC-12 green on gene-service in isolation; public golden files unchanged.
+
+### P5 — Import cutover
+
+**Goal:** import-service parses and orchestrates; gene-service persists.
+
+- [ ] 5.1 Anti-corruption layer: processors build `ParsedProtein`; MapStruct `ParsedProteinMapper` →
+  `ProteinEntryUpsert` (absent values stay `null`).
+- [ ] 5.2 `CatalogApiItemWriter` using `ProteinIngestionClient`; `ingestionId` = import job id; `sourceType` from the
+  file type.
+- [ ] 5.3 **One** retry layer only: Spring Batch fault-tolerant step (`retryLimit` from
+  `import.catalog-client.retry.max-attempts`, exponential backoff) on 503 / connection errors; Feign
+  `Retryer.NEVER_RETRY`; no retry on 4xx.
+- [ ] 5.4 Retry exhaustion ⇒ step FAILED with an explicit message (`Catalog service unavailable after N attempts`), job
+  FAILED; restart resumes from the last committed chunk (idempotent merge, §3.2).
+- [ ] 5.5 Rewrite `ImportUniprotSkipListener` / `ImportProgressChunkListener` on `ParsedProtein`; progress includes
+  `created / updated / unchanged / stale`.
+- [ ] 5.6 End of job: `POST …/completion`; gene-service publishes the new completion marker through its outbox.
+  Keep the legacy refresh notification during P6 shadow mode (Q7); remove `PostImportCacheEvictionListener` (C10).
+- [ ] 5.7 Feign timeouts sized for the largest chunk; compression only when the §3.3 decompression filter is in place
+  and measured.
+- [ ] 5.8 `docker-compose.yml`: remove `import-service.depends_on.backend` (C9); import-service no longer validates
+  catalog tables with JPA.
+- [ ] 5.9 Switch `import.writer.mode=catalog-api`.
+- [ ] 5.10 Tests: WireMock consumer tests (200, 400, 401, 403, 503, timeout, unknown fields); outage test (3 attempts →
+  FAILED) and restart (no duplicate, counts = baseline); light-then-detailed import enriches entries (AC-12); throughput
+  vs PERF-001 (≤ +30 %).
+
+**Exit:** AC-3, AC-4 and AC-12 green end-to-end; startup part of AC-10 green for import-service.
+
+### P6 — API-backed analytics refresh, shadow mode & parity
+
+**Goal:** end-of-import Kafka completion triggers a gene-service statistics API call; analytics persists only the
+returned aggregate results in its own refresh tables/views, proven equal to the legacy path.
+
+- [ ] 6.1 Inventory every KPI, distribution, filtered and compare output; map each to the statistics API contract and
+  existing public JSON shape. Remove catalog entities/repositories from the new path.
+- [ ] 6.2 Flyway (`analytics` schema): aggregate result/staging tables, publication metadata and durable pending refresh
+  requests/event deduplication. Keep the legacy views alongside the new path for shadow comparison; no `protein_fact`.
+- [ ] 6.3 Consumer on `catalog.protein-ingestion.completed.v1`: tolerant local record, durable request registration
+  before Kafka acknowledgement, duplicate handling, bounded retries and dead-letter handling for malformed markers.
+  Do not subscribe analytics to `catalog.protein-entry.changed.v1`.
+- [ ] 6.4 Refresh coordinator per §3.6.1: debounce/maximum scheduling delay, cross-instance single-flight,
+  `ProteinStatisticsClient` call with a service token, staging and atomic local publication; analytics cache eviction
+  only after commit. Markers arriving during a fetch remain pending for a subsequent run.
+- [ ] 6.5 Keep legacy end-of-import publication and refresh running (`analytics.legacy-refresh.enabled=true`, Q7)
+  during P5/P6. Completion API retries must not duplicate the new outbox marker; remove legacy producers only in P8.
+- [ ] 6.6 Filtered/compare adapters call gene-service's statistics API using the shared search contract. Reuse
+  owner-side filter semantics; no local protein specification or direct catalog SQL.
+- [ ] 6.7 Read switch `analytics.read-model.source=legacy|catalog-api` for all KPI, compare and filtered endpoints.
+- [ ] 6.8 Initial population and recovery: invoke the same API-backed coordinator after the P5 writer switch; persist
+  generation/refresh metadata and reconcile aggregate totals. No topic replay or per-accession backfill.
+- [ ] 6.9 Parity job on a stable fixture dataset: legacy vs API-backed refresh for every KPI/distribution and all
+  ≥ 30 filter fixtures, including compare; totals also match local catalog search `totalElements`.
+- [ ] 6.10 Tests: duplicate/out-of-order and burst markers; marker during an active fetch; restart with pending work;
+  API timeout/503 and storage rollback keep prior aggregates intact and expose failure; failed requests can recover;
+  no partial publication or stale concurrent overwrite; scheduling/configuration and end-to-end freshness measured
+  on small and PERF-001 datasets.
+- [ ] 6.11 Soak in shadow mode, then set `read-model.source=catalog-api` and `legacy-refresh.enabled=false` only after
+  parity sign-off. On failure, stay on/roll back to legacy before P7; do not silently substitute the rejected CQRS
+  design.
+
+**Exit:** AC-6 and AC-7 green; parity report signed off; legacy refresh disabled but its code still present.
+
+### P7 — Database isolation (Stage A)
+
+**Goal:** only `gene_service_svc` (through `gene_data_rw`) can touch catalog data.
+
+- [ ] 7.1 Provisioning script (idempotent, versioned under `devops/scripts/db/`): roles of §3.1, per-service passwords
+  from secrets, `REVOKE … FROM PUBLIC`, default privileges.
+- [ ] 7.2 Per-service datasource credentials in `.env` / Config Server; remove the shared `COMMON_DATASOURCE_*`
+  variables (C8).
+- [x] 7.3 Fix the analytics local fallback `spring.flyway.default-schema: analytics` (F14).
+- [ ] 7.4 Fresh-database provisioning runbook: empty target, service-owned histories, required extensions/roles,
+  migration ordering and explicit environment reinitialization. No historical dump or Flyway-history relocation.
+- [ ] 7.5 Initialize catalog objects directly in `gene_data` on a fresh database: tables, pooled sequences,
+  FTS functions, saved filters, outbox and ingestion state; `gene_data_owner` owns the objects.
+  Update baseline, entity mappings and native queries atomically after P6. Exclude all other services' objects.
+- [ ] 7.5b Fresh-install test matrix: `gene_data` bootstrap, schema/constraint/index/sequence verification and
+  service restart with no pending migrations. No V21 upgrade or V22 move-migration path.
+- [ ] 7.6 Gene-service configuration: `hibernate.default_schema: gene_data`, `spring.flyway.default-schema: gene_data`,
+  `spring.flyway.user: gene_data_owner`; native queries schema-qualified.
+- [ ] 7.7 Revoke the transitional analytics read grants on catalog tables (legacy MVs are no longer refreshed after P6).
+- [ ] 7.8 Tests (Testcontainers, plus the replica where available): `analytics_svc` / `import_svc` / `auth_svc` /
+  `export_svc` / `audit_service_svc` ⇒ `permission denied for schema gene_data`; producer roles ⇒ permission denied for
+  the audit schema; only `gene_service_svc` has catalog DML and only audit-service roles access audit persistence;
+  replica read checks; fresh installation and restart retain the expected catalog schema.
+- [ ] 7.9 Each service starts on its own without gene-service (AC-10).
+
+**Exit:** AC-2 and AC-10 green on primary and replica.
+
+### P8 — Legacy removal & architecture enforcement
+
+- [ ] 8.1 Delete `common.gene.*`, `common.providers.uniprotkb.*`, `common.uniprot.*`, `common.models.gene`,
+  `common.models.filter` and the catalog exceptions from `common-starter`; move import / auth exceptions to their
+  owners.
+- [ ] 8.2 Delete `DbSchema`, `ViewRefreshRequestedEvent`, `KafkaTopics.ANALYTICS_VIEW_REFRESH_REQUESTED`, the legacy
+  producers / consumers, the legacy MVs (analytics migration), `app.legacy-catalog.enabled`,
+  `app.security.header-auth.enabled` and `GatewayUserAuthenticationFilter`.
+- [ ] 8.3 Remove JPA / data dependencies on catalog code from import-service and analytics-service.
+- [ ] 8.4 ArchUnit (shared rule set run in every module): no `@Entity` / Spring Data repository outside the owning
+  service; audit entities/repositories exist only in audit-service, and common-starter has no persistence dependency;
+  `ProteinEntry` only in gene-service; no stale `com.bioinformatics.dashboard` package or `backend/dashboard` module
+  references in build sources; no `com.bioinformatics.common.gene`; no dependency from one service on another
+  service's packages; `gene-model-lib` has no component scan, auto-configuration or service implementation beans.
+- [ ] 8.5 Maven Enforcer: banned dependencies per module; allow-list for `gene-model-lib`.
+- [ ] 8.6 Build check rejecting SQL that references `gene_data.` outside gene-service migrations.
+- [ ] 8.7 Negative fixtures prove that each rule fails the build.
+
+**Exit:** AC-1 green; `./mvnw verify` fails on each deliberate violation.
+
+### P9 — Qualification, rollout & handover
+
+- [ ] 9.1 Full `./mvnw verify`; JaCoCo ≥ 80 % on new / changed code (merge policy, ingestion, relay, writer, consumer,
+  refresh coordinator, gateway filters); results recorded in this plan or linked reports; anything below 80 % is a
+  blocker.
+- [ ] 9.2 Contract tests (provider + WireMock consumers) in CI (AC-9).
+- [ ] 9.3 Golden-file comparison of the public APIs; Playwright smoke suite (`frontend/e2e`) unchanged (AC-10).
+- [ ] 9.4 Performance: import duration ≤ baseline + 30 %; relay p95 ≤ 5 s in steady state; backlog drain time,
+  completion delivery delay, statistics API latency/load, refresh scheduling delay and publication freshness recorded
+  for the PERF-001 dataset (F12).
+- [ ] 9.5 Rollout order: P−1 → P0 → P1 (gene-service identity and producer-side audit event instrumentation) → P2 → P3
+  (header auth off after soak) → P4 (relay on) → P5 writer switch → P6 initial API refresh &
+  shadow → parity sign-off → P7 → P8. The writer switch precedes API-refresh qualification: while
+  `import.writer.mode=legacy-jpa`, imports bypass gene-service's completion/outbox contract. Keep legacy end-of-import
+  refresh publication during shadow mode; run an initial API refresh even when no new import occurs. Live filtered/
+  compare queries require gene-service; cached aggregates retain their last-success timestamp during outages. Deploy and
+  verify
+  audit-service consumption, independent schema/migration history and search/retention operations before switching any
+  `@Auditable` producer from its legacy sink to Kafka publication.
+- [ ] 9.6 Alerts: outbox oldest-unpublished age, relay failures, consumer lag, refresh scheduling delay >
+  `max-staleness`,
+  aggregate age, statistics API failures/latency, failed/pending refresh requests,
+  audit consumer lag/failures and retention-job failures, import retry exhaustion, 401/403 rate on `/internal/**`.
+- [ ] 9.7 Runbooks: initial/API-triggered rebuild and failed-refresh recovery, outbox poison row, fresh database
+  provisioning and schema-local V1 initialization, role / credential rotation, service-token secret rotation, audit
+  retention.
+- [ ] 9.8 Final evidence summary in this plan, including evidence per AC and deferred items (Stage B → ARCH-001 Phase
+  10; Debezium).
+
+**Exit:** all ACs green; operational sign-off recorded.
+
+---
+
+## 6. Acceptance-criteria traceability
+
+| AC    | Subject                                                              | Phases                   | Evidence                                                                                                                   |
+|-------|----------------------------------------------------------------------|--------------------------|----------------------------------------------------------------------------------------------------------------------------|
+| AC-1  | Module isolation                                                     | P1, P4, P8               | ArchUnit + Enforcer reports, negative fixtures                                                                             |
+| AC-2  | Database ownership (`gene_data`)                                     | P7                       | Permission-denied tests on primary and replica                                                                             |
+| AC-3  | Import through the owner's API                                       | P4, P5                   | E2E import, counts = baseline                                                                                              |
+| AC-4  | Import write-path resilience                                         | P5                       | Outage + restart test report                                                                                               |
+| AC-5  | Reliable catalog events                                              | P1, P4, P9               | Rollback / commit tests, no `__TypeId__`, steady-state p95                                                                 |
+| AC-6  | API-backed analytics refresh (configurable freshness)                | P4, P6                   | Completion → statistics API → atomic aggregate save, duplicate/restart/failure tests, refresh timing and KPI parity        |
+| AC-7  | Filtered analytics parity                                            | P0, P6                   | ≥ 30 fixture report                                                                                                        |
+| AC-8  | Internal API not public                                              | P3                       | 404 / 401 / 403 matrix                                                                                                     |
+| AC-9  | Contract safety                                                      | P2, P4, P5               | Tolerant-reader, provider and WireMock consumer tests                                                                      |
+| AC-10 | No regression, independent startup                                   | P5, P7, P9               | Golden files, standalone startup, Playwright                                                                               |
+| AC-11 | Trust model hardened (new, Q6)                                       | P3                       | Spoofing tests, S2S actor propagation, correlation id in logs and audit                                                    |
+| AC-12 | Merge semantics (new, Q3/Q4)                                         | P4, P5                   | Enrichment, no-erase, staleness guard, idempotent re-apply, no delete                                                      |
+| AC-13 | gene-service refactor and producer-side common audit instrumentation | P−1, P1                  | Module/runtime identity, AOP event emission and no audit DB dependency in common/producers                                 |
+| AC-14 | Audit-service ownership and asynchronous flow                        | P−1, P0, ARCH-001 P8, P9 | Kafka contract/consumer tests, audit-only schema credentials, search authorization, retention and history handoff evidence |
+
+---
+
+## 7. Risk register
+
+| ID  | Risk                                                                                         | Mitigation                                                                                                                                                               |
+|-----|----------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| R1  | Last-writer-wins lets a lighter but newer re-import overwrite values present in both sources | Only present fields overwrite; UniProt `entry_version` downgrade guard; counters expose `updated` vs `unchanged`                                                         |
+| R2  | Merge requires reading existing aggregates ⇒ import slowdown                                 | Batch fetch by accession set, new-entry fast path, chunk tuning; gate ≤ +30 %                                                                                            |
+| R3  | Deadlocks between concurrent ingestions on overlapping accessions                            | Rows locked in accession order; retry on serialization failure                                                                                                           |
+| R4  | Outbox growth (≈ 570 k rows per full import)                                                 | Retention cleanup, partial index, backlog alerts                                                                                                                         |
+| R5  | Lost refresh work or stale overwrite on duplicate/concurrent completion markers              | Durable pending requests before acknowledgement, cross-instance single-flight, atomic publication and follow-up fetch for markers arriving mid-refresh                   |
+| R6  | API aggregation adds catalog load and an availability dependency                             | Reuse owner-side filters, coalesce refreshes, measure API latency/load; keep last complete cached results with freshness metadata and explicit failures for live queries |
+| R7  | Rewritten V1 scripts are accidentally used against an existing database                      | Fresh targets only; automatic baselining disabled; checksum validation enabled; no repair/history relocation or supported old-database upgrade                           |
+| R8  | Interim HMAC service tokens share the user-token key                                         | Short TTL, `aud` + `typ` checks, scopes; move to auth-service client credentials                                                                                         |
+| R9  | Disabling header auth breaks an undiscovered caller                                          | Switch per service, 401 metrics during soak, search for `X-User-*` producers                                                                                             |
+| R10 | Kafka type-header removal breaks the legacy consumer                                         | Default-type binding first (P1), round-trip test                                                                                                                         |
+| R11 | Revoking grants breaks a hidden reader                                                       | Denial tests in CI; re-grant script kept until P9 exit                                                                                                                   |
+| R12 | Stacked retry layers multiply attempts                                                       | Single retry layer (Spring Batch); Feign retryer disabled                                                                                                                |
+| R13 | Audit concerns leak into common-starter or producer services                                 | Common contains producer instrumentation only; no persistence dependencies/credentials; audit-service exclusively owns entity, repository, schema, APIs and retention    |
+| R14 | Module rename breaks discovery, routing, deployment selectors or config loading              | P−1 inventory; update service ID and deployment references atomically; startup/route/manifest checks and rollback map                                                    |
+| R15 | Obsolete cross-service objects return through the old catalog migration chain                | Remove the old chain; verify fresh V1 creates only catalog/saved-filter objects; each service owns its schema-local V1 history                                           |
+
+---
+
+## 8. Definition of done
+
+- [ ] P−1–P9 status, dated verification evidence, coverage and deviations are recorded in this plan or linked reports.
+- [ ] `analyse.md`, `overview.md`, `domain-model.md` and `event-catalog.md` match the implementation.
+- [ ] AC-1 … AC-14 have automated, repeatable evidence.
+- [ ] `api-contract.md` unchanged; frontend unchanged; Playwright smoke green.
+- [ ] Gene-service is the only catalog persistence owner; `gene_data` is private to `gene_data_rw`.
+- [ ] `com.bioinformatics.common.audit` contains producer-side AOP/event publishing only; audit-service alone owns audit
+  schema, persistence, search APIs, retention and migrations.
+- [ ] No service authenticates users from `X-User-*` headers.
+- [ ] JaCoCo ≥ 80 % on new / changed backend code.
+- [ ] Stage B remains deferred to ARCH-001 Phase 10.
+
