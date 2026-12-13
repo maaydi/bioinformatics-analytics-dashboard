@@ -54,6 +54,32 @@ public class SavedFilterService {
     }
 
     /**
+     * Loads a saved filter for the internal API, enforcing ownership against the
+     * RFC 8693 actor subject ({@code act.sub}) carried by the service token.
+     *
+     * <p>This is the provider-side half of ARCH-002 task 3.7 (F7): import-service calls
+     * {@code GET /internal/v1/saved-filters/{id}} with a service token whose {@code act.sub}
+     * claim is the initiating admin's user id. The filter is only returned when its owner
+     * matches that actor; a missing actor is treated as a denial (fail closed).
+     *
+     * @param id       unique saved-filter identifier
+     * @param actorSub the originating user id from the service token {@code act.sub} claim
+     * @return the persisted filter DTO
+     * @throws ResourceNotFoundException when the filter does not exist
+     * @throws AccessDeniedException when the actor is absent or is not the filter owner
+     */
+    public SavedFilter getSavedFilterByIdForActor(long id, String actorSub) {
+        log.debug("[GENE][FILTER] Internal fetch saved filter id={} actor={}", id, actorSub);
+        var filter = repository.findById(id)
+                .orElseThrow(() -> ResourceNotFoundException.forSavedFilter(id));
+        if (actorSub == null || actorSub.isBlank() || !filter.getOwner().equals(actorSub)) {
+            log.warn("[GENE][FILTER] Access denied loading filter id={} actor={} owner={}", id, actorSub, filter.getOwner());
+            throw new AccessDeniedException("You don't have permission to load this filter");
+        }
+        return mapper.toDto(filter);
+    }
+
+    /**
      * Lists all saved filters owned by the specified user in descending creation order.
      *
      * @param user authenticated user requesting the list

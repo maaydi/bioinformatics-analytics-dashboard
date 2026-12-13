@@ -37,6 +37,8 @@ common:
   enabled: true
   cache:
     enabled: true
+  service-token:
+    enabled: true
   kafka:
     bootstrap-servers: kafka:9092
     producer:
