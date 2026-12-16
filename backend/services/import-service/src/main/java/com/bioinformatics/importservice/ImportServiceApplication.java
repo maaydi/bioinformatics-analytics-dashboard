@@ -1,5 +1,6 @@
 package com.bioinformatics.importservice;
 
+import com.bioinformatics.gene.model.v1.SavedFilterClient;
 import com.bioinformatics.importservice.config.ApplicationProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -12,7 +13,7 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 
 @SpringBootApplication
 @EnableDiscoveryClient
-@EnableFeignClients
+@EnableFeignClients(clients = SavedFilterClient.class)
 @EnableConfigurationProperties(ApplicationProperties.class)
 @EnableCaching
 @EnableJpaRepositories(basePackageClasses = ImportServiceApplication.class)
