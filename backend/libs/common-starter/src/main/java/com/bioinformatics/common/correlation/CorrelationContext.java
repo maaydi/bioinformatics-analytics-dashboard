@@ -1,28 +1,25 @@
 package com.bioinformatics.common.correlation;
 
+import com.bioinformatics.shared.models.observability.CorrelationId;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 
-import java.util.UUID;
-import java.util.regex.Pattern;
-
 @Slf4j
 public final class CorrelationContext {
-    public static final String HEADER = "X-Correlation-Id";
-    public static final String MDC_KEY = "correlationId";
-    private static final Pattern VALID_ID = Pattern.compile("[A-Za-z0-9._:-]{1,100}");
+    public static final String HEADER = CorrelationId.HEADER;
+    public static final String MDC_KEY = CorrelationId.MDC_KEY;
 
     private CorrelationContext() {
     }
 
     public static String normalize(String value) {
-        if (value != null && VALID_ID.matcher(value).matches()) {
+        if (CorrelationId.isValid(value)) {
             return value;
         }
         if (value != null) {
             log.warn("Replacing invalid correlation ID (length={})", value.length());
         }
-        return UUID.randomUUID().toString();
+        return CorrelationId.generate();
     }
 
     public static String currentOrNew() {

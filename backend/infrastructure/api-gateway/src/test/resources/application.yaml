@@ -8,6 +8,8 @@ app:
 spring:
   application:
     name: api-gateway
+  reactor:
+    context-propagation: auto
   cloud:
     gateway:
       server:

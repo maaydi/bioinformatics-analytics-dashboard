@@ -3,6 +3,8 @@ package com.bioinformatics.apigateway.filter;
 
 import com.bioinformatics.apigateway.config.ApplicationProperties;
 import com.bioinformatics.shared.models.security.AppClaims;
+import com.bioinformatics.shared.models.security.TypeClaimValue;
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -24,6 +26,7 @@ import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import static com.bioinformatics.shared.models.security.AppHeaders.USER_ID;
@@ -68,18 +71,29 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
 
             var userId = claims.getSubject();
             var role = getRoleClaim(claims.get(AppClaims.ROLES.getClaim()));
-            log.debug("JWT validated for userId='{}' roles={} path={}", userId, role, request.getURI().getPath());
             var mutated = exchange.getRequest().mutate()
                     .header(USER_ID.getHeader(), Objects.requireNonNullElse(userId, USER_ID.getDefaultValue()))
                     .header(USER_ROLE.getHeader(), role.toArray(String[]::new))
                     .build();
 
-            return chain.filter(exchange.mutate().request(mutated).build());
+            var serviceToken = TypeClaimValue.SERVICE_TOKEN.getValue().equals(claims.get(AppClaims.TYPE.getClaim()));
+            var logUser = serviceToken ? actorSubject(claims) : userId;
+            var logActor = logUser != null ? logUser : userId;
+            var authenticatedExchange = exchange.mutate().request(mutated).build();
+            return Mono.defer(() -> {
+                log.debug("JWT validated for subject='{}' roles={} path={}", userId, role, request.getURI().getPath());
+                return chain.filter(authenticatedExchange);
+            }).contextWrite(context -> GatewayLogContext.withIdentity(context, logUser, logActor));
 
         } catch (JwtException | IllegalArgumentException e) {
             log.error("JWT invalid: {}", e.getMessage());
             return unauthorized(exchange);
         }
+    }
+
+    private static String actorSubject(Claims claims) {
+        return claims.get(AppClaims.ACTOR.getClaim()) instanceof Map<?, ?> actor
+                && actor.get("sub") instanceof String subject && !subject.isBlank() ? subject : null;
     }
 
     private boolean shouldNotFilter(final ServerHttpRequest request) {

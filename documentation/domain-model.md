@@ -88,6 +88,8 @@ blueprint (including not-yet-implemented revision/outbox/ingestion state), not t
 
 `correlation_id` and `source_service` are the traceability fields required by ARCH-002 §3.5.
 Structured logs in every service carry `correlationId`, `userId`, `actor`, and `serviceId` as MDC keys.
+`serviceId` identifies the service writing the log. On a delegated service call, `userId` and `actor` use the
+verified `act.sub`. A service acting on its own is logged as `actor`, without a `userId`.
 
 ---
 

@@ -1,10 +1,13 @@
 package com.bioinformatics.apigateway.filter;
 
+import com.bioinformatics.shared.models.observability.CorrelationId;
 import com.bioinformatics.shared.models.security.AppClaims;
+import com.bioinformatics.shared.models.security.TypeClaimValue;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -19,9 +22,15 @@ import org.springframework.web.reactive.function.server.RequestPredicates;
 import org.springframework.web.reactive.function.server.RouterFunction;
 import org.springframework.web.reactive.function.server.RouterFunctions;
 import org.springframework.web.reactive.function.server.ServerResponse;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(properties = {
         "spring.cloud.config.enabled=false",
@@ -97,6 +106,53 @@ class InboundHeaderSanitizationTests {
     }
 
     @Test
+    void generatesOneCorrelationIdAndPropagatesLoggingContextAcrossSchedulerThreads() {
+        var authenticatedId = client.get().uri("/api/protected-test")
+                .headers(headers -> headers.setBearerAuth(validJwt()))
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("Test-Log-Service", "api-gateway")
+                .expectHeader().valueEquals("Test-Log-User", "verified-user")
+                .expectHeader().valueEquals("Test-Log-Actor", "verified-user")
+                .expectBody().returnResult().getResponseHeaders().getFirst(CorrelationId.HEADER);
+
+        var headers = client.post().uri("/api/auth/login")
+                .header("X-User-Id", "spoofed-user")
+                .header(CorrelationId.HEADER, "invalid id")
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("Test-Log-Service", "api-gateway")
+                .expectHeader().doesNotExist("Test-Log-User")
+                .expectHeader().doesNotExist("Test-Log-Actor")
+                .expectBody().returnResult().getResponseHeaders();
+
+        var forwarded = headers.getFirst("Test-Forwarded-Correlation");
+        assertThat(UUID.fromString(authenticatedId)).isNotEqualTo(UUID.fromString(forwarded));
+        assertThat(headers.get(CorrelationId.HEADER)).containsExactly(forwarded);
+        assertThat(headers.getFirst("Test-Log-Correlation")).isEqualTo(forwarded);
+    }
+
+    @Test
+    void serviceTokenLogsTheDelegatedActorWithoutChangingForwardedIdentity() {
+        var jwt = Jwts.builder().subject("import-service")
+                .claim(AppClaims.TYPE.getClaim(), TypeClaimValue.SERVICE_TOKEN.getValue())
+                .claim(AppClaims.ACTOR.getClaim(), Map.of("sub", "initiating-admin"))
+                .signWith(Keys.hmacShaKeyFor(SIGNING_SECRET.getBytes(StandardCharsets.UTF_8)))
+                .compact();
+
+        client.get().uri("/api/protected-test")
+                .header(CorrelationId.HEADER, "delegated-request")
+                .headers(headers -> headers.setBearerAuth(jwt))
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("X-User-Id", "import-service")
+                .expectHeader().valueEquals("Test-Log-User", "initiating-admin")
+                .expectHeader().valueEquals("Test-Log-Actor", "initiating-admin")
+                .expectHeader().valueEquals("Test-Forwarded-Correlation", "delegated-request")
+                .expectHeader().valueEquals("Test-Log-Correlation", "delegated-request");
+    }
+
+    @Test
     void rejectsAuthPathThatExtendsPublicLoginPath() {
         client.post().uri("/api/auth/login/extra")
                 .exchange()
@@ -160,7 +216,9 @@ class InboundHeaderSanitizationTests {
                 .header(HttpHeaders.ORIGIN, "https://example.com")
                 .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET")
                 .exchange()
-                .expectStatus().isNotFound();
+                .expectStatus().isNotFound()
+                .expectHeader().value(CorrelationId.HEADER, value ->
+                        assertThat(UUID.fromString(value).toString()).isEqualTo(value));
     }
 
     @Test
@@ -215,9 +273,24 @@ class InboundHeaderSanitizationTests {
 
         @Bean
         RouterFunction<ServerResponse> echoRoutedHeaders() {
-            return RouterFunctions.route(RequestPredicates.path("/test/headers"), request -> ServerResponse.ok()
-                    .headers(headers -> headers.addAll(request.headers().asHttpHeaders()))
-                    .build());
+            return RouterFunctions.route(RequestPredicates.path("/test/headers"), request ->
+                    Mono.defer(() -> ServerResponse.ok()
+                            .headers(headers -> {
+                                headers.addAll(request.headers().asHttpHeaders());
+                                headers.add("Test-Forwarded-Correlation", request.headers().firstHeader(CorrelationId.HEADER));
+                                addLogHeader(headers, "Test-Log-Correlation", CorrelationId.MDC_KEY);
+                                addLogHeader(headers, "Test-Log-Service", "serviceId");
+                                addLogHeader(headers, "Test-Log-User", "userId");
+                                addLogHeader(headers, "Test-Log-Actor", "actor");
+                            })
+                            .build()).subscribeOn(Schedulers.single()));
+        }
+
+        private static void addLogHeader(HttpHeaders headers, String name, String mdcKey) {
+            var value = MDC.get(mdcKey);
+            if (value != null) {
+                headers.add(name, value);
+            }
         }
     }
 }

@@ -585,8 +585,11 @@ and golden files still match (AC-13, AC-14).
   client bean is available.
   Request-thread lookups use the authenticated `UserPrincipal`; the batch step uses the persisted initiator to
   populate `act.sub` for its lookup, including after a restart.
-- [x] 3.8 Traceability: `audit_log.correlation_id`, `audit_log.actor_service` (Flyway + `domain-model.md`); structured
-  logs carry `correlationId`, `userId`, `actor`, `serviceId`.
+- [x] 3.8 Traceability: `audit_log.correlation_id`, `audit_log.source_service` (Flyway + `domain-model.md`); structured
+  logs carry `correlationId`, `userId`, `actor`, `serviceId`. The gateway assigns a correlation ID at ingress if
+  needed and returns it even on rejected requests. Gateway Reactor context carries the logging fields across
+  thread switches. Delegated calls use `act.sub` for the user and actor; services acting on their own have an actor
+  but no user ID.
 - [ ] 3.9 Set `app.security.header-auth.enabled=false` in all services once every caller is migrated.
 - [ ] 3.10 Tests: spoofed `X-User-Id` through the gateway is ignored; direct call with forged headers and no JWT ⇒ 401;
   AC-8 matrix (404 / 401 / 403 / 200); expired and wrong-audience service tokens rejected; frontend Playwright smoke

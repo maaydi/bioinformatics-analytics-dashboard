@@ -1,6 +1,8 @@
 spring:
   application:
     name: api-gateway
+  reactor:
+    context-propagation: auto
   profiles:
     active: "${SPRING_PROFILES_ACTIVE:dev}"
   config:
