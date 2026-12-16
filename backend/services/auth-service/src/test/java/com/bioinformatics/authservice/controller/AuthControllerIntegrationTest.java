@@ -12,8 +12,15 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
+
+import java.util.Map;
+import java.util.UUID;
 
 import static com.bioinformatics.shared.models.security.Constants.*;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,6 +30,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AuthControllerIntegrationTest {
 
     private static final String AUTH_BASE_URL = "/api/v1/auth";
+    private static final String CLIENT_CREDENTIALS_URL = AUTH_BASE_URL + "/client-credentials";
+    private static final String SERVICE_CLIENT_ID = "import-service";
+    private static final String SERVICE_CLIENT_SECRET = UUID.randomUUID().toString();
 
     @Autowired
     private RestTestClient restClient;
@@ -35,6 +45,18 @@ class AuthControllerIntegrationTest {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private JwtDecoder jwtDecoder;
+
+    @DynamicPropertySource
+    static void serviceClientRegistration(DynamicPropertyRegistry registry) {
+        var hash = new BCryptPasswordEncoder(4).encode(SERVICE_CLIENT_SECRET);
+        var prefix = "app.service-auth.clients." + SERVICE_CLIENT_ID + ".";
+        registry.add(prefix + "secret-hash", () -> hash);
+        registry.add(prefix + "audience", () -> "gene-service");
+        registry.add(prefix + "scopes[0]", () -> "catalog:read");
+    }
 
 
     @BeforeEach
@@ -210,6 +232,59 @@ class AuthControllerIntegrationTest {
                 .header(USER_ROLE_HEADER, USER_ROLE)
                 .exchange()
                 .expectStatus().isForbidden();
+    }
+
+    @Test
+    void clientCredentials_usesRegisteredClaimsAndIgnoresUnverifiedActor() {
+        var token = restClient.post().uri(CLIENT_CREDENTIALS_URL)
+                .headers(headers -> headers.setBasicAuth(SERVICE_CLIENT_ID, SERVICE_CLIENT_SECRET))
+                .body(Map.of("clientId", "analytics-service", "audience", "auth-service",
+                        "scope", "catalog:write", "actorSub", "admin"))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(TokenResponse.class)
+                .returnResult().getResponseBody();
+        assertThat(token).isNotNull();
+        assertThat(token.refreshToken()).isNull();
+        var jwt = jwtDecoder.decode(token.accessToken());
+        assertThat(jwt.getSubject()).isEqualTo(SERVICE_CLIENT_ID);
+        assertThat(jwt.getAudience()).containsExactly("gene-service");
+        assertThat(jwt.getClaimAsString("scope")).isEqualTo("catalog:read");
+        assertThat(jwt.hasClaim("act")).isFalse();
+    }
+
+    @Test
+    void clientCredentials_rejectsHumanAndInvalidServiceCredentials() {
+        var admin = login("admin", "admin123");
+        restClient.post().uri(CLIENT_CREDENTIALS_URL)
+                .headers(headers -> headers.setBearerAuth(admin.accessToken()))
+                .exchange().expectStatus().isUnauthorized();
+        restClient.post().uri(CLIENT_CREDENTIALS_URL)
+                .headers(headers -> headers.setBasicAuth("admin", "admin123"))
+                .exchange().expectStatus().isUnauthorized();
+        restClient.post().uri(CLIENT_CREDENTIALS_URL)
+                .headers(headers -> headers.setBasicAuth(SERVICE_CLIENT_ID, "wrong-secret"))
+                .exchange().expectStatus().isUnauthorized();
+    }
+
+    @Test
+    void clientCredentials_acceptsOnlyVerifiedAccessTokenAsActorProof() {
+        var user = login("alice", "secret");
+        var token = restClient.post().uri(CLIENT_CREDENTIALS_URL)
+                .headers(headers -> headers.setBasicAuth(SERVICE_CLIENT_ID, SERVICE_CLIENT_SECRET))
+                .body(new ClientCredentialsRequest(user.accessToken()))
+                .exchange().expectStatus().isOk()
+                .expectBody(TokenResponse.class)
+                .returnResult().getResponseBody();
+        assertThat(token).isNotNull();
+        assertThat(jwtDecoder.decode(token.accessToken()).getClaimAsMap("act")).containsEntry("sub", "alice");
+
+        for (var invalidProof : new String[]{token.accessToken(), "not-a-jwt"}) {
+            restClient.post().uri(CLIENT_CREDENTIALS_URL)
+                    .headers(headers -> headers.setBasicAuth(SERVICE_CLIENT_ID, SERVICE_CLIENT_SECRET))
+                    .body(new ClientCredentialsRequest(invalidProof))
+                    .exchange().expectStatus().isUnauthorized();
+        }
     }
 
     private TokenResponse login(final String username, final String password) {

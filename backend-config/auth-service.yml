@@ -68,6 +68,10 @@ app:
         capacity: ${APP_RATE_LIMITER_SERVICE_TOKEN_CAPACITY:5}
         tokens: ${APP_RATE_LIMITER_SERVICE_TOKEN_TOKENS:5}
         seconds: ${APP_RATE_LIMITER_SERVICE_TOKEN_SECONDS:60}
+      - name: client-credentials
+        capacity: ${APP_RATE_LIMITER_CLIENT_CREDENTIALS_CAPACITY:20}
+        tokens: ${APP_RATE_LIMITER_CLIENT_CREDENTIALS_TOKENS:20}
+        seconds: ${APP_RATE_LIMITER_CLIENT_CREDENTIALS_SECONDS:60}
 
   audit-pool:
     core-size: 1

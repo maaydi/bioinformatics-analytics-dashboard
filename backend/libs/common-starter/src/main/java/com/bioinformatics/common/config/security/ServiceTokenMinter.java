@@ -1,5 +1,6 @@
 package com.bioinformatics.common.config.security;
 
+import com.bioinformatics.common.config.jwt.JwtHmacAlgorithm;
 import com.bioinformatics.shared.models.security.AppClaims;
 import com.bioinformatics.shared.models.security.TypeClaimValue;
 import com.nimbusds.jose.JOSEException;
@@ -35,6 +36,7 @@ import java.util.UUID;
 public class ServiceTokenMinter {
 
     private final byte[] secret;
+    private final JWSAlgorithm algorithm;
     private final String issuer;
     private final long expirySeconds;
 
@@ -45,6 +47,7 @@ public class ServiceTokenMinter {
      */
     public ServiceTokenMinter(final String secret, final String issuer, final long expirySeconds) {
         this.secret = secret.getBytes(StandardCharsets.UTF_8);
+        this.algorithm = JWSAlgorithm.parse(JwtHmacAlgorithm.forKeyLength(this.secret.length).getName());
         this.issuer = issuer;
         this.expirySeconds = expirySeconds;
     }
@@ -81,9 +84,9 @@ public class ServiceTokenMinter {
             builder.claim(AppClaims.ACTOR.getClaim(), Map.of("sub", actorSub));
         }
 
-        var signedJWT = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), builder.build());
+        var signedJWT = new SignedJWT(new JWSHeader(algorithm), builder.build());
         try {
-            signedJWT.sign(new MACSigner(buildKeyBytes()));
+            signedJWT.sign(new MACSigner(secret));
         } catch (JOSEException e) {
             throw new RuntimeException("Failed to sign JWT", e);
         }
@@ -92,13 +95,4 @@ public class ServiceTokenMinter {
         return signedJWT.serialize();
     }
 
-    private byte[] buildKeyBytes() {
-        var keyBytes = secret;
-        if (keyBytes.length < 32) {
-            var padded = new byte[32];
-            System.arraycopy(keyBytes, 0, padded, 0, keyBytes.length);
-            keyBytes = padded;
-        }
-        return keyBytes;
-    }
 }

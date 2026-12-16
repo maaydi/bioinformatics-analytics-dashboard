@@ -1,6 +1,7 @@
 package com.bioinformatics.common.config.security;
 
 import com.bioinformatics.common.config.correlation.FeignCorrelationAutoConfiguration;
+import com.bioinformatics.common.config.jwt.JwtDecoderConfig;
 import com.bioinformatics.common.correlation.CorrelationContext;
 import com.bioinformatics.shared.models.security.UserPrincipal;
 import com.nimbusds.jwt.SignedJWT;
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.MDC;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -17,6 +19,7 @@ import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 
 import java.util.List;
 
@@ -87,6 +90,22 @@ class ServiceTokenRequestInterceptorTest {
 
         verify(cache).getToken(CALLER, TARGET, SCOPE, null);
         assertThat(template.headers().get(AUTHORIZATION)).containsExactly("Bearer service-token");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {32, 48, 64})
+    void resourceServerAcceptsInterimServiceTokenAtEachHmacKeySize(int secretLength) {
+        var secret = "x".repeat(secretLength);
+        var issuer = "test-issuer";
+        var token = new ServiceTokenMinter(secret, issuer, 300).mint(CALLER, TARGET, SCOPE, "admin-123");
+
+        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(JwtDecoderConfig.class))
+                .withPropertyValues("common.jwt.secret=" + secret, "common.jwt.issuer=" + issuer)
+                .run(context -> {
+                    var jwt = context.getBean(JwtDecoder.class).decode(token);
+                    assertThat(jwt.getAudience()).containsExactly(TARGET);
+                    assertThat(jwt.getClaimAsMap("act")).containsEntry("sub", "admin-123");
+                });
     }
 
     @ParameterizedTest

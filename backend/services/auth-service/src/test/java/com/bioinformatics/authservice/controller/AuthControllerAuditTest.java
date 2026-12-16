@@ -2,6 +2,7 @@ package com.bioinformatics.authservice.controller;
 
 import com.bioinformatics.authservice.dto.*;
 import com.bioinformatics.authservice.service.AuthService;
+import com.bioinformatics.authservice.service.ClientCredentialsService;
 import com.bioinformatics.common.audit.aspect.AuditAspect;
 import com.bioinformatics.common.audit.dto.AuditWebDetails;
 import com.bioinformatics.common.audit.service.AuditContextHolder;
@@ -37,6 +38,8 @@ class AuthControllerAuditTest {
     @Mock
     private AuthService authService;
     @Mock
+    private ClientCredentialsService clientCredentialsService;
+    @Mock
     private KafkaTemplate<String, Object> kafkaTemplate;
     private AuthController controller;
     private final UserPrincipal user = new UserPrincipal("alice", List.of("ROLE_USER"), "postgres");
@@ -46,7 +49,7 @@ class AuthControllerAuditTest {
         SecurityContextHolder.clearContext();
         AuditContextHolder.set(new AuditWebDetails("POST", "/api/v1/auth", "127.0.0.1", "request-123"));
         var publisher = new AuditEventPublisher(kafkaTemplate, Runnable::run, "auth-service");
-        var factory = new AspectJProxyFactory(new AuthController(authService));
+        var factory = new AspectJProxyFactory(new AuthController(authService, clientCredentialsService));
         factory.addAspect(new AuditAspect(publisher));
         controller = factory.getProxy();
     }

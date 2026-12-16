@@ -80,6 +80,34 @@ authentication for every other request. Method security also enforces the audit
 controller's role check. Gateway identity headers are trusted, so keep the service
 reachable only by trusted internal callers.
 
+### Service client credentials
+
+Call `POST /api/v1/auth/client-credentials` directly on auth-service over a trusted
+TLS connection. Use HTTP Basic with the registered service ID and its secret.
+Human credentials, bearer authentication, and gateway identity headers do not
+authenticate this endpoint.
+
+Provision each registration in auth-service's private configuration under
+`app.service-auth.clients`. The map key becomes the JWT subject. For example:
+
+```yaml
+app:
+  service-auth:
+    clients:
+      import-service:
+        secret-hash: "${IMPORT_SERVICE_CLIENT_BCRYPT_HASH}"
+        audience: gene-service
+        scopes: [catalog:read]
+```
+
+Provide a BCrypt hash through deployment secrets, not in Git. Give the
+corresponding secret only to the client. No clients are enabled by default.
+The registered audience and scopes cannot be overridden by the request. Omit
+the body for service-only calls; optionally send a JSON `actorToken` containing
+a valid user access JWT to derive `act.sub` from that user's subject. Publish the
+updated `auth-service.yml` for the endpoint's rate-limit policy. Feign can still
+use interim signing until callers are switched over.
+
 ### Servlet API rate limits
 
 Publish the updated `application.yml` and all six service base files (gene-service,
@@ -100,6 +128,7 @@ Development and production currently inherit the same policies.
 | auth-service | `login` | 10 |
 | auth-service | `refresh` | 20 |
 | auth-service | `logout` | 30 |
+| auth-service | `client-credentials` (authenticated service requests) | 20 |
 | auth-service | `change-password`, `service-token` (separate budgets) | 5 each |
 | import-service | File/remote job starts: `import` | 5 |
 | import-service | Job polling: `status` | 120 |

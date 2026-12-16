@@ -14,7 +14,6 @@ import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
-import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
@@ -55,12 +54,7 @@ public class JwtDecoderConfig {
     public JwtDecoder jwtDecoder() {
         var settings = commonProperties.jwt();
         var secret = settings.secret().getBytes(StandardCharsets.UTF_8);
-        if (secret.length < 32) {
-            throw new IllegalArgumentException("common.jwt.secret must be at least 32 bytes");
-        }
-        // Match the algorithm selected by auth-service's JJWT signer for this key length.
-        var algorithm = secret.length >= 64 ? MacAlgorithm.HS512
-                : secret.length >= 48 ? MacAlgorithm.HS384 : MacAlgorithm.HS256;
+        var algorithm = JwtHmacAlgorithm.forKeyLength(secret.length);
         var secretKey = new SecretKeySpec(secret, "HmacSHA" + algorithm.getName().substring(2));
         log.info("Creating default JWT decoder using {} validation for issuer '{}' and audience '{}'",
                 algorithm.getName(), settings.issuer(), settings.audience());

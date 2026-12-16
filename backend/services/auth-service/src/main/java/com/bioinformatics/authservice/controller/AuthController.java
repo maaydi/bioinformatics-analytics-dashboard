@@ -2,6 +2,7 @@ package com.bioinformatics.authservice.controller;
 
 import com.bioinformatics.authservice.dto.*;
 import com.bioinformatics.authservice.service.AuthService;
+import com.bioinformatics.authservice.service.ClientCredentialsService;
 import com.bioinformatics.common.audit.annotation.Auditable;
 import com.bioinformatics.common.config.web.CurrentUser;
 import com.bioinformatics.common.ratelimit.annotation.RateLimited;
@@ -9,10 +10,12 @@ import com.bioinformatics.shared.models.audit.AuditAction;
 import com.bioinformatics.shared.models.security.UserPrincipal;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -41,6 +44,7 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final AuthService authService;
+    private final ClientCredentialsService clientCredentialsService;
 
     /**
      * Authenticates user with username and password.
@@ -115,32 +119,15 @@ public class AuthController {
         return ResponseEntity.ok(authService.issueServiceToken(user.id()));
     }
 
-    /**
-     * Issues a client-credentials service token for service-to-service communication.
-     *
-     * <p>The token carries:
-     * <ul>
-     *   <li>{@code sub} — calling service ID
-     *   <li>{@code aud} — target service
-     *   <li>{@code scope} — space-delimited scope string
-     *   <li>{@code act} — optional RFC 8693 actor claim (originating user)
-     * </ul>
-     *
-     * <p>Only administrators can issue client-credentials tokens.
-     *
-     * @param request  client-credentials request body
-     * @param user     authenticated admin user
-     * @return OK (200) with the service token
-     * @throws AccessDeniedException if user is not admin
-     */
+    /** Issues a service token from the authenticated client's registered grant. */
     @PostMapping("/client-credentials")
     @RateLimited(key = "client-credentials")
-    @PreAuthorize("hasRole('ADMIN')")
-    @Auditable(action = AuditAction.SERVICE_TOKEN_ISSUE, targetId = "#user?.id")
+    @Auditable(action = AuditAction.SERVICE_TOKEN_ISSUE, targetId = "#client.name")
     public ResponseEntity<TokenResponse> issueClientCredentialsToken(
-            @Valid @RequestBody ClientCredentialsRequest request,
-            @CurrentUser UserPrincipal user) {
-        return ResponseEntity.ok(authService.issueClientCredentialsToken(request, user.id()));
+            @Valid @RequestBody(required = false) ClientCredentialsRequest request,
+            Authentication client) {
+        var token = clientCredentialsService.issue(client.getName(), request == null ? null : request.actorToken());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(token);
     }
 
     /**

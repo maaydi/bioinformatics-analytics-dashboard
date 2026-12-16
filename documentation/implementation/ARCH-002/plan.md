@@ -572,6 +572,9 @@ and golden files still match (AC-13, AC-14).
   token and caches it until shortly before expiry.
   The token and correlation interceptors coexist. The token interceptor uses Feign's named target for the audience
   because the internal request path is still relative when the interceptors run.
+  Auth-service authenticates registered clients with HTTP Basic and takes the audience and scopes from the
+  registration. An optional validated user access token supplies `act.sub`. The interim minter and decoder use
+  the same HMAC algorithm selection for 32-, 48-, and 64-byte keys.
 - [x] 3.6 Gene-service `/internal/**` security chain: `typ=service` required; scopes per §3.3; user token ⇒ 403; no
   token ⇒ 401.
 - [x] 3.7 Migrate import-service `SavedFilterClient` (F7) to `GET /internal/v1/saved-filters/{id}` with `act.sub` =
