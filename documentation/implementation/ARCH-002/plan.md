@@ -576,7 +576,9 @@ and golden files still match (AC-13, AC-14).
   registration. An optional validated user access token supplies `act.sub`. The interim minter and decoder use
   the same HMAC algorithm selection for 32-, 48-, and 64-byte keys.
 - [x] 3.6 Gene-service `/internal/**` security chain: `typ=service` required; scopes per §3.3; user token ⇒ 403; no
-  token ⇒ 401.
+  token ⇒ 401. The security integration test uses test handlers at the planned ingestion `entries` and `completion`
+  routes.
+  Each handler accepts a `catalog:write` service token and rejects a `catalog:read`-only service token.
 - [x] 3.7 Migrate import-service `SavedFilterClient` (F7) to `GET /internal/v1/saved-filters/{id}` with `act.sub` =
   initiating admin; gene-service checks ownership / visibility against `act.sub`.
   Import-service explicitly registers the shared `SavedFilterClient`; its startup test checks that exactly one

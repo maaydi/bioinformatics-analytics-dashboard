@@ -2,6 +2,8 @@ package com.bioinformatics.geneservice.config;
 
 import com.bioinformatics.common.config.security.ServiceTokenMinter;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -41,6 +43,7 @@ class InternalSecurityChainTest {
 
     private static final String JWT_SECRET = "test-secret-key-at-least-32-characters-long";
     private static final String ISSUER = "bioinformatics-auth";
+    private static final String INGESTION_PATH = "/internal/v1/protein-ingestions/{ingestionId}";
 
     @Autowired
     RestTestClient restClient;
@@ -62,7 +65,7 @@ class InternalSecurityChainTest {
             return ResponseEntity.ok("read-ok");
         }
 
-        @PostMapping("/internal/v1/test/write")
+        @PostMapping({INGESTION_PATH + "/entries", INGESTION_PATH + "/completion"})
         public ResponseEntity<String> write() {
             return ResponseEntity.ok("write-ok");
         }
@@ -103,14 +106,27 @@ class InternalSecurityChainTest {
                 .expectStatus().isOk();
     }
 
-    @Test
-    void serviceTokenWithCatalogWriteScope_returns200OnWriteEndpoint() {
+    @ParameterizedTest
+    @ValueSource(strings = {"entries", "completion"})
+    void serviceTokenWithCatalogWriteScope_returns200OnIngestionEndpoint(String operation) {
         var token = minter().mint("import-service", "gene-service", "catalog:write", null);
         restClient.post()
-                .uri("/internal/v1/test/write")
+                .uri(INGESTION_PATH + "/" + operation, "b93740f1-dc33-476d-b918-aa20768dbc42")
                 .header("Authorization", "Bearer " + token)
                 .exchange()
-                .expectStatus().isOk();
+                .expectStatus().isOk()
+                .expectBody(String.class).isEqualTo("write-ok");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"entries", "completion"})
+    void serviceTokenWithOnlyCatalogReadScope_returns403OnIngestionEndpoint(String operation) {
+        var token = minter().mint("import-service", "gene-service", "catalog:read", null);
+        restClient.post()
+                .uri(INGESTION_PATH + "/" + operation, "b93740f1-dc33-476d-b918-aa20768dbc42")
+                .header("Authorization", "Bearer " + token)
+                .exchange()
+                .expectStatus().isForbidden();
     }
 
     @Test
