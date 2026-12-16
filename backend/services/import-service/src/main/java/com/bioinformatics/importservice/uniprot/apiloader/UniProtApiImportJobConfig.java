@@ -13,7 +13,6 @@ import com.bioinformatics.importservice.listener.ImportProgressChunkListener;
 import com.bioinformatics.importservice.uniprot.ImportJobParameters;
 import com.bioinformatics.importservice.uniprot.apiloader.processor.UniProtApiEntryProcessor;
 import com.bioinformatics.importservice.writer.ProteinAggregateItemWriter;
-import com.bioinformatics.shared.models.security.UserPrincipal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.batch.core.configuration.annotation.StepScope;
 import org.springframework.batch.core.repository.JobRepository;
@@ -71,8 +70,7 @@ public class UniProtApiImportJobConfig {
     @Bean
     @StepScope
     UniProtApiItemReader uniProtApiItemReader(UniProtApiClient apiClient, ImportJobParameters params) {
-        var user = new UserPrincipal(params.getInitiatorUserId(), params.getInitiatorRole(), null);
-        var filter = savedFilterService.getSavedFilterById(params.getFilterId(), user);
+        var filter = savedFilterService.getSavedFilterForImportJob(params.getFilterId(), params.getInitiatorUserId());
         if (filter.isEmpty()) {
             throw new ResourceNotFoundException("Filter with id %d not found".formatted(params.getFilterId()));
         }

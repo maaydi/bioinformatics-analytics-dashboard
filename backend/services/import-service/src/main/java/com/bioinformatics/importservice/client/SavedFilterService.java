@@ -1,5 +1,6 @@
 package com.bioinformatics.importservice.client;
 
+import com.bioinformatics.common.config.security.ServiceTokenRequestInterceptor;
 import com.bioinformatics.gene.model.v1.SavedFilter;
 import com.bioinformatics.gene.model.v1.SavedFilterClient;
 import com.bioinformatics.shared.models.security.UserPrincipal;
@@ -8,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
+
 
 /**
  * Resolves a saved filter by id through the gene-service internal API.
@@ -18,9 +20,8 @@ import java.util.Optional;
  * user's id (attached by the common-starter {@code ServiceTokenRequestInterceptor}).
  * gene-service enforces ownership against that actor claim.
  *
- * <p>The {@link UserPrincipal} argument is retained so the interceptor can read
- * the current user from the security context and populate {@code act.sub}; it is
- * not sent as a forged header.
+ * <p>The interceptor reads the principal from the security context on request threads.
+ * Batch lookups use the authenticated initiator persisted with the job instead.
  */
 @Service
 @RequiredArgsConstructor
@@ -29,7 +30,15 @@ public class SavedFilterService {
     private final SavedFilterClient client;
 
     public Optional<SavedFilter> getSavedFilterById(Long id, UserPrincipal user) {
-        log.debug("[IMPORT] Fetching saved filter id={} for actor={}", id, user.id());
+        return fetch(id, user.id());
+    }
+
+    public Optional<SavedFilter> getSavedFilterForImportJob(long id, String initiatorId) {
+        return ServiceTokenRequestInterceptor.withActor(initiatorId, () -> fetch(id, initiatorId));
+    }
+
+    private Optional<SavedFilter> fetch(Long id, String actorId) {
+        log.debug("[IMPORT] Fetching saved filter id={} for actor={}", id, actorId);
         var filter = client.getSavedFilterById(id);
         return filter != null ? Optional.of(filter) : Optional.empty();
     }

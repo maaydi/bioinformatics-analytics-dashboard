@@ -1,31 +1,31 @@
 package com.bioinformatics.common.config.security;
 
+import com.bioinformatics.shared.models.security.UserPrincipal;
 import feign.RequestInterceptor;
 import feign.RequestTemplate;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.util.Assert;
 
 import java.net.URI;
+import java.util.function.Supplier;
 
 /**
- * Feign {@link RequestInterceptor} that attaches a service-to-service JWT to
- * outgoing Feign requests.
+ * Feign {@link RequestInterceptor} that attaches a service-to-service JWT to internal calls
+ * addressed by discovery service ID. Tokens are minted locally (interim mechanism, risk R8)
+ * and cached until shortly before expiry.
  *
- * <p>The token is minted locally (interim HMAC mechanism, risk R8) and cached
- * until shortly before expiry. The interceptor:
- * <ol>
- *   <li>Extracts the target service from the request URL host
- *   <li>Resolves the calling service ID from {@code spring.application.name}
- *   <li>Extracts the current user's subject from the {@code SecurityContext}
- *       (for the RFC 8693 {@code act} claim)
- *   <li>Retrieves or mints a cached service token
- *   <li>Sets the {@code Authorization: Bearer <token>} header
- * </ol>
+ * <p>The RFC 8693 actor is the authenticated user or an explicit actor bound for a
+ * background call.
  *
  * <p>Only active when {@code common.service-token.enabled=true}.
  */
 @Slf4j
 public class ServiceTokenRequestInterceptor implements RequestInterceptor {
+
+    private static final String AUTHORIZATION = "Authorization";
+    private static final ScopedValue<String> ACTOR_SUBJECT = ScopedValue.newInstance();
 
     private final ServiceTokenCache tokenCache;
     private final String callingServiceId;
@@ -44,63 +44,59 @@ public class ServiceTokenRequestInterceptor implements RequestInterceptor {
         this.defaultScope = defaultScope;
     }
 
+    /**
+     * Binds an actor for a synchronous background call. The subject must come from trusted
+     * server-side state, such as the authenticated initiator persisted with a batch job.
+     */
+    public static <T> T withActor(final String subject, final Supplier<T> action) {
+        Assert.hasText(subject, "Service token actor subject must not be blank");
+        return ScopedValue.where(ACTOR_SUBJECT, subject).call(action::get);
+    }
+
     @Override
     public void apply(final RequestTemplate template) {
         var targetService = extractTargetService(template);
-        if (targetService == null || targetService.equals(callingServiceId)) {
-            // Same-service or non-service call — skip token attachment
+        if (targetService == null || targetService.equalsIgnoreCase(callingServiceId)) {
             return;
         }
 
-        var actorSub = extractCurrentSubject();
+        var actorSub = ACTOR_SUBJECT.isBound() ? ACTOR_SUBJECT.get() : extractCurrentSubject();
         var token = tokenCache.getToken(callingServiceId, targetService, defaultScope, actorSub);
-        template.header("Authorization", "Bearer " + token);
+        template.removeHeader(AUTHORIZATION);
+        template.header(AUTHORIZATION, "Bearer " + token);
         log.debug("Attached service token to Feign request: target='{}', actorSub='{}'", targetService, actorSub);
     }
 
-    /**
-     * Extracts the target service ID from the request URL.
-     *
-     * <p>For Spring Cloud LoadBalancer URLs like {@code http://gene-service/internal/v1/...},
-     * the host is the service ID. For direct URLs (e.g. in tests), the host may be
-     * {@code localhost} or an IP — in that case, no token is attached.
-     */
-    private String extractTargetService(final RequestTemplate template) {
-        var url = template.url();
-        if (url.isBlank()) {
+    private static String extractTargetService(final RequestTemplate template) {
+        // Feign runs interceptors before applying the target URL to the relative request path.
+        var target = template.feignTarget();
+        if (target == null || !template.path().startsWith("/internal/")) {
             return null;
         }
-        try {
-            var host = URI.create(url).getHost();
-            if (host == null || host.isBlank()) {
-                return null;
-            }
-            // Skip localhost / IP addresses (test or direct connections)
-            if (host.equals("localhost") || host.equals("127.0.0.1") || host.matches("\\d+\\.\\d+\\.\\d+\\.\\d+")) {
-                return null;
-            }
-            return host;
-        } catch (IllegalArgumentException _) {
+
+        var targetUrl = URI.create(target.url());
+        var host = targetUrl.getHost();
+        if (host == null || !host.equalsIgnoreCase(target.name()) || targetUrl.getPort() != -1
+                || host.equalsIgnoreCase("localhost") || host.matches("\\d+(\\.\\d+){3}") || host.startsWith("[")) {
             return null;
         }
+        return target.name();
     }
 
     /**
      * Extracts the current authenticated user's subject from the SecurityContext,
      * if available. Used as the RFC 8693 actor claim.
      */
-    private String extractCurrentSubject() {
+    private static String extractCurrentSubject() {
         var auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated()) {
+        if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken
+                || auth instanceof ServiceTokenAuthenticationToken) {
             return null;
         }
-        var principal = auth.getPrincipal();
-        if (principal instanceof String name && !name.isBlank()) {
-            return name;
-        }
-        if (principal instanceof UserJwtAuthenticationToken userToken && userToken.getPrincipal() != null) {
-            return userToken.getPrincipal().id();
-        }
-        return null;
+        return switch (auth.getPrincipal()) {
+            case UserPrincipal user -> user.id();
+            case String name when !name.isBlank() -> name;
+            case null, default -> null;
+        };
     }
 }

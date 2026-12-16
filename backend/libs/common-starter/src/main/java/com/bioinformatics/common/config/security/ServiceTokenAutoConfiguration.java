@@ -54,7 +54,7 @@ public class ServiceTokenAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public RequestInterceptor serviceTokenRequestInterceptor(
+    public ServiceTokenRequestInterceptor serviceTokenRequestInterceptor(
             final ServiceTokenCache tokenCache,
             final ServiceTokenProperties properties,
             @Value("${spring.application.name:unknown-service}") String applicationName) {
