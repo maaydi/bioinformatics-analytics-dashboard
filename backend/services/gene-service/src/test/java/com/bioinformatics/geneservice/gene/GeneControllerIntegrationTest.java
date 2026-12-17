@@ -4,6 +4,8 @@ import com.bioinformatics.common.gene.entity.ProteinEntry;
 import com.bioinformatics.common.gene.repository.ProteinEntryRepository;
 import com.bioinformatics.gene.model.v1.PageResponse;
 import com.bioinformatics.gene.model.v1.ProteinSummaryDto;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,13 +18,19 @@ import org.springframework.cache.support.NoOpCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Date;
 import java.util.List;
 
+import static com.bioinformatics.shared.models.security.AppClaims.ROLES;
+import static com.bioinformatics.shared.models.security.AppClaims.TYPE;
 import static com.bioinformatics.shared.models.security.Constants.*;
+import static com.bioinformatics.shared.models.security.TypeClaimValue.ACCESS_TOKEN;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -30,6 +38,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 @AutoConfigureMockMvc
 @AutoConfigureRestTestClient
 class GeneControllerIntegrationTest {
+
+    private static final String JWT_SECRET = "test-secret-key-at-least-32-characters-long";
+    private static final String JWT_ISSUER = "bioinformatics-auth";
+    private static final String JWT_AUDIENCE = "bioinformatics-dashboard-clients";
+
     @Autowired
     RestTestClient restClient;
     @Autowired
@@ -70,8 +83,7 @@ class GeneControllerIntegrationTest {
                         .queryParam("page", "0")
                         .queryParam("size", "10")
                         .build())
-                .header(USER_ID_HEADER, "admin_user")
-                .header(USER_ROLE_HEADER, ADMIN_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody(new ParameterizedTypeReference<PageResponse<ProteinSummaryDto>>() {
@@ -112,8 +124,7 @@ class GeneControllerIntegrationTest {
         var request = java.util.Map.<String, Object>of("organism", "Org1", "page", 0, "size", 10);
         restClient.post()
                 .uri("/api/genes/search")
-                .header(USER_ID_HEADER, "regular_user")
-                .header(USER_ROLE_HEADER, USER_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt())
                 .body(request)
                 .exchange()
                 .expectStatus().isOk()
@@ -144,8 +155,7 @@ class GeneControllerIntegrationTest {
 
         restClient.get()
                 .uri("/api/genes/{accession}", saved.getAccession())
-                .header(USER_ID_HEADER, "admin_user")
-                .header(USER_ROLE_HEADER, ADMIN_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -159,8 +169,7 @@ class GeneControllerIntegrationTest {
     void getGeneById_notFound_returnsNotFound() {
         restClient.get()
                 .uri("/api/genes/{accession}", "9999")
-                .header(USER_ID_HEADER, "admin_user")
-                .header(USER_ROLE_HEADER, ADMIN_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                 .exchange()
                 .expectStatus().isNotFound();
     }
@@ -169,8 +178,7 @@ class GeneControllerIntegrationTest {
     void getGenes_invalidSort_returnsBadRequest() {
         restClient.get()
                 .uri(uriBuilder -> uriBuilder.path("/api/genes").queryParam("sort", "not_a_field").build())
-                .header(USER_ID_HEADER, "admin_user")
-                .header(USER_ROLE_HEADER, ADMIN_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                 .exchange()
                 .expectStatus().is5xxServerError();
     }
@@ -180,12 +188,27 @@ class GeneControllerIntegrationTest {
         var request = java.util.Map.<String, Object>of("lengthMin", 200, "lengthMax", 10, "page", 0, "size", 10);
         restClient.post()
                 .uri("/api/genes/search")
-                .header(USER_ID_HEADER, "regular_user")
-                .header(USER_ROLE_HEADER, USER_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt())
                 .body(request)
                 .exchange()
                 .expectStatus().is4xxClientError();
     }
 
-}
+    private static String adminJwt() {
+        return jwt("admin_user", List.of(ADMIN_ROLE));
+    }
 
+    private static String userJwt() {
+        return jwt("regular_user", List.of(USER_ROLE));
+    }
+
+    private static String jwt(String subject, List<String> roles) {
+        return Jwts.builder().issuer(JWT_ISSUER).subject(subject)
+                .audience().add(JWT_AUDIENCE).and()
+                .issuedAt(new Date()).expiration(Date.from(Instant.now().plusSeconds(300)))
+                .claim(TYPE.getClaim(), ACCESS_TOKEN.getValue())
+                .claim(ROLES.getClaim(), roles)
+                .signWith(Keys.hmacShaKeyFor(JWT_SECRET.getBytes(StandardCharsets.UTF_8)))
+                .compact();
+    }
+}

@@ -1,31 +1,7 @@
 package com.bioinformatics.common.models;
 
-import com.bioinformatics.gene.model.v1.CrossReferenceDto;
-import com.bioinformatics.gene.model.v1.CrossReferenceUpsert;
-import com.bioinformatics.gene.model.v1.GeneSearchRequest;
-import com.bioinformatics.gene.model.v1.GoTermDto;
-import com.bioinformatics.gene.model.v1.GoTermUpsert;
-import com.bioinformatics.gene.model.v1.HostOrganismDto;
-import com.bioinformatics.gene.model.v1.HostOrganismUpsert;
-import com.bioinformatics.gene.model.v1.IngestionChunkResult;
-import com.bioinformatics.gene.model.v1.IngestionCompletion;
-import com.bioinformatics.gene.model.v1.KeywordDto;
-import com.bioinformatics.gene.model.v1.PageResponse;
-import com.bioinformatics.gene.model.v1.ProteinCommentDto;
-import com.bioinformatics.gene.model.v1.ProteinCommentUpsert;
-import com.bioinformatics.gene.model.v1.ProteinDetailDto;
-import com.bioinformatics.gene.model.v1.ProteinEntryUpsert;
-import com.bioinformatics.gene.model.v1.ProteinFeatureDto;
-import com.bioinformatics.gene.model.v1.ProteinFeatureUpsert;
-import com.bioinformatics.gene.model.v1.ProteinPublicationDto;
-import com.bioinformatics.gene.model.v1.ProteinPublicationUpsert;
-import com.bioinformatics.gene.model.v1.ProteinSummaryDto;
-import com.bioinformatics.gene.model.v1.SavedFilter;
-import com.bioinformatics.gene.model.v1.event.CatalogActor;
-import com.bioinformatics.gene.model.v1.event.CatalogEvent;
-import com.bioinformatics.gene.model.v1.event.CatalogTopics;
-import com.bioinformatics.gene.model.v1.event.ProteinEntryChangedPayload;
-import com.bioinformatics.gene.model.v1.event.ProteinIngestionCompletedPayload;
+import com.bioinformatics.gene.model.v1.*;
+import com.bioinformatics.gene.model.v1.event.*;
 import com.bioinformatics.gene.model.v1.statistics.ProteinStatisticsRequest;
 import com.bioinformatics.gene.model.v1.statistics.ProteinStatisticsResult;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -235,7 +211,6 @@ class GeneModelContractSerializationTest {
                   "eventId": "00000000-0000-0000-0000-000000000001",
                   "eventType": "UPDATED",
                   "schemaVersion": 1,
-                  "occurredAt": null,
                   "aggregateVersion": 2,
                   "correlationId": "correlation",
                   "actor": {

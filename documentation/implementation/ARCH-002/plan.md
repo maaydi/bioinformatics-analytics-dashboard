@@ -590,7 +590,7 @@ and golden files still match (AC-13, AC-14).
   needed and returns it even on rejected requests. Gateway Reactor context carries the logging fields across
   thread switches. Delegated calls use `act.sub` for the user and actor; services acting on their own have an actor
   but no user ID.
-- [ ] 3.9 Set `app.security.header-auth.enabled=false` in all services once every caller is migrated.
+- [x] 3.9 Set `app.security.header-auth.enabled=false` in all services once every caller is migrated.
 - [ ] 3.10 Tests: spoofed `X-User-Id` through the gateway is ignored; direct call with forged headers and no JWT ⇒ 401;
   AC-8 matrix (404 / 401 / 403 / 200); expired and wrong-audience service tokens rejected; frontend Playwright smoke
   unchanged.

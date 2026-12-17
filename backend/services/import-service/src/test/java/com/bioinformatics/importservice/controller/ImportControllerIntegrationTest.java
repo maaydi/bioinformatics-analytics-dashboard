@@ -1,9 +1,9 @@
 package com.bioinformatics.importservice.controller;
 
 import com.bioinformatics.common.exception.ErrorResponse;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.gene.model.v1.PageResponse;
 import com.bioinformatics.gene.model.v1.SavedFilter;
-import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.importservice.client.SavedFilterService;
 import com.bioinformatics.importservice.config.ApplicationProperties;
 import com.bioinformatics.importservice.dto.ImportJobProgress;
@@ -15,6 +15,8 @@ import com.bioinformatics.importservice.uniprot.ImportJobExecutor;
 import com.bioinformatics.importservice.uniprot.fileloader.counter.CounterRegistry;
 import com.bioinformatics.importservice.uniprot.fileloader.counter.RecordCounter;
 import com.bioinformatics.shared.models.security.UserPrincipal;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,6 +26,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.cache.CacheManager;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
@@ -32,13 +35,19 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.Date;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import static com.bioinformatics.shared.models.security.AppClaims.ROLES;
+import static com.bioinformatics.shared.models.security.AppClaims.TYPE;
 import static com.bioinformatics.shared.models.security.Constants.*;
+import static com.bioinformatics.shared.models.security.TypeClaimValue.ACCESS_TOKEN;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.doNothing;
@@ -53,6 +62,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureRestTestClient
 @Slf4j
 class ImportControllerIntegrationTest {
+
+    private static final String JWT_SECRET = "test-signing-secret-for-jwt-32bytes";
+    private static final String JWT_ISSUER = "bioinformatics-auth";
+    private static final String JWT_AUDIENCE = "bioinformatics-dashboard-clients";
 
     @Autowired
     MockMvc mockMvc;
@@ -98,8 +111,7 @@ class ImportControllerIntegrationTest {
         mockMvc.perform(multipart("/api/v1/admin/import/uniprot")
                         .file(file)
                         .param("strategy", "overwrite")
-                        .header(USER_ID_HEADER, "admin_user")
-                        .header(USER_ROLE_HEADER, ADMIN_ROLE))
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt()))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.id").isNotEmpty())
                 .andExpect(jsonPath("$.status").value(ImportStatus.RUNNING.toString()))
@@ -122,8 +134,7 @@ class ImportControllerIntegrationTest {
         mockMvc.perform(multipart("/api/v1/admin/import/uniprot")
                         .file(file)
                         .param("strategy", "append")
-                        .header(USER_ID_HEADER, "admin_user")
-                        .header(USER_ROLE_HEADER, ADMIN_ROLE))
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt()))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.status").value(ImportStatus.RUNNING.toString()));
 
@@ -141,8 +152,7 @@ class ImportControllerIntegrationTest {
         mockMvc.perform(multipart("/api/v1/admin/import/uniprot")
                         .file(file)
                         .param("strategy", "overwrite")
-                        .header(USER_ID_HEADER, "regular_user")
-                        .header(USER_ROLE_HEADER, USER_ROLE))
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt()))
                 .andExpect(status().isForbidden());
     }
 
@@ -181,8 +191,7 @@ class ImportControllerIntegrationTest {
         mockMvc.perform(multipart("/api/v1/admin/import/uniprot")
                         .file(file)
                         .param("strategy", "overwrite")
-                        .header(USER_ID_HEADER, "admin_user")
-                        .header(USER_ROLE_HEADER, ADMIN_ROLE))
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt()))
                 .andExpect(status().isConflict());
 
         // Verify no new job was created
@@ -195,8 +204,7 @@ class ImportControllerIntegrationTest {
 
         mockMvc.perform(multipart("/api/v1/admin/import/uniprot")
                         .param("strategy", "overwrite")
-                        .header(USER_ID_HEADER, "admin_user")
-                        .header(USER_ROLE_HEADER, ADMIN_ROLE))
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt()))
                 .andExpect(status().is5xxServerError());
     }
 
@@ -208,8 +216,7 @@ class ImportControllerIntegrationTest {
 
         mockMvc.perform(multipart("/api/v1/admin/import/uniprot")
                         .file(file)
-                        .header(USER_ID_HEADER, "admin_user")
-                        .header(USER_ROLE_HEADER, ADMIN_ROLE))
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt()))
                 .andExpect(status().is5xxServerError());
     }
 
@@ -227,8 +234,7 @@ class ImportControllerIntegrationTest {
                         .path("/api/v1/admin/import/uniprot/remote")
                         .queryParam("filterId", 42L)
                         .build())
-                .header(USER_ID_HEADER, "admin_user")
-                .header(USER_ROLE_HEADER, ADMIN_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                 .exchange()
                 .expectStatus().isAccepted()
                 .expectBody(ImportJobSummary.class)
@@ -277,8 +283,7 @@ class ImportControllerIntegrationTest {
         // Execute
         restClient.get()
                 .uri("/api/v1/admin/import/status?page=0&size=10")
-                .header(USER_ID_HEADER, "admin_user")
-                .header(USER_ROLE_HEADER, ADMIN_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody(new ParameterizedTypeReference<PageResponse<ImportJobSummary>>() {
@@ -313,8 +318,7 @@ class ImportControllerIntegrationTest {
         // Execute first page
         restClient.get()
                 .uri("/api/v1/admin/import/status?page=0&size=10")
-                .header(USER_ID_HEADER, "admin_user")
-                .header(USER_ROLE_HEADER, ADMIN_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody(new ParameterizedTypeReference<PageResponse<ImportJobSummary>>() {
@@ -331,8 +335,7 @@ class ImportControllerIntegrationTest {
         // Execute second page
         restClient.get()
                 .uri("/api/v1/admin/import/status?page=1&size=10")
-                .header(USER_ID_HEADER, "admin_user")
-                .header(USER_ROLE_HEADER, ADMIN_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody(new ParameterizedTypeReference<PageResponse<ImportJobSummary>>() {
@@ -347,8 +350,7 @@ class ImportControllerIntegrationTest {
         // Execute third page (partial)
         restClient.get()
                 .uri("/api/v1/admin/import/status?page=2&size=10")
-                .header(USER_ID_HEADER, "admin_user")
-                .header(USER_ROLE_HEADER, ADMIN_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody(new ParameterizedTypeReference<PageResponse<ImportJobSummary>>() {
@@ -381,8 +383,7 @@ class ImportControllerIntegrationTest {
         // Execute with default pagination
         restClient.get()
                 .uri("/api/v1/admin/import/status")
-                .header(USER_ID_HEADER, "admin_user")
-                .header(USER_ROLE_HEADER, ADMIN_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody(new ParameterizedTypeReference<PageResponse<ImportJobSummary>>() {
@@ -421,8 +422,7 @@ class ImportControllerIntegrationTest {
         // Execute
         restClient.get()
                 .uri("/api/v1/admin/import/status?page=0&size=10")
-                .header(USER_ID_HEADER, "admin_user")
-                .header(USER_ROLE_HEADER, ADMIN_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody(new ParameterizedTypeReference<PageResponse<ImportJobSummary>>() {
@@ -442,8 +442,7 @@ class ImportControllerIntegrationTest {
 
         restClient.get()
                 .uri("/api/v1/admin/import/status?page=0&size=10")
-                .header(USER_ID_HEADER, "regular_user")
-                .header(USER_ROLE_HEADER, USER_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt())
                 .exchange()
                 .expectStatus().isForbidden();
     }
@@ -465,8 +464,7 @@ class ImportControllerIntegrationTest {
         // Execute on empty repository
         restClient.get()
                 .uri("/api/v1/admin/import/status?page=0&size=10")
-                .header(USER_ID_HEADER, "admin_user")
-                .header(USER_ROLE_HEADER, ADMIN_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody(new ParameterizedTypeReference<PageResponse<ImportJobSummary>>() {
@@ -501,8 +499,7 @@ class ImportControllerIntegrationTest {
         // Execute
         restClient.get()
                 .uri("/api/v1/admin/import/status/{jobId}", job.getId().toString())
-                .header(USER_ID_HEADER, "admin_user")
-                .header(USER_ROLE_HEADER, ADMIN_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody(ImportJobProgress.class)
@@ -537,8 +534,7 @@ class ImportControllerIntegrationTest {
         // Execute
         restClient.get()
                 .uri("/api/v1/admin/import/status/{jobId}", job.getId().toString())
-                .header(USER_ID_HEADER, "admin_user")
-                .header(USER_ROLE_HEADER, ADMIN_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody(ImportJobProgress.class)
@@ -570,8 +566,7 @@ class ImportControllerIntegrationTest {
         // Execute
         restClient.get()
                 .uri("/api/v1/admin/import/status/{jobId}", job.getId().toString())
-                .header(USER_ID_HEADER, "admin_user")
-                .header(USER_ROLE_HEADER, ADMIN_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody(ImportJobProgress.class)
@@ -592,8 +587,7 @@ class ImportControllerIntegrationTest {
         // Execute
         restClient.get()
                 .uri("/api/v1/admin/import/status/{jobId}", invalidJobId)
-                .header(USER_ID_HEADER, "admin_user")
-                .header(USER_ROLE_HEADER, ADMIN_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                 .exchange()
                 .expectStatus().isNotFound()
                 .expectBody(ErrorResponse.class)
@@ -614,8 +608,7 @@ class ImportControllerIntegrationTest {
 
         restClient.get()
                 .uri("/api/v1/admin/import/status/{jobId}", jobId)
-                .header(USER_ID_HEADER, "regular_user")
-                .header(USER_ROLE_HEADER, USER_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt())
                 .exchange()
                 .expectStatus().isForbidden();
     }
@@ -638,8 +631,7 @@ class ImportControllerIntegrationTest {
 
         restClient.get()
                 .uri("/api/v1/admin/import/status/{jobId}", "not-a-uuid")
-                .header(USER_ID_HEADER, "admin_user")
-                .header(USER_ROLE_HEADER, ADMIN_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                 .exchange()
                 .expectStatus().isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
     }
@@ -681,5 +673,22 @@ class ImportControllerIntegrationTest {
             }
         };
     }
-}
 
+    private static String adminJwt() {
+        return jwt("admin_user", List.of(ADMIN_ROLE));
+    }
+
+    private static String userJwt() {
+        return jwt("regular_user", List.of(USER_ROLE));
+    }
+
+    private static String jwt(String subject, List<String> roles) {
+        return Jwts.builder().issuer(JWT_ISSUER).subject(subject)
+                .audience().add(JWT_AUDIENCE).and()
+                .issuedAt(new Date()).expiration(Date.from(Instant.now().plusSeconds(300)))
+                .claim(TYPE.getClaim(), ACCESS_TOKEN.getValue())
+                .claim(ROLES.getClaim(), roles)
+                .signWith(Keys.hmacShaKeyFor(JWT_SECRET.getBytes(StandardCharsets.UTF_8)))
+                .compact();
+    }
+}

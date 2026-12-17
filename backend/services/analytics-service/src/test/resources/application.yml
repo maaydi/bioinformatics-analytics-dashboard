@@ -49,7 +49,7 @@ common:
 app:
   security:
     header-auth:
-      enabled: true
+      enabled: false
   legacy-catalog:
     enabled: true
   audit:

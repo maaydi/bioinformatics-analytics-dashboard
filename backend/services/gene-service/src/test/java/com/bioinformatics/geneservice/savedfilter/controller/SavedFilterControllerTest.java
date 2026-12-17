@@ -3,13 +3,15 @@ package com.bioinformatics.geneservice.savedfilter.controller;
 import com.bioinformatics.common.exception.AccessDeniedException;
 import com.bioinformatics.common.exception.DuplicateFilterNameException;
 import com.bioinformatics.common.exception.ResourceNotFoundException;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.gene.model.v1.PageResponse;
 import com.bioinformatics.gene.model.v1.SavedFilter;
-import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.geneservice.savedfilter.dto.SavedFilterCreateRequest;
 import com.bioinformatics.geneservice.savedfilter.service.SavedFilterService;
 import com.bioinformatics.shared.models.security.UserPrincipal;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,16 +23,22 @@ import org.springframework.cache.CacheManager;
 import org.springframework.cache.support.NoOpCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Date;
 import java.util.List;
 
+import static com.bioinformatics.shared.models.security.AppClaims.ROLES;
+import static com.bioinformatics.shared.models.security.AppClaims.TYPE;
 import static com.bioinformatics.shared.models.security.Constants.*;
+import static com.bioinformatics.shared.models.security.TypeClaimValue.ACCESS_TOKEN;
 import static org.hamcrest.Matchers.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -53,6 +61,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @TestPropertySource(properties = "app.rate-limiter.enabled=false")
 @AutoConfigureMockMvc
 class SavedFilterControllerTest {
+
+    private static final String JWT_SECRET = "test-secret-key-at-least-32-characters-long";
+    private static final String JWT_ISSUER = "bioinformatics-auth";
+    private static final String JWT_AUDIENCE = "bioinformatics-dashboard-clients";
+
     @Autowired
     private MockMvc mockMvc;
     private ObjectMapper objectMapper;
@@ -117,8 +130,7 @@ class SavedFilterControllerTest {
         var filters = List.of(testFilterDto);
         when(service.listForCurrentUser(any(UserPrincipal.class), any(Integer.class), any(Integer.class))).thenReturn(new PageResponse<>(filters, 0, 1, 1, 1));
         mockMvc.perform(get("/api/saved-filters")
-                        .header(USER_ID_HEADER, "test_user")
-                        .header(USER_ROLE_HEADER, USER_ROLE))
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt()))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.content", hasSize(1)))
@@ -133,8 +145,7 @@ class SavedFilterControllerTest {
     void listSavedFilters_withNoFilters_returnsEmptyList() throws Exception {
         when(service.listForCurrentUser(any(UserPrincipal.class), any(Integer.class), any(Integer.class))).thenReturn(new PageResponse<>(List.of(), 0, 1, 1, 1));
         mockMvc.perform(get("/api/saved-filters")
-                        .header(USER_ID_HEADER, "test_user")
-                        .header(USER_ROLE_HEADER, USER_ROLE))
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt()))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.content", hasSize(0)));
@@ -147,8 +158,7 @@ class SavedFilterControllerTest {
         var filters = List.of(testFilterDto);
         when(service.listForCurrentUser(any(UserPrincipal.class), any(Integer.class), any(Integer.class))).thenReturn(new PageResponse<>(filters, 0, 1, 1, 1));
         mockMvc.perform(get("/api/saved-filters")
-                        .header(USER_ID_HEADER, "admin_user")
-                        .header(USER_ROLE_HEADER, ADMIN_ROLE))
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(1)));
         verify(service).listForCurrentUser(any(UserPrincipal.class), any(Integer.class), any(Integer.class));
@@ -180,8 +190,7 @@ class SavedFilterControllerTest {
         var filters = List.of(testFilterDto, filter2, filter3);
         when(service.listForCurrentUser(any(UserPrincipal.class), any(Integer.class), any(Integer.class))).thenReturn(new PageResponse<>(filters, 0, 1, 3, 3));
         mockMvc.perform(get("/api/saved-filters")
-                        .header(USER_ID_HEADER, "test_user")
-                        .header(USER_ROLE_HEADER, USER_ROLE))
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(3)))
                 .andExpect(jsonPath("$.content[0].name", is("My Filter")))
@@ -198,8 +207,7 @@ class SavedFilterControllerTest {
                 .thenReturn(testFilterDto);
         var requestJson = objectMapper.writeValueAsString(validRequest);
         mockMvc.perform(post("/api/saved-filters")
-                        .header(USER_ID_HEADER, "test_user")
-                        .header(USER_ROLE_HEADER, USER_ROLE)
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
                 .andExpect(status().isCreated())
@@ -216,8 +224,7 @@ class SavedFilterControllerTest {
         var invalidRequest = new SavedFilterCreateRequest("", validRequest.filterJson());
         var requestJson = objectMapper.writeValueAsString(invalidRequest);
         mockMvc.perform(post("/api/saved-filters")
-                        .header(USER_ID_HEADER, "test_user")
-                        .header(USER_ROLE_HEADER, USER_ROLE)
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
                 .andExpect(status().isBadRequest());
@@ -230,8 +237,7 @@ class SavedFilterControllerTest {
         var invalidRequest = new SavedFilterCreateRequest(null, validRequest.filterJson());
         var requestJson = objectMapper.writeValueAsString(invalidRequest);
         mockMvc.perform(post("/api/saved-filters")
-                        .header(USER_ID_HEADER, "test_user")
-                        .header(USER_ROLE_HEADER, USER_ROLE)
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
                 .andExpect(status().isBadRequest());
@@ -245,8 +251,7 @@ class SavedFilterControllerTest {
         var invalidRequest = new SavedFilterCreateRequest(longName, validRequest.filterJson());
         var requestJson = objectMapper.writeValueAsString(invalidRequest);
         mockMvc.perform(post("/api/saved-filters")
-                        .header(USER_ID_HEADER, "test_user")
-                        .header(USER_ROLE_HEADER, USER_ROLE)
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
                 .andExpect(status().isBadRequest());
@@ -259,8 +264,7 @@ class SavedFilterControllerTest {
         var invalidRequest = new SavedFilterCreateRequest("Valid Name", null);
         var requestJson = objectMapper.writeValueAsString(invalidRequest);
         mockMvc.perform(post("/api/saved-filters")
-                        .header(USER_ID_HEADER, "test_user")
-                        .header(USER_ROLE_HEADER, USER_ROLE)
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
                 .andExpect(status().isBadRequest());
@@ -274,8 +278,7 @@ class SavedFilterControllerTest {
                 .thenThrow(new DuplicateFilterNameException("Duplicated filter name My Filter", new Exception()));
         var requestJson = objectMapper.writeValueAsString(validRequest);
         mockMvc.perform(post("/api/saved-filters")
-                        .header(USER_ID_HEADER, "test_user")
-                        .header(USER_ROLE_HEADER, USER_ROLE)
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
                 .andExpect(status().isConflict());
@@ -300,8 +303,7 @@ class SavedFilterControllerTest {
                 .thenReturn(testFilterDto);
         var requestJson = objectMapper.writeValueAsString(validRequest);
         mockMvc.perform(post("/api/saved-filters")
-                        .header(USER_ID_HEADER, "admin_user")
-                        .header(USER_ROLE_HEADER, ADMIN_ROLE)
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
                 .andExpect(status().isCreated())
@@ -313,8 +315,7 @@ class SavedFilterControllerTest {
     @DisplayName("POST /api/saved-filters - Should handle malformed JSON gracefully")
     void createSavedFilter_withMalformedJson_returnsServerError() throws Exception {
         mockMvc.perform(post("/api/saved-filters")
-                        .header(USER_ID_HEADER, "test_user")
-                        .header(USER_ROLE_HEADER, USER_ROLE)
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{invalid json}"))
                 .andExpect(status().isInternalServerError());
@@ -327,8 +328,7 @@ class SavedFilterControllerTest {
     void deleteSavedFilter_withValidId_returnsNoContent() throws Exception {
         doNothing().when(service).delete(eq(1L), any(UserPrincipal.class));
         mockMvc.perform(delete("/api/saved-filters/1")
-                        .header(USER_ID_HEADER, "test_user")
-                        .header(USER_ROLE_HEADER, USER_ROLE))
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt()))
                 .andExpect(status().isNoContent())
                 .andExpect(content().string(""));
         verify(service).delete(eq(1L), any(UserPrincipal.class));
@@ -340,8 +340,7 @@ class SavedFilterControllerTest {
         doThrow(ResourceNotFoundException.forSavedFilter(999L))
                 .when(service).delete(eq(999L), any(UserPrincipal.class));
         mockMvc.perform(delete("/api/saved-filters/999")
-                        .header(USER_ID_HEADER, "test_user")
-                        .header(USER_ROLE_HEADER, USER_ROLE))
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt()))
                 .andExpect(status().isNotFound());
         verify(service).delete(eq(999L), any(UserPrincipal.class));
     }
@@ -352,8 +351,7 @@ class SavedFilterControllerTest {
         doThrow(new AccessDeniedException("You don't have permission to delete this filter"))
                 .when(service).delete(eq(1L), any(UserPrincipal.class));
         mockMvc.perform(delete("/api/saved-filters/1")
-                        .header(USER_ID_HEADER, "test_user")
-                        .header(USER_ROLE_HEADER, USER_ROLE))
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt()))
                 .andExpect(status().isForbidden());
         verify(service).delete(eq(1L), any(UserPrincipal.class));
     }
@@ -371,8 +369,7 @@ class SavedFilterControllerTest {
     void deleteSavedFilter_withAdminRole_deletesAnyFilter() throws Exception {
         doNothing().when(service).delete(eq(1L), any(UserPrincipal.class));
         mockMvc.perform(delete("/api/saved-filters/1")
-                        .header(USER_ID_HEADER, "admin_user")
-                        .header(USER_ROLE_HEADER, ADMIN_ROLE))
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt()))
                 .andExpect(status().isNoContent());
         verify(service).delete(eq(1L), any(UserPrincipal.class));
     }
@@ -381,8 +378,7 @@ class SavedFilterControllerTest {
     @DisplayName("DELETE /api/saved-filters/{id} - Should handle invalid ID format gracefully")
     void deleteSavedFilter_withInvalidIdFormat_returnsServerError() throws Exception {
         mockMvc.perform(delete("/api/saved-filters/invalid")
-                        .header(USER_ID_HEADER, "test_user")
-                        .header(USER_ROLE_HEADER, USER_ROLE))
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt()))
                 .andExpect(status().isInternalServerError());
         verify(service, never()).delete(any(Long.class), any(UserPrincipal.class));
     }
@@ -392,16 +388,13 @@ class SavedFilterControllerTest {
     void deleteSavedFilter_multipleDeletionsInSequence_succeeds() throws Exception {
         doNothing().when(service).delete(any(Long.class), any(UserPrincipal.class));
         mockMvc.perform(delete("/api/saved-filters/1")
-                        .header(USER_ID_HEADER, "test_user")
-                        .header(USER_ROLE_HEADER, USER_ROLE))
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt()))
                 .andExpect(status().isNoContent());
         mockMvc.perform(delete("/api/saved-filters/2")
-                        .header(USER_ID_HEADER, "test_user")
-                        .header(USER_ROLE_HEADER, USER_ROLE))
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt()))
                 .andExpect(status().isNoContent());
         mockMvc.perform(delete("/api/saved-filters/3")
-                        .header(USER_ID_HEADER, "test_user")
-                        .header(USER_ROLE_HEADER, USER_ROLE))
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt()))
                 .andExpect(status().isNoContent());
         verify(service, times(3)).delete(any(Long.class), any(UserPrincipal.class));
     }
@@ -430,8 +423,7 @@ class SavedFilterControllerTest {
     void listSavedFilters_shouldReturnJsonContentType() throws Exception {
         when(service.listForCurrentUser(any(UserPrincipal.class), any(Integer.class), any(Integer.class))).thenReturn(new PageResponse<>(List.of(testFilterDto), 0, 1, 1, 1));
         mockMvc.perform(get("/api/saved-filters")
-                        .header(USER_ID_HEADER, "test_user")
-                        .header(USER_ROLE_HEADER, USER_ROLE)
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt())
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON));
@@ -444,12 +436,29 @@ class SavedFilterControllerTest {
                 .thenReturn(testFilterDto);
         var requestJson = objectMapper.writeValueAsString(validRequest);
         mockMvc.perform(post("/api/saved-filters")
-                        .header(USER_ID_HEADER, "test_user")
-                        .header(USER_ROLE_HEADER, USER_ROLE)
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson)
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isCreated())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON));
+    }
+
+    private static String adminJwt() {
+        return jwt("admin_user", List.of(ADMIN_ROLE));
+    }
+
+    private static String userJwt() {
+        return jwt("test_user", List.of(USER_ROLE));
+    }
+
+    private static String jwt(String subject, List<String> roles) {
+        return Jwts.builder().issuer(JWT_ISSUER).subject(subject)
+                .audience().add(JWT_AUDIENCE).and()
+                .issuedAt(new Date()).expiration(Date.from(Instant.now().plusSeconds(300)))
+                .claim(TYPE.getClaim(), ACCESS_TOKEN.getValue())
+                .claim(ROLES.getClaim(), roles)
+                .signWith(Keys.hmacShaKeyFor(JWT_SECRET.getBytes(StandardCharsets.UTF_8)))
+                .compact();
     }
 }

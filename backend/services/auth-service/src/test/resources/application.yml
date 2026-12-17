@@ -35,7 +35,7 @@ common:
 app:
   security:
     header-auth:
-      enabled: true
+      enabled: false
   audit:
     enabled: false
   jwt:

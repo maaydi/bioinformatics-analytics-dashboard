@@ -54,7 +54,7 @@ spring:
 app:
   security:
     header-auth:
-      enabled: ${APP_SECURITY_HEADER_AUTH_ENABLED:true}
+      enabled: ${APP_SECURITY_HEADER_AUTH_ENABLED:false}
   rate-limiter:
     enabled: ${APP_RATE_LIMITER_ENABLED:true}
     global:

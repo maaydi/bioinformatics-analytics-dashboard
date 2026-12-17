@@ -4,6 +4,8 @@ import com.bioinformatics.authservice.dto.*;
 import com.bioinformatics.authservice.entity.AppUser;
 import com.bioinformatics.authservice.repository.AppUserRepository;
 import com.bioinformatics.authservice.repository.RefreshTokenRepository;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,10 +21,17 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Date;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.bioinformatics.shared.models.security.AppClaims.ROLES;
+import static com.bioinformatics.shared.models.security.AppClaims.TYPE;
 import static com.bioinformatics.shared.models.security.Constants.*;
+import static com.bioinformatics.shared.models.security.TypeClaimValue.ACCESS_TOKEN;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -33,6 +42,9 @@ class AuthControllerIntegrationTest {
     private static final String CLIENT_CREDENTIALS_URL = AUTH_BASE_URL + "/client-credentials";
     private static final String SERVICE_CLIENT_ID = "import-service";
     private static final String SERVICE_CLIENT_SECRET = UUID.randomUUID().toString();
+    private static final String JWT_SECRET = "test-signing-secret-for-jwt-32bytes";
+    private static final String JWT_ISSUER = "bioinformatics-auth";
+    private static final String JWT_AUDIENCE = "bioinformatics-dashboard-clients";
 
     @Autowired
     private RestTestClient restClient;
@@ -152,8 +164,7 @@ class AuthControllerIntegrationTest {
 
         restClient.put()
                 .uri(AUTH_BASE_URL + "/password")
-                .header(USER_ID_HEADER, "alice")
-                .header(USER_ROLE_HEADER, USER_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + jwt("alice", List.of(USER_ROLE)))
                 .body(new ChangePasswordRequest("secret", "NewPassword123"))
                 .exchange()
                 .expectStatus().isOk()
@@ -186,8 +197,7 @@ class AuthControllerIntegrationTest {
 
         restClient.put()
                 .uri(AUTH_BASE_URL + "/password")
-                .header(USER_ID_HEADER, "analytics_user")
-                .header(USER_ROLE_HEADER, USER_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + jwt("analytics_user", List.of(USER_ROLE)))
                 .body(new ChangePasswordRequest("secret", "Abcdef"))
                 .exchange()
                 .expectStatus().isBadRequest()
@@ -207,8 +217,7 @@ class AuthControllerIntegrationTest {
 
         restClient.post()
                 .uri(AUTH_BASE_URL + "/service-token")
-                .header(USER_ID_HEADER, "admin")
-                .header(USER_ROLE_HEADER, ADMIN_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + jwt("admin", List.of(ADMIN_ROLE)))
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody(TokenResponse.class)
@@ -228,8 +237,7 @@ class AuthControllerIntegrationTest {
 
         restClient.post()
                 .uri(AUTH_BASE_URL + "/service-token")
-                .header(USER_ID_HEADER, "analytics_user")
-                .header(USER_ROLE_HEADER, USER_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + jwt("analytics_user", List.of(USER_ROLE)))
                 .exchange()
                 .expectStatus().isForbidden();
     }
@@ -309,5 +317,14 @@ class AuthControllerIntegrationTest {
                 .status(UserStatus.ACTIVE)
                 .build();
     }
-}
 
+    private static String jwt(String subject, List<String> roles) {
+        return Jwts.builder().issuer(JWT_ISSUER).subject(subject)
+                .audience().add(JWT_AUDIENCE).and()
+                .issuedAt(new Date()).expiration(Date.from(Instant.now().plusSeconds(300)))
+                .claim(TYPE.getClaim(), ACCESS_TOKEN.getValue())
+                .claim(ROLES.getClaim(), roles)
+                .signWith(Keys.hmacShaKeyFor(JWT_SECRET.getBytes(StandardCharsets.UTF_8)))
+                .compact();
+    }
+}

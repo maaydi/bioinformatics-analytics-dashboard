@@ -2,16 +2,27 @@ package com.bioinformatics.auditservice.controller;
 
 import com.bioinformatics.auditservice.service.AuditService;
 import com.bioinformatics.auditservice.support.AuditIntegrationTest;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Date;
+import java.util.List;
+
 import static com.bioinformatics.auditservice.support.AuditTestFixtures.event;
+import static com.bioinformatics.shared.models.security.AppClaims.ROLES;
+import static com.bioinformatics.shared.models.security.AppClaims.TYPE;
 import static com.bioinformatics.shared.models.security.Constants.*;
+import static com.bioinformatics.shared.models.security.TypeClaimValue.ACCESS_TOKEN;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -20,6 +31,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AuditLogControllerIntegrationTest extends AuditIntegrationTest {
 
     private static final String AUDIT_PATH = "/api/v1/admin/audit";
+    private static final String JWT_SECRET = "test-signing-secret-for-jwt-32bytes";
+    private static final String JWT_ISSUER = "bioinformatics-auth";
+    private static final String JWT_AUDIENCE = "bioinformatics-dashboard-clients";
 
     @Autowired
     private MockMvc mvc;
@@ -31,7 +45,7 @@ class AuditLogControllerIntegrationTest extends AuditIntegrationTest {
         var first = service.save(event("attempts", 2));
         service.save(event("attempts", 3));
 
-        mvc.perform(post(AUDIT_PATH).header(USER_ID_HEADER, "admin").header(USER_ROLE_HEADER, ADMIN_ROLE)
+        mvc.perform(post(AUDIT_PATH).header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"actorIdentities":["alice"],"metadata":{"attempts":[2,3]},
                                  "page":1,"size":1,"sort":"id","direction":"desc"}
@@ -59,7 +73,7 @@ class AuditLogControllerIntegrationTest extends AuditIntegrationTest {
 
     @Test
     void noMatchesReturnsAnEmptyPageWithTheRequestedSize() throws Exception {
-        mvc.perform(post(AUDIT_PATH).header(USER_ID_HEADER, "admin").header(USER_ROLE_HEADER, ADMIN_ROLE)
+        mvc.perform(post(AUDIT_PATH).header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"actorIdentities":["nobody"],"page":0,"size":10}
                                 """))
@@ -82,7 +96,7 @@ class AuditLogControllerIntegrationTest extends AuditIntegrationTest {
                     """
     })
     void invalidSearchParametersReturnTheSharedBadRequestEnvelope(String body) throws Exception {
-        mvc.perform(post(AUDIT_PATH).header(USER_ID_HEADER, "admin").header(USER_ROLE_HEADER, ADMIN_ROLE)
+        mvc.perform(post(AUDIT_PATH).header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
@@ -104,8 +118,26 @@ class AuditLogControllerIntegrationTest extends AuditIntegrationTest {
     void nonAdminSearchCannotReadPersistedAuditData() throws Exception {
         service.save(event());
 
-        mvc.perform(post(AUDIT_PATH).header(USER_ID_HEADER, "alice").header(USER_ROLE_HEADER, USER_ROLE)
+        mvc.perform(post(AUDIT_PATH).header(HttpHeaders.AUTHORIZATION, BEARER + userJwt())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"page\":0,\"size\":20}"))
                 .andExpect(status().isForbidden());
+    }
+
+    private static String adminJwt() {
+        return jwt("admin", List.of(ADMIN_ROLE));
+    }
+
+    private static String userJwt() {
+        return jwt("alice", List.of(USER_ROLE));
+    }
+
+    private static String jwt(String subject, List<String> roles) {
+        return Jwts.builder().issuer(JWT_ISSUER).subject(subject)
+                .audience().add(JWT_AUDIENCE).and()
+                .issuedAt(new Date()).expiration(Date.from(Instant.now().plusSeconds(300)))
+                .claim(TYPE.getClaim(), ACCESS_TOKEN.getValue())
+                .claim(ROLES.getClaim(), roles)
+                .signWith(Keys.hmacShaKeyFor(JWT_SECRET.getBytes(StandardCharsets.UTF_8)))
+                .compact();
     }
 }

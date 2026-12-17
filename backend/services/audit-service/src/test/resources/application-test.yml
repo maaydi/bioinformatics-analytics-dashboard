@@ -49,7 +49,7 @@ app:
     enabled: false
   security:
     header-auth:
-      enabled: true
+      enabled: false
   rate-limiter:
     endpoints:
       - name: search

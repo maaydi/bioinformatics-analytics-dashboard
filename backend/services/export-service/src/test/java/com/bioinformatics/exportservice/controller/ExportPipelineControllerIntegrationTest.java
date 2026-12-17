@@ -1,31 +1,43 @@
 package com.bioinformatics.exportservice.controller;
 
-import com.bioinformatics.gene.model.v1.PageResponse;
-import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.exportservice.batch.ExportJobExecutor;
 import com.bioinformatics.exportservice.dto.*;
 import com.bioinformatics.exportservice.entity.ExportPipeline;
 import com.bioinformatics.exportservice.repository.ExportPipelineRepository;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
+import com.bioinformatics.gene.model.v1.PageResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Date;
 import java.util.List;
 
+import static com.bioinformatics.shared.models.security.AppClaims.ROLES;
+import static com.bioinformatics.shared.models.security.AppClaims.TYPE;
 import static com.bioinformatics.shared.models.security.Constants.*;
+import static com.bioinformatics.shared.models.security.TypeClaimValue.ACCESS_TOKEN;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
 class ExportPipelineControllerIntegrationTest {
+
+    private static final String JWT_SECRET = "test-signing-secret-for-jwt-32bytes";
+    private static final String JWT_ISSUER = "bioinformatics-auth";
+    private static final String JWT_AUDIENCE = "bioinformatics-dashboard-clients";
 
     @Autowired
     private RestTestClient restClient;
@@ -64,8 +76,7 @@ class ExportPipelineControllerIntegrationTest {
         restClient.post()
                 .uri("/api/v1/exports/pipelines")
                 .contentType(MediaType.APPLICATION_JSON)
-                .header(USER_ID_HEADER, "admin_user")
-                .header(USER_ROLE_HEADER, ADMIN_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                 .header(DATA_PROVIDER_HEADER, POSTGRES_DATA_PROVIDER)
                 .body(request)
                 .exchange()
@@ -90,8 +101,7 @@ class ExportPipelineControllerIntegrationTest {
 
         restClient.get()
                 .uri("/api/v1/exports/pipelines?page=0&size=10")
-                .header(USER_ID_HEADER, "admin_user")
-                .header(USER_ROLE_HEADER, ADMIN_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody(new ParameterizedTypeReference<PageResponse<ExportPipelineResponse>>() {
@@ -112,8 +122,7 @@ class ExportPipelineControllerIntegrationTest {
 
         restClient.get()
                 .uri("/api/v1/exports/pipelines/{id}", saved.getId())
-                .header(USER_ID_HEADER, "admin_user")
-                .header(USER_ROLE_HEADER, ADMIN_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody(ExportPipelineResponse.class)
@@ -133,8 +142,7 @@ class ExportPipelineControllerIntegrationTest {
 
         restClient.get()
                 .uri("/api/v1/exports/pipelines/{id}/status", saved.getId())
-                .header(USER_ID_HEADER, "admin_user")
-                .header(USER_ROLE_HEADER, ADMIN_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody(ExportJobStatusResponse.class)
@@ -152,8 +160,7 @@ class ExportPipelineControllerIntegrationTest {
     void getAvailableFields_returnsFieldSchemas() {
         restClient.get()
                 .uri("/api/v1/exports/fields")
-                .header(USER_ID_HEADER, "admin_user")
-                .header(USER_ROLE_HEADER, ADMIN_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -161,7 +168,7 @@ class ExportPipelineControllerIntegrationTest {
                     var body = result.getResponseBody();
                     assertThat(body).isNotNull();
                     assertThat(body).isNotEmpty();
-                    assertThat(new String(body, java.nio.charset.StandardCharsets.UTF_8)).contains("fieldName");
+                    assertThat(new String(body, StandardCharsets.UTF_8)).contains("fieldName");
                 });
     }
 
@@ -186,8 +193,7 @@ class ExportPipelineControllerIntegrationTest {
         restClient.post()
                 .uri("/api/v1/exports/pipelines")
                 .contentType(MediaType.APPLICATION_JSON)
-                .header(USER_ID_HEADER, "guest_user")
-                .header(USER_ROLE_HEADER, "GUEST")
+                .header(HttpHeaders.AUTHORIZATION, BEARER + guestJwt())
                 .body(request)
                 .exchange()
                 .expectStatus().isForbidden();
@@ -212,5 +218,22 @@ class ExportPipelineControllerIntegrationTest {
                 .createdAt(Instant.now())
                 .build();
     }
-}
 
+    private static String adminJwt() {
+        return jwt("admin_user", List.of(ADMIN_ROLE));
+    }
+
+    private static String guestJwt() {
+        return jwt("guest_user", List.of("GUEST"));
+    }
+
+    private static String jwt(String subject, List<String> roles) {
+        return Jwts.builder().issuer(JWT_ISSUER).subject(subject)
+                .audience().add(JWT_AUDIENCE).and()
+                .issuedAt(new Date()).expiration(Date.from(Instant.now().plusSeconds(300)))
+                .claim(TYPE.getClaim(), ACCESS_TOKEN.getValue())
+                .claim(ROLES.getClaim(), roles)
+                .signWith(Keys.hmacShaKeyFor(JWT_SECRET.getBytes(StandardCharsets.UTF_8)))
+                .compact();
+    }
+}

@@ -3,6 +3,8 @@ package com.bioinformatics.analyticsservice.controller;
 import com.bioinformatics.analyticsservice.models.*;
 import com.bioinformatics.analyticsservice.providers.postgres.service.PostgresAnalyticsService;
 import com.bioinformatics.common.exception.ErrorResponse;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
@@ -14,12 +16,20 @@ import org.springframework.cache.support.NoOpCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Date;
 import java.util.List;
 
-import static com.bioinformatics.shared.models.security.Constants.*;
+import static com.bioinformatics.shared.models.security.AppClaims.ROLES;
+import static com.bioinformatics.shared.models.security.AppClaims.TYPE;
+import static com.bioinformatics.shared.models.security.Constants.BEARER;
+import static com.bioinformatics.shared.models.security.Constants.USER_ROLE;
+import static com.bioinformatics.shared.models.security.TypeClaimValue.ACCESS_TOKEN;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
@@ -27,6 +37,10 @@ import static org.mockito.Mockito.*;
 @AutoConfigureMockMvc
 @AutoConfigureRestTestClient
 class AnalyticsControllerIntegrationTest {
+
+    private static final String JWT_SECRET = "test-signing-secret-for-jwt-32bytes";
+    private static final String JWT_ISSUER = "bioinformatics-auth";
+    private static final String JWT_AUDIENCE = "bioinformatics-dashboard-clients";
 
     @Autowired
     private RestTestClient restClient;
@@ -50,8 +64,7 @@ class AnalyticsControllerIntegrationTest {
 
         restClient.get()
                 .uri("/api/v1/analytics/dashboard-kpis")
-                .header(USER_ID_HEADER, "analytics_user")
-                .header(USER_ROLE_HEADER, USER_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody(DashboardKpisDto.class)
@@ -71,8 +84,7 @@ class AnalyticsControllerIntegrationTest {
 
         restClient.get()
                 .uri("/api/v1/analytics/length-histogram")
-                .header(USER_ID_HEADER, "analytics_user")
-                .header(USER_ROLE_HEADER, USER_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody(new ParameterizedTypeReference<List<LengthHistogramBucketDto>>() {
@@ -91,8 +103,7 @@ class AnalyticsControllerIntegrationTest {
 
         restClient.get()
                 .uri("/api/v1/analytics/by-organism?limit=1")
-                .header(USER_ID_HEADER, "analytics_user")
-                .header(USER_ROLE_HEADER, USER_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody(new ParameterizedTypeReference<List<OrganismCountDto>>() {
@@ -113,8 +124,7 @@ class AnalyticsControllerIntegrationTest {
 
         restClient.get()
                 .uri("/api/v1/analytics/reviewed-ratio")
-                .header(USER_ID_HEADER, "analytics_user")
-                .header(USER_ROLE_HEADER, USER_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody(new ParameterizedTypeReference<List<ReviewedRatioDto>>() {
@@ -127,8 +137,7 @@ class AnalyticsControllerIntegrationTest {
 
         restClient.get()
                 .uri("/api/v1/analytics/evidence-levels")
-                .header(USER_ID_HEADER, "analytics_user")
-                .header(USER_ROLE_HEADER, USER_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody(new ParameterizedTypeReference<List<EvidenceDistributionDto>>() {
@@ -147,8 +156,7 @@ class AnalyticsControllerIntegrationTest {
 
         restClient.get()
                 .uri("/api/v1/analytics/keyword-frequency?limit=1")
-                .header(USER_ID_HEADER, "analytics_user")
-                .header(USER_ROLE_HEADER, USER_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody(new ParameterizedTypeReference<List<KeywordFrequencyDto>>() {
@@ -164,8 +172,7 @@ class AnalyticsControllerIntegrationTest {
     void getByOrganism_withInvalidLimit_returnsBadRequestWithoutServiceCall() {
         restClient.get()
                 .uri("/api/v1/analytics/by-organism?limit=201")
-                .header(USER_ID_HEADER, "analytics_user")
-                .header(USER_ROLE_HEADER, USER_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt())
                 .exchange()
                 .expectStatus().isBadRequest()
                 .expectBody(ErrorResponse.class)
@@ -183,8 +190,7 @@ class AnalyticsControllerIntegrationTest {
     void getKeywordFrequency_withInvalidLimit_returnsBadRequestWithoutServiceCall() {
         restClient.get()
                 .uri("/api/v1/analytics/keyword-frequency?limit=501")
-                .header(USER_ID_HEADER, "analytics_user")
-                .header(USER_ROLE_HEADER, USER_ROLE)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt())
                 .exchange()
                 .expectStatus().isBadRequest()
                 .expectBody(ErrorResponse.class)
@@ -198,5 +204,17 @@ class AnalyticsControllerIntegrationTest {
         verifyNoInteractions(postgresAnalyticsService);
     }
 
-}
+    private static String userJwt() {
+        return jwt("analytics_user", List.of(USER_ROLE));
+    }
 
+    private static String jwt(String subject, List<String> roles) {
+        return Jwts.builder().issuer(JWT_ISSUER).subject(subject)
+                .audience().add(JWT_AUDIENCE).and()
+                .issuedAt(new Date()).expiration(Date.from(Instant.now().plusSeconds(300)))
+                .claim(TYPE.getClaim(), ACCESS_TOKEN.getValue())
+                .claim(ROLES.getClaim(), roles)
+                .signWith(Keys.hmacShaKeyFor(JWT_SECRET.getBytes(StandardCharsets.UTF_8)))
+                .compact();
+    }
+}
