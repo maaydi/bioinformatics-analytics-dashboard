@@ -73,12 +73,10 @@ rate limiter and `auditServiceCircuitBreaker`; requests still require authentica
 and the audit controller's `ADMIN` role. Publish the updated `api-gateway.yml`
 to the config repository and restart the gateway to activate the route.
 
-The audit service uses the same stateless gateway-header authentication filter as
-import-service. Its local security chain permits `/actuator/health` and child
-probe paths, requires `ADMIN` for `/api/v1/admin/audit/**`, and requires
-authentication for every other request. Method security also enforces the audit
-controller's role check. Gateway identity headers are trusted, so keep the service
-reachable only by trusted internal callers.
+The audit service authenticates bearer JWTs. Its local security chain permits
+`/actuator/health` and child probe paths, requires `ADMIN` for `/api/v1/admin/audit/**`,
+and requires authentication for every other request. Method security also enforces
+the audit controller's role check. Gateway identity headers are not trusted by default.
 
 ### Service client credentials
 
@@ -107,6 +105,12 @@ the body for service-only calls; optionally send a JSON `actorToken` containing
 a valid user access JWT to derive `act.sub` from that user's subject. Publish the
 updated `auth-service.yml` for the endpoint's rate-limit policy. Feign can still
 use interim signing until callers are switched over.
+
+Publish `export-service.yml` with the shared `application.yml` when disabling header
+authentication. Export jobs use interim service tokens scoped to
+`catalog:export-count` to call `POST /internal/v1/exports/gene-count` on gene-service.
+The job initiator is passed in `act.sub`; `X-Data-Provider` continues to select
+PostgreSQL or UniProt without carrying identity.
 
 ### Servlet API rate limits
 

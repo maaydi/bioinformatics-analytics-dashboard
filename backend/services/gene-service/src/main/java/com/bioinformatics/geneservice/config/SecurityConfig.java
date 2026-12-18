@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -29,7 +30,7 @@ import java.util.Set;
  * <p>Two security chains are defined:
  * <ol>
  *   <li><b>Internal chain</b> ({@code /internal/**}) — requires a service token ({@code type=service})
- *       with a {@code catalog:read} or {@code catalog:write} scope. User tokens ({@code type=access})
+ *       with the required {@code catalog:*} scope. User tokens ({@code type=access})
  *       are rejected with 403; missing tokens are rejected with 401. Header-based authentication
  *       ({@code X-User-*}) is not accepted on internal endpoints.</li>
  *   <li><b>Public chain</b> (all other paths) — standard user-token authentication with
@@ -51,9 +52,8 @@ public class SecurityConfig {
      * {@code ROLE_} authorities, not {@code SCOPE_catalog:*}. Missing or invalid tokens
      * result in 401.
      *
-     * <p>Per-endpoint scope enforcement (e.g. {@code catalog:write} for ingestion endpoints,
-     * {@code catalog:read} for read endpoints) is applied via {@code @PreAuthorize} on the
-     * controller methods (delivered in P4).
+     * <p>Ingestion and export count require their own scopes; other v1 reads require
+     * {@code catalog:read}.
      *
      * @param http       HTTP security builder
      * @param jwtDecoder JWT decoder for bearer token validation
@@ -69,6 +69,8 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.POST, "/internal/v1/exports/gene-count")
+                        .hasAuthority("SCOPE_catalog:export-count")
                         .requestMatchers("/internal/v1/protein-ingestions/**").hasAuthority("SCOPE_catalog:write")
                         .requestMatchers("/internal/v1/**").hasAuthority("SCOPE_catalog:read")
                 )

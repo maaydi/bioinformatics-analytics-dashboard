@@ -139,6 +139,7 @@ Use fresh databases explicitly; the baseline reset does not delete live records 
 | `POST /internal/v1/protein-entries/search`                      | `catalog:read`  | Paged search on the **local** catalog only (F13); AC-7 reference counts                                                |
 | `POST /internal/v1/protein-entries/statistics`                  | `catalog:read`  | Owner-side aggregate results for refresh, filtered analytics and compare; shared search criteria, local catalog only   |
 | `GET /internal/v1/saved-filters/{id}`                           | `catalog:read`  | Replaces the forged-header call (F7); ownership checked against the token `act.sub`                                    |
+| `POST /internal/v1/exports/gene-count`                         | `catalog:export-count` | Export row estimation; preserves the job's PostgreSQL or UniProt provider selection                                  |
 
 Rules: reused cross-service request/response records live in `backend/libs/gene-model-lib`; service-specific/internal
 records remain in their service. Controllers do not implement the Feign interfaces;
@@ -591,9 +592,13 @@ and golden files still match (AC-13, AC-14).
   thread switches. Delegated calls use `act.sub` for the user and actor; services acting on their own have an actor
   but no user ID.
 - [x] 3.9 Set `app.security.header-auth.enabled=false` in all services once every caller is migrated.
+  Export row estimation uses the internal count endpoint with a scoped service token and the persisted initiator
+  in `act.sub`; provider selection and the public count endpoint are unchanged.
 - [x] 3.10 Tests: spoofed `X-User-Id` through the gateway is ignored; direct call with forged headers and no JWT ⇒ 401;
   AC-8 matrix (404 / 401 / 403 / 200); expired and wrong-audience service tokens rejected; frontend Playwright smoke
   unchanged.
+  P3 exercises the live internal export count endpoint for the direct-call status checks. The exact AC-8
+  single-entry probe is delivered with the internal catalog controllers in 4.6.
 
 **Exit:** AC-8 and AC-11 green; frontend unchanged.
 

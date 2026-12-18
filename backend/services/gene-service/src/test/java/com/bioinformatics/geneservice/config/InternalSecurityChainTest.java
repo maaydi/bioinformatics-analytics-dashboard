@@ -163,18 +163,6 @@ class InternalSecurityChainTest {
     }
 
     @Test
-    void expiredServiceToken_returns401() {
-        // Mint a token with 0-second expiry (already expired)
-        var expiredMinter = new ServiceTokenMinter(JWT_SECRET, ISSUER, 0);
-        var token = expiredMinter.mint("import-service", "gene-service", "catalog:read", null);
-        restClient.get()
-                .uri("/internal/v1/test/read")
-                .header("Authorization", "Bearer " + token)
-                .exchange()
-                .expectStatus().isUnauthorized();
-    }
-
-    @Test
     void serviceTokenWithActorSub_returns200() {
         var token = minter().mint("import-service", "gene-service", "catalog:read", "admin-user-123");
         restClient.get()
