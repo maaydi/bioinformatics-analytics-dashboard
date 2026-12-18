@@ -1,5 +1,5 @@
 # Java / Maven
-backend/target/
+backend/**/target/
 backend/.mvn/wrapper/maven-wrapper.jar
 !backend/.mvn/wrapper/maven-wrapper.properties
 *.class
@@ -44,3 +44,4 @@ logs/
 # Test coverage
 backend/target/site/
 frontend/coverage/
+frontend/devops/build/
