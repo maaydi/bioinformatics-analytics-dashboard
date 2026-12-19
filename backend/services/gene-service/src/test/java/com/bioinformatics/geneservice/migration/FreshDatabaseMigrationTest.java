@@ -25,7 +25,7 @@ class FreshDatabaseMigrationTest {
 
     @Test
     void allServicesInstallFromV1AndRetainTheirOwnHistories() {
-        migrate("gene-service", "public", "migration");
+        migrate("gene-service", "public", 2, "migration");
 
         assertThat(jdbc.queryForList("""
                 SELECT table_name FROM information_schema.tables
@@ -33,10 +33,24 @@ class FreshDatabaseMigrationTest {
                 """, String.class)).containsExactlyInAnyOrder(
                 "flyway_schema_history", "keyword", "go_term", "protein_entry", "protein_keyword",
                 "protein_go_term", "cross_reference", "protein_feature", "host_organism",
-                "protein_comment", "protein_publication", "saved_filter");
+                "protein_comment", "protein_publication", "saved_filter",
+                "protein_ingestion", "catalog_outbox");
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM pg_sequences WHERE schemaname = 'public' AND increment_by = 500
-                """, Integer.class)).isEqualTo(8);
+                """, Integer.class)).isEqualTo(9);
+
+        // Verify traceability columns exist on protein_entry
+        assertThat(jdbc.queryForList("""
+                SELECT column_name FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'protein_entry'
+                  AND column_name IN ('revision', 'last_ingestion_id')
+                """, String.class)).containsExactlyInAnyOrder("revision", "last_ingestion_id");
+
+        // Verify partial index on unpublished outbox rows
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM pg_indexes
+                WHERE schemaname = 'public' AND indexname = 'idx_co_unpublished'
+                """, Integer.class)).isEqualTo(1);
 
         jdbc.update("""
                 INSERT INTO public.protein_entry
@@ -46,6 +60,11 @@ class FreshDatabaseMigrationTest {
         assertThat(jdbc.queryForObject("""
                 SELECT public.fts_match(search_vector, 'P12345') FROM public.protein_entry
                 """, Boolean.class)).isTrue();
+
+        // Verify revision defaults to 0
+        assertThat(jdbc.queryForObject("""
+                SELECT revision FROM public.protein_entry WHERE accession = 'P12345'
+                """, Long.class)).isZero();
 
         migrate("auth-service", "auth", "db", "migration");
         migrate("import-service", "import_batch", "db", "migration");
@@ -84,8 +103,12 @@ class FreshDatabaseMigrationTest {
     }
 
     private void migrate(String service, String schema, String... location) {
+        migrate(service, schema, 1, location);
+    }
+
+    private void migrate(String service, String schema, int expectedMigrations, String... location) {
         var flyway = flyway(service, schema, location);
-        assertThat(flyway.migrate().migrationsExecuted).as(service).isEqualTo(1);
+        assertThat(flyway.migrate().migrationsExecuted).as(service).isEqualTo(expectedMigrations);
         assertThat(flyway.info().current().getVersion().getVersion()).as(service).isEqualTo("1");
         assertThat(flyway.migrate().migrationsExecuted).as(service + " restart").isZero();
     }

@@ -612,7 +612,7 @@ and golden files still match (AC-13, AC-14).
   `common.gene.*` `@Deprecated(forRemoval = true)` (removed in P8, F3).
 - [x] 4.2 Move the UniProt remote-provider code (`common.providers.uniprotkb.*`, `common.uniprot.*`) to
   `com.bioinformatics.geneservice.providers.uniprotkb`.
-- [ ] 4.3 Flyway (still in `public`, qualified names): `revision BIGINT NOT NULL DEFAULT 0`, `created_at`, `updated_at`,
+- [x] 4.3 Flyway (still in `public`, qualified names): `revision BIGINT NOT NULL DEFAULT 0`, `created_at`, `updated_at`,
   `last_ingestion_id` on `protein_entry`; `protein_ingestion`; `catalog_outbox` (id, aggregate_type, aggregate_id,
   aggregate_version, event_type, topic, message_key, payload `JSONB`, correlation_id, occurred_at, published_at,
   attempts, last_error) with a partial index on unpublished rows.

@@ -119,6 +119,14 @@ public class ProteinEntry {
     @Column(name = "evidence_level", nullable = false)
     private Short evidenceLevel;
 
+    // ── Catalog Traceability (ARCH-002) ────────────────��──────────────────────
+    @Builder.Default
+    @Column(nullable = false)
+    private Long revision = 0L;
+
+    @Column(name = "last_ingestion_id")
+    private String lastIngestionId;
+
     @Column(name = "search_vector", columnDefinition = "tsvector", insertable = false, updatable = false)
     private String searchVector;
 
@@ -204,4 +212,3 @@ public class ProteinEntry {
         this.updatedAt = Instant.now();
     }
 }
-
