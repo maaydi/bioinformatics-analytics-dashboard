@@ -9,7 +9,9 @@ import java.util.List;
 
 /**
  * Spring Data JPA repository for {@link Keyword}.
+ * @deprecated Use {@link com.bioinformatics.geneservice.catalog.repository.KeywordRepository} instead.
  */
+@Deprecated(forRemoval = true)
 public interface KeywordRepository
         extends JpaRepository<Keyword, Integer> {
 

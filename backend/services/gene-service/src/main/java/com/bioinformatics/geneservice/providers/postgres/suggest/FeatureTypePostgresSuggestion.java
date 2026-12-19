@@ -1,7 +1,7 @@
 package com.bioinformatics.geneservice.providers.postgres.suggest;
 
-import com.bioinformatics.common.gene.repository.ProteinFeatureRepository;
 import com.bioinformatics.common.providers.postgres.AbstractPostgresProvider;
+import com.bioinformatics.geneservice.catalog.repository.ProteinFeatureRepository;
 import com.bioinformatics.geneservice.interfaces.suggest.SuggestionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;

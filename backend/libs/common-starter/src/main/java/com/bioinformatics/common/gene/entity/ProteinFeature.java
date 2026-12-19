@@ -10,7 +10,9 @@ import static com.bioinformatics.shared.models.db.DbSchema.GENES_SCHEMA;
  * Annotated sequence regions (CHAIN, DOMAIN, SIGNAL, BINDING …) from FT lines.
  *
  * @see <a href="{@docRoot}/documentation/domain-model.md">Domain Model §7</a>
+ * @deprecated Use {@link com.bioinformatics.geneservice.catalog.entity.ProteinFeature} instead.
  */
+@Deprecated(forRemoval = true)
 @Entity
 @Table(schema = GENES_SCHEMA, name = "protein_feature")
 @Getter

@@ -24,7 +24,10 @@ import java.util.stream.Collectors;
  * <p>This class acts as the boundary between the JPA repositories and the rest of the application.
  * It keeps fetch strategies centralized, reduces N+1 risk by batching related collection lookups, and
  * exposes the common access patterns used by list, detail, and batch import workflows.
+ *
+ * @deprecated Use {@link com.bioinformatics.geneservice.catalog.service.ProteinEntryService} instead.
  */
+@Deprecated(forRemoval = true)
 @Service
 @RequiredArgsConstructor
 @Slf4j

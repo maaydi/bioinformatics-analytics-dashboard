@@ -1,7 +1,7 @@
 package com.bioinformatics.geneservice.providers.postgres.suggest;
 
-import com.bioinformatics.common.gene.repository.CrossReferenceRepository;
 import com.bioinformatics.common.providers.DataProvider;
+import com.bioinformatics.geneservice.catalog.repository.CrossReferenceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -103,4 +103,3 @@ class CrossReferencePostgresSuggestionTest {
         assertThat(result).isEqualTo(expected);
     }
 }
-

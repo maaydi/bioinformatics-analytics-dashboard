@@ -8,6 +8,10 @@ import org.springframework.data.repository.query.Param;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * @deprecated Use {@link com.bioinformatics.geneservice.catalog.repository.CrossReferenceRepository} instead.
+ */
+@Deprecated(forRemoval = true)
 public interface CrossReferenceRepository extends JpaRepository<CrossReference, Long> {
 
     List<CrossReference> findByProteinId(Long proteinId);
@@ -21,4 +25,3 @@ public interface CrossReferenceRepository extends JpaRepository<CrossReference, 
 
 
 }
-

@@ -19,7 +19,9 @@ import java.util.Optional;
  * detail-page queries that need to load related collections.
  *
  * @see <a href="{@docRoot}/documentation/overview.md">Smart Query Strategy</a>
+ * @deprecated Use {@link com.bioinformatics.geneservice.catalog.repository.ProteinEntryRepository} instead.
  */
+@Deprecated(forRemoval = true)
 public interface ProteinEntryRepository
         extends JpaRepository<ProteinEntry, Long>,
         JpaSpecificationExecutor<ProteinEntry> {

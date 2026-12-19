@@ -16,7 +16,10 @@ import java.util.stream.Stream;
  * <p>Each factory method builds a single predicate, and the service layer combines them into a single
  * query. This keeps the domain query logic explicit, testable, and aligned with the filters exposed by
  * the genes search API.
+ *
+ * @deprecated Use {@link com.bioinformatics.geneservice.catalog.specification.GeneSpecification} instead.
  */
+@Deprecated(forRemoval = true)
 @Slf4j
 public final class GeneSpecification {
 

@@ -20,7 +20,10 @@ import static com.bioinformatics.shared.models.db.DbSchema.GENES_SCHEMA;
  * <p>DDL is authoritative in the domain model documentation and should remain aligned with the database
  * schema. The entity intentionally keeps lazy collection loading to avoid large object graphs during
  * list queries and only materializes child collections when required by a detail view.
+ *
+ * @deprecated Use {@link com.bioinformatics.geneservice.catalog.entity.ProteinEntry} instead.
  */
+@Deprecated(forRemoval = true)
 @Entity
 @Table(schema = GENES_SCHEMA, name = "protein_entry")
 @Getter

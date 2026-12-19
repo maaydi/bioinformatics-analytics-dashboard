@@ -1,14 +1,14 @@
 package com.bioinformatics.geneservice.gene.service;
 
 import com.bioinformatics.common.exception.ResourceNotFoundException;
-import com.bioinformatics.common.gene.entity.ProteinEntry;
-import com.bioinformatics.common.gene.mapper.GeneMapper;
-import com.bioinformatics.common.gene.service.ProteinEntryService;
 import com.bioinformatics.common.models.SearchRequestUtils;
-import com.bioinformatics.gene.model.v1.PageResponse;
 import com.bioinformatics.gene.model.v1.GeneSearchRequest;
+import com.bioinformatics.gene.model.v1.PageResponse;
 import com.bioinformatics.gene.model.v1.ProteinDetailDto;
 import com.bioinformatics.gene.model.v1.ProteinSummaryDto;
+import com.bioinformatics.geneservice.catalog.entity.ProteinEntry;
+import com.bioinformatics.geneservice.catalog.mapper.GeneMapper;
+import com.bioinformatics.geneservice.catalog.service.ProteinEntryService;
 import com.bioinformatics.geneservice.providers.postgres.gene.service.PostgresGeneService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -191,4 +191,3 @@ class PostgresGeneServiceTest {
         assertThrows(IllegalArgumentException.class, () -> SearchRequestUtils.getRequestPage(request, allowed, "id"));
     }
 }
-

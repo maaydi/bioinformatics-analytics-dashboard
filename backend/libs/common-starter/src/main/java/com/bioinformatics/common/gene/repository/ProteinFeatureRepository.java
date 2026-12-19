@@ -7,6 +7,10 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
+/**
+ * @deprecated Use {@link com.bioinformatics.geneservice.catalog.repository.ProteinFeatureRepository} instead.
+ */
+@Deprecated(forRemoval = true)
 public interface ProteinFeatureRepository extends JpaRepository<ProteinFeature, Long> {
     @Query(value = """
             SELECT DISTINCT feature_type FROM protein_feature WHERE LOWER(feature_type) LIKE LOWER(CONCAT('%', :query, '%')) LIMIT 10
@@ -14,4 +18,3 @@ public interface ProteinFeatureRepository extends JpaRepository<ProteinFeature, 
     List<String> findTop10ByFeatureTypeContainingIgnoreCase(@Param("query") String query);
 
 }
-

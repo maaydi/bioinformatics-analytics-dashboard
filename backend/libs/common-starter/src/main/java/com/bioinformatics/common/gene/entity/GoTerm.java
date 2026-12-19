@@ -10,7 +10,9 @@ import static com.bioinformatics.shared.models.db.DbSchema.GENES_SCHEMA;
  * Gene Ontology terms parsed from DR GO lines.
  *
  * @see <a href="{@docRoot}/documentation/domain-model.md">Domain Model §4</a>
+ * @deprecated Use {@link com.bioinformatics.geneservice.catalog.entity.GoTerm} instead.
  */
+@Deprecated(forRemoval = true)
 @Entity
 @Table(schema = GENES_SCHEMA, name = "go_term")
 @Getter

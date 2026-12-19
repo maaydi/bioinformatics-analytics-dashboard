@@ -15,7 +15,10 @@ import java.util.List;
  *
  * <p>This layer ensures the REST API never exposes JPA entities directly and keeps the transformation
  * logic in one explicit place. The keyword conversion helper is intentionally simple and deterministic.
+ *
+ * @deprecated Use {@link com.bioinformatics.geneservice.catalog.mapper.GeneMapper} instead.
  */
+@Deprecated(forRemoval = true)
 @Mapper(componentModel = "spring")
 public interface GeneMapper {
 

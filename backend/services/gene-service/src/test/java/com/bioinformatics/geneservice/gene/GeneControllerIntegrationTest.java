@@ -1,9 +1,9 @@
 package com.bioinformatics.geneservice.gene;
 
-import com.bioinformatics.common.gene.entity.ProteinEntry;
-import com.bioinformatics.common.gene.repository.ProteinEntryRepository;
 import com.bioinformatics.gene.model.v1.PageResponse;
 import com.bioinformatics.gene.model.v1.ProteinSummaryDto;
+import com.bioinformatics.geneservice.catalog.entity.ProteinEntry;
+import com.bioinformatics.geneservice.catalog.repository.ProteinEntryRepository;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.BeforeEach;

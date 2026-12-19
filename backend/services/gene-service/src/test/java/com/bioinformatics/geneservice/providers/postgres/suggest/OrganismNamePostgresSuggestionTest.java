@@ -1,7 +1,7 @@
 package com.bioinformatics.geneservice.providers.postgres.suggest;
 
-import com.bioinformatics.common.gene.repository.ProteinEntryRepository;
 import com.bioinformatics.common.providers.DataProvider;
+import com.bioinformatics.geneservice.catalog.repository.ProteinEntryRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -152,4 +152,3 @@ class OrganismNamePostgresSuggestionTest {
         }
     }
 }
-

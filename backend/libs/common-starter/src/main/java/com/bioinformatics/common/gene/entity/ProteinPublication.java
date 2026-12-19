@@ -5,6 +5,10 @@ import lombok.*;
 
 import static com.bioinformatics.shared.models.db.DbSchema.GENES_SCHEMA;
 
+/**
+ * @deprecated Use {@link com.bioinformatics.geneservice.catalog.entity.ProteinPublication} instead.
+ */
+@Deprecated(forRemoval = true)
 @Entity
 @Table(schema = GENES_SCHEMA, name = "protein_publication")
 @Getter

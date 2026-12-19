@@ -10,7 +10,9 @@ import static com.bioinformatics.shared.models.db.DbSchema.GENES_SCHEMA;
  * Shared vocabulary mapped from KW lines in UniProt .dat files.
  *
  * @see <a href="{@docRoot}/documentation/domain-model.md">Domain Model §2</a>
+ * @deprecated Use {@link com.bioinformatics.geneservice.catalog.entity.Keyword} instead.
  */
+@Deprecated(forRemoval = true)
 @Entity
 @Table(schema = GENES_SCHEMA, name = "keyword")
 @Getter

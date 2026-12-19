@@ -606,7 +606,7 @@ and golden files still match (AC-13, AC-14).
 
 **Goal:** gene-service owns the aggregate, its invariants and its event publication.
 
-- [ ] 4.1 Copy catalog entities, repositories, specifications and services into gene-service feature packages
+- [x] 4.1 Copy catalog entities, repositories, specifications and services into gene-service feature packages
   (`com.bioinformatics.geneservice.catalog.{entity,repository,specification,service,web}`); restrict `@EntityScan` /
   `@EnableJpaRepositories` to gene-service catalog packages only. Mark
   `common.gene.*` `@Deprecated(forRemoval = true)` (removed in P8, F3).

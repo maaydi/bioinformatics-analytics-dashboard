@@ -1,7 +1,7 @@
 package com.bioinformatics.geneservice.providers.postgres.suggest;
 
-import com.bioinformatics.common.gene.repository.ProteinFeatureRepository;
 import com.bioinformatics.common.providers.DataProvider;
+import com.bioinformatics.geneservice.catalog.repository.ProteinFeatureRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -109,4 +109,3 @@ class FeatureTypePostgresSuggestionTest {
         assertThat(result).isEqualTo(expected);
     }
 }
-

@@ -1,7 +1,6 @@
 package com.bioinformatics.common.gene.repository;
 
 import com.bioinformatics.common.gene.entity.GoTerm;
-import com.bioinformatics.common.gene.entity.Keyword;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -11,8 +10,10 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Spring Data JPA repository for {@link Keyword}.
+ * Spring Data JPA repository for {@link GoTerm}.
+ * @deprecated Use {@link com.bioinformatics.geneservice.catalog.repository.GoTermRepository} instead.
  */
+@Deprecated(forRemoval = true)
 public interface GoTermRepository
         extends JpaRepository<GoTerm, Integer> {
     Optional<GoTerm> findByGoId(String goId);

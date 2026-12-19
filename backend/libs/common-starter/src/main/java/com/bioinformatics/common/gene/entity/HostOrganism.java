@@ -6,11 +6,12 @@ import lombok.*;
 import static com.bioinformatics.shared.models.db.DbSchema.GENES_SCHEMA;
 
 /**
- * JPA entity for {@code go_term} table.
- * Gene Ontology terms parsed from DR GO lines.
+ * JPA entity for {@code host_organism} table.
  *
  * @see <a href="{@docRoot}/documentation/domain-model.md">Domain Model §4</a>
+ * @deprecated Use {@link com.bioinformatics.geneservice.catalog.entity.HostOrganism} instead.
  */
+@Deprecated(forRemoval = true)
 @Entity
 @Table(schema = GENES_SCHEMA, name = "host_organism")
 @Getter
