@@ -610,7 +610,7 @@ and golden files still match (AC-13, AC-14).
   (`com.bioinformatics.geneservice.catalog.{entity,repository,specification,service,web}`); restrict `@EntityScan` /
   `@EnableJpaRepositories` to gene-service catalog packages only. Mark
   `common.gene.*` `@Deprecated(forRemoval = true)` (removed in P8, F3).
-- [ ] 4.2 Move the UniProt remote-provider code (`common.providers.uniprotkb.*`, `common.uniprot.*`) to
+- [x] 4.2 Move the UniProt remote-provider code (`common.providers.uniprotkb.*`, `common.uniprot.*`) to
   `com.bioinformatics.geneservice.providers.uniprotkb`.
 - [ ] 4.3 Flyway (still in `public`, qualified names): `revision BIGINT NOT NULL DEFAULT 0`, `created_at`, `updated_at`,
   `last_ingestion_id` on `protein_entry`; `protein_ingestion`; `catalog_outbox` (id, aggregate_type, aggregate_id,

@@ -1,15 +1,15 @@
 package com.bioinformatics.geneservice.providers.uniprotkb.gene.service;
 
 import com.bioinformatics.common.exception.ResourceNotFoundException;
-import com.bioinformatics.gene.model.v1.PageResponse;
 import com.bioinformatics.gene.model.v1.GeneSearchRequest;
-import com.bioinformatics.common.providers.uniprotkb.AbstractUniprotKbProvider;
-import com.bioinformatics.common.providers.uniprotkb.mapper.UniProtProteinDtoMapper;
-import com.bioinformatics.common.providers.uniprotkb.service.UniProtApiClient;
-import com.bioinformatics.common.providers.uniprotkb.service.UniprotKbPaginationCacheService;
+import com.bioinformatics.gene.model.v1.PageResponse;
 import com.bioinformatics.gene.model.v1.ProteinDetailDto;
 import com.bioinformatics.gene.model.v1.ProteinSummaryDto;
 import com.bioinformatics.geneservice.interfaces.gene.GeneService;
+import com.bioinformatics.geneservice.providers.uniprotkb.AbstractUniprotKbProvider;
+import com.bioinformatics.geneservice.providers.uniprotkb.mapper.UniProtProteinDtoMapper;
+import com.bioinformatics.geneservice.providers.uniprotkb.service.UniProtApiClient;
+import com.bioinformatics.geneservice.providers.uniprotkb.service.UniprotKbPaginationCacheService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.Cacheable;

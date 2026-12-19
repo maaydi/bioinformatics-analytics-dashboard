@@ -1,12 +1,12 @@
 package com.bioinformatics.geneservice.providers.uniprotkb.suggest;
 
-import com.bioinformatics.common.providers.uniprotkb.AbstractUniprotKbProvider;
-import com.bioinformatics.common.providers.uniprotkb.dto.UniProtLightEntry;
-import com.bioinformatics.common.providers.uniprotkb.service.UniprotKbRestService;
-import com.bioinformatics.common.uniprot.dto.FullName;
-import com.bioinformatics.common.uniprot.dto.ProteinDescription;
-import com.bioinformatics.common.uniprot.dto.RecommendedName;
 import com.bioinformatics.geneservice.interfaces.suggest.SuggestionService;
+import com.bioinformatics.geneservice.providers.uniprotkb.AbstractUniprotKbProvider;
+import com.bioinformatics.geneservice.providers.uniprotkb.dto.UniProtLightEntry;
+import com.bioinformatics.geneservice.providers.uniprotkb.service.UniprotKbRestService;
+import com.bioinformatics.geneservice.providers.uniprotkb.uniprot.dto.FullName;
+import com.bioinformatics.geneservice.providers.uniprotkb.uniprot.dto.ProteinDescription;
+import com.bioinformatics.geneservice.providers.uniprotkb.uniprot.dto.RecommendedName;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

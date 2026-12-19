@@ -5,7 +5,7 @@ import com.bioinformatics.common.config.CommonProperties;
 import com.bioinformatics.common.exception.ResourceNotFoundException;
 import com.bioinformatics.common.gene.entity.ProteinEntry;
 import com.bioinformatics.common.providers.uniprotkb.service.UniProtApiClient;
-import com.bioinformatics.common.uniprot.dto.UniProtEntry;
+import com.bioinformatics.common.providers.uniprotkb.uniprot.dto.UniProtEntry;
 import com.bioinformatics.importservice.client.SavedFilterService;
 import com.bioinformatics.importservice.config.ApplicationProperties;
 import com.bioinformatics.importservice.dto.Constants;
