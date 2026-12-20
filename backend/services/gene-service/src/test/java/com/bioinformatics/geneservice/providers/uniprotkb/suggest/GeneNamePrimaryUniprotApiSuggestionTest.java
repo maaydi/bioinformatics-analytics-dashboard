@@ -1,11 +1,11 @@
 package com.bioinformatics.geneservice.providers.uniprotkb.suggest;
 
 import com.bioinformatics.common.providers.DataProvider;
-import com.bioinformatics.common.providers.uniprotkb.dto.GeneLight;
-import com.bioinformatics.common.providers.uniprotkb.dto.UniProtLightEntry;
-import com.bioinformatics.common.providers.uniprotkb.service.UniprotKbRestService;
-import com.bioinformatics.common.uniprot.dto.GeneName;
-import com.bioinformatics.common.uniprot.dto.UniprotKbResponse;
+import com.bioinformatics.geneservice.providers.uniprotkb.dto.GeneLight;
+import com.bioinformatics.geneservice.providers.uniprotkb.dto.UniProtLightEntry;
+import com.bioinformatics.geneservice.providers.uniprotkb.service.UniprotKbRestService;
+import com.bioinformatics.geneservice.providers.uniprotkb.uniprot.dto.GeneName;
+import com.bioinformatics.geneservice.providers.uniprotkb.uniprot.dto.UniprotKbResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

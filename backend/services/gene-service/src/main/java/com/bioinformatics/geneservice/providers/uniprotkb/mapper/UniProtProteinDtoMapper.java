@@ -10,8 +10,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import static com.bioinformatics.common.uniprot.UniprotMapperUtils.*;
 import static com.bioinformatics.common.uniprot.mapper.UniProtEntryMapper.toEvidenceLevel;
+import static com.bioinformatics.geneservice.providers.uniprotkb.uniprot.UniprotMapperUtils.*;
 
 /**
  * Maps a {@link UniProtEntry} (UniProtKB REST response DTO) to a {@link ProteinSummaryDto} and {@link ProteinDetailDto}.

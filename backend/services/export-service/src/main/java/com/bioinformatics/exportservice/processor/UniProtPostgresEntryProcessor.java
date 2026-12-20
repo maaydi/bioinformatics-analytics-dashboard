@@ -2,8 +2,8 @@ package com.bioinformatics.exportservice.processor;
 
 import com.bioinformatics.common.gene.entity.ProteinEntry;
 import com.bioinformatics.common.gene.mapper.GeneMapper;
-import com.bioinformatics.common.providers.uniprotkb.uniprot.dto.UniProtEntry;
-import com.bioinformatics.common.providers.uniprotkb.uniprot.mapper.UniProtEntryMapper;
+import com.bioinformatics.common.uniprot.dto.UniProtEntry;
+import com.bioinformatics.common.uniprot.mapper.UniProtEntryMapper;
 import com.bioinformatics.gene.model.v1.ProteinDetailDto;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

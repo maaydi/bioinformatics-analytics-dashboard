@@ -1,9 +1,9 @@
 package com.bioinformatics.geneservice.providers.uniprotkb.suggest;
 
 import com.bioinformatics.common.providers.DataProvider;
-import com.bioinformatics.common.providers.uniprotkb.dto.CrossRefLightEntry;
-import com.bioinformatics.common.providers.uniprotkb.service.DatabaseRestService;
-import com.bioinformatics.common.uniprot.dto.UniprotKbResponse;
+import com.bioinformatics.geneservice.providers.uniprotkb.dto.CrossRefLightEntry;
+import com.bioinformatics.geneservice.providers.uniprotkb.service.DatabaseRestService;
+import com.bioinformatics.geneservice.providers.uniprotkb.uniprot.dto.UniprotKbResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

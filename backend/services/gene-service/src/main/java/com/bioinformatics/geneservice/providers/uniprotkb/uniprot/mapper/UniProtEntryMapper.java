@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 import java.util.*;
 import java.util.stream.Collectors;
 
-import static com.bioinformatics.common.uniprot.UniprotMapperUtils.*;
+import static com.bioinformatics.geneservice.providers.uniprotkb.uniprot.UniprotMapperUtils.*;
 
 
 /**
@@ -129,7 +129,7 @@ public class UniProtEntryMapper {
      * via a find-or-create (upsert) strategy before flushing.
      */
     private List<Keyword> mapKeywords(
-            List<com.bioinformatics.common.uniprot.dto.Keyword> keywords) {
+            List<com.bioinformatics.geneservice.providers.uniprotkb.uniprot.dto.Keyword> keywords) {
         if (keywords == null) return new ArrayList<>();
         return keywords.stream()
                 .filter(k -> k.name() != null)

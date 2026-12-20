@@ -6,7 +6,7 @@ import com.bioinformatics.common.config.CommonProperties;
 import com.bioinformatics.common.gene.entity.ProteinEntry;
 import com.bioinformatics.common.gene.service.ProteinEntryService;
 import com.bioinformatics.common.providers.uniprotkb.service.UniProtApiClient;
-import com.bioinformatics.common.providers.uniprotkb.uniprot.dto.UniProtEntry;
+import com.bioinformatics.common.uniprot.dto.UniProtEntry;
 import com.bioinformatics.exportservice.config.ApplicationProperties;
 import com.bioinformatics.exportservice.dto.Constants;
 import com.bioinformatics.exportservice.dto.converter.ExportFormatRegistry;
