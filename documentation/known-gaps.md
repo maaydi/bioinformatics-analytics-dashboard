@@ -11,24 +11,25 @@ Defects and unfinished work found in the current code, ready to be planned. This
 
 | ID | Area | Gap | Priority | Evidence | Ticket |
 |---|---|---|---|---|---|
-| [GAP-01](#gap-01) | Import | Entries with several `AC` lines get the wrong accession | P1 | run | |
-| [GAP-04](#gap-04) | Import | Entries from a failed write are skipped on retry | P1 | code | |
-| [GAP-13](#gap-13) | Import | One keyword is stored many times, once per evidence tag | P1 | run | |
-| [GAP-14](#gap-14) | Import | GO terms from `.dat` files are stored as cross-references | P1 | run | |
-| [GAP-05](#gap-05) | Import | TSV files are accepted but never imported | P2 | run | |
-| [GAP-15](#gap-15) | Import, frontend | The import strategy is always "overwrite", but existing proteins are never overwritten | P2 | code | |
-| [GAP-06](#gap-06) | Analytics, gene | Cached results stay stale for up to 6 hours after an import | P2 | code | |
-| [GAP-07](#gap-07) | Gene, frontend | CSV export endpoint is a stub | P3 | code | |
-| [GAP-08](#gap-08) | Several | Client mistakes return `500` instead of `4xx` | P2 | mixed | |
-| [GAP-09](#gap-09) | Analytics | A failed view refresh is never retried | P2 | code | |
-| [GAP-10](#gap-10) | Export | One setting controls both cleanup age and frequency | P3 | code | |
-| [GAP-11](#gap-11) | Tooling | Helper scripts and config guide are outdated | P3 | code | |
-| [GAP-12](#gap-12) | All | Code comments cite documentation sections that moved | P3 | code | |
+| [GAP-01](#gap-01) | Import | Entries with several `AC` lines get the wrong accession | P1 | run | [FIX-001](implementation/FIX-001/overview.md) |
+| [GAP-04](#gap-04) | Import | Entries from a failed write are skipped on retry | P1 | code | [FIX-001](implementation/FIX-001/overview.md) |
+| [GAP-13](#gap-13) | Import | One keyword is stored many times, once per evidence tag | P1 | run | [FIX-001](implementation/FIX-001/overview.md) |
+| [GAP-14](#gap-14) | Import | GO terms from `.dat` files are stored as cross-references | P1 | run | [FIX-001](implementation/FIX-001/overview.md) |
+| [GAP-05](#gap-05) | Import | TSV files are accepted but never imported | P2 | run | [FIX-001](implementation/FIX-001/overview.md) |
+| [GAP-15](#gap-15) | Import, frontend | The import strategy is always "overwrite", but existing proteins are never overwritten | P2 | code | [FIX-001](implementation/FIX-001/overview.md) |
+| [GAP-06](#gap-06) | Analytics, gene | Cached results stay stale for up to 6 hours after an import | P2 | code | [FIX-001](implementation/FIX-001/overview.md) |
+| [GAP-07](#gap-07) | Gene, frontend | CSV export endpoint is a stub | P3 | code | [FIX-001](implementation/FIX-001/overview.md) |
+| [GAP-08](#gap-08) | Several | Client mistakes return `500` instead of `4xx` | P2 | mixed | [FIX-001](implementation/FIX-001/overview.md) |
+| [GAP-09](#gap-09) | Analytics | A failed view refresh is never retried | P2 | code | [FIX-001](implementation/FIX-001/overview.md) |
+| [GAP-10](#gap-10) | Export | One setting controls both cleanup age and frequency | P3 | code | [FIX-001](implementation/FIX-001/overview.md) |
+| [GAP-11](#gap-11) | Tooling | Helper scripts and config guide are outdated | P3 | code | [FIX-001](implementation/FIX-001/overview.md) |
+| [GAP-12](#gap-12) | All | Code comments cite documentation sections that moved | P3 | code | [FIX-001](implementation/FIX-001/overview.md) |
 
 **Planning notes**
 
-- GAP-01, GAP-04, GAP-05, GAP-13, and GAP-14 are all in the import parser and lookups, so they fit in one ticket. Fix GAP-01, GAP-13, and GAP-14 before the next large import: each one adds rows that must be cleaned up later.
-- [ARCH-002](implementation/ARCH-002/plan.md) will rework import writes (P5) and analytics refresh (P6). Check it before planning GAP-04, GAP-06, and GAP-09, to avoid fixing code that is about to be replaced. GAP-15 is already decided and can be done before it.
+- All current gaps are planned in [FIX-001](implementation/FIX-001/plan.md), with the order of work and the [open decisions](implementation/FIX-001/analyse.md).
+- Fix GAP-01, GAP-13, and GAP-14 before the next large import: each one adds rows that must be cleaned up later.
+- [ARCH-002](implementation/ARCH-002/plan.md) will rework import writes (P5) and analytics refresh (P6), which overlaps with GAP-04, GAP-06, and GAP-09.
 
 **Workflow.** When you plan a gap, create its [ticket folder](constitution.md#ticket-workflow) and put the ticket ID in the table. When it is fixed, remove the entry here and update the affected pages. Do not reuse IDs.
 
