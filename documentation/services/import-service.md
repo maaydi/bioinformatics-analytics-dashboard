@@ -25,7 +25,7 @@
 
 - **Existing proteins are skipped, not updated.** Importing a newer UniProt release does not refresh proteins already in the catalog.
 - **Known accessions, keywords, and GO terms live in memory.** They are reloaded from the database when a job starts, so a failed import can simply be started again.
-- File imports tolerate 1,000 malformed records (`APP_BATCH_SKIP_LIMIT`), then fail. An entry rejected by the database fails the job at once ([GAP-16](../known-gaps.md#gap-16)). The remote step skips nothing.
+- File imports tolerate 1,000 malformed records (`APP_BATCH_SKIP_LIMIT`), then fail. An entry rejected by the database is skipped too and counts toward the same limit. Each write runs in its own transaction, so a rejected entry does not stop the others. The remote step skips nothing.
 - `strategy` only affects the stored file name: `overwrite` keeps the original name, any other value adds a unique prefix. It does not change catalog behavior, and the UI always sends `OVERWRITE` ([GAP-15](../known-gaps.md#gap-15)).
 
 ## Code map

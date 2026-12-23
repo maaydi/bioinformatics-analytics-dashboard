@@ -14,7 +14,6 @@ Defects and unfinished work found in the current code, ready to be planned. This
 | [GAP-01](#gap-01) | Import | Entries with several `AC` lines get the wrong accession | P1 | run | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-13](#gap-13) | Import | One keyword is stored many times, once per evidence tag | P1 | run | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-14](#gap-14) | Import | GO terms from `.dat` files are stored as cross-references | P1 | run | [FIX-001](implementation/FIX-001/overview.md) |
-| [GAP-16](#gap-16) | Import | One entry rejected by the database fails the whole file import | P1 | run | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-05](#gap-05) | Import | TSV files are accepted but never imported | P2 | run | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-15](#gap-15) | Import, frontend | The import strategy is always "overwrite", but existing proteins are never overwritten | P2 | code | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-06](#gap-06) | Analytics, gene | Cached results stay stale for up to 6 hours after an import | P2 | code | [FIX-001](implementation/FIX-001/overview.md) |
@@ -29,7 +28,7 @@ Defects and unfinished work found in the current code, ready to be planned. This
 
 - All current gaps are planned in [FIX-001](implementation/FIX-001/plan.md), with the order of work and the [open decisions](implementation/FIX-001/analyse.md).
 - Fix GAP-01, GAP-13, and GAP-14 before the first import on the new database. The next deployment starts empty, so no cleanup of old rows is planned. Data imported before these fixes must be imported again.
-- [ARCH-002](implementation/ARCH-002/plan.md) will rework import writes (P5) and analytics refresh (P6), which overlaps with GAP-06, GAP-09, and GAP-16.
+- [ARCH-002](implementation/ARCH-002/plan.md) will rework import writes (P5) and analytics refresh (P6), which overlaps with GAP-06 and GAP-09.
 
 **Workflow.** When you plan a gap, create its [ticket folder](constitution.md#ticket-workflow) and put the ticket ID in the table. When it is fixed, remove the entry here and update the affected pages. Do not reuse IDs.
 
@@ -168,13 +167,3 @@ Defects and unfinished work found in the current code, ready to be planned. This
   - `strategy` is removed from the Angular call, the endpoint, the job record, and the tests;
   - uploads are stored under a server-generated name, and the original name is kept for display;
   - the import page says what happens to proteins that already exist, and the job reports how many were skipped.
-
-<a name="gap-16"></a>
-
-### GAP-16: One rejected entry fails the whole file import
-
-- **Problem:** when the database rejects an entry, its chunk is rolled back and each entry is written again on its own. The entries still have the IDs from the first attempt, so Hibernate treats them as updates, and all of them fail. The job then ends as failed.
-- **Impact:** the skip limit (`APP_BATCH_SKIP_LIMIT`) does not work for database errors. One bad entry stops the import, and the valid entries of its chunk are not stored.
-- **Start at:** [ProteinAggregateItemWriter](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/writer/ProteinAggregateItemWriter.java), `uniProtImportStep` in [UniProtImportJobConfig](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/uniprot/fileloader/UniProtImportJobConfig.java)
-- **Also check:** the one-by-one writes share a transaction, so a rejected entry must not cancel the others.
-- **Done when:** importing three entries, one of them rejected by the database, stores the other two and reports one skipped.

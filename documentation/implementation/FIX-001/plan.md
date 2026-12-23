@@ -16,7 +16,7 @@ Finish phase 1 before the first import on the new database. There is no cleanup 
 | 1.4 | Reload the lookups when a job starts. Save new keywords and GO terms in their own transaction | GAP-04 | AC-5 | | `done` |
 | 1.5 | Gene-service migration for existing duplicates | GAP-13, GAP-14 | AC-4 | | `dropped` (Q2) |
 | 1.6 | Correct proteins stored under a wrong accession | GAP-01 | AC-1 | | `dropped` (Q2) |
-| 1.7 | Skip an entry rejected by the database, keep the others | GAP-16 | AC-18 | | `not-started` |
+| 1.7 | Skip an entry rejected by the database, keep the others | GAP-16 | AC-18 | | `done` |
 
 **Tests:** a sample `.dat` file with two `AC` lines, a wrapped keyword tag, and GO lines; an import with one entry that the database rejects. Extend `ImportRetryIntegrationTest`, which runs the real job.
 
@@ -58,6 +58,8 @@ Add one row per finished task.
 |---|---|---|---|
 | 2026-12-23 | 1.4 | `ImportRetryIntegrationTest` before and after the fix | 3 of 3 scenarios failed before, all pass after |
 | 2026-12-23 | 1.4 | `mvn -f backend\pom.xml -pl services/import-service -am test` | 119 import-service tests pass |
+| 2026-12-23 | 1.7 | `ImportRetryIntegrationTest` (3 entries, one rejected by a real unique-constraint violation on PostgreSQL) before and after the fix | failed before (job `FAILED`, nothing stored), passes after: 2 stored, 1 skipped, job `COMPLETED` |
+| 2026-12-23 | 1.7 | `mvn -f backend\pom.xml -pl services/import-service -am test` | 121 import-service tests pass |
 
 **Coverage:** not measured yet. It must be 80% or more to close the ticket.
 
@@ -65,3 +67,5 @@ Add one row per finished task.
 
 - **Extra fix in 1.4.** Every file import failed when its step started, because the job parameter `filterId` could not be empty and file imports have none. It is now optional.
 - **New gap.** GAP-16 was found while testing 1.4 and added as task 1.7.
+- **1.7 had two causes.** (1) After a rollback, Spring Batch writes the same objects again, and they still held the IDs of the rolled-back attempt, so Hibernate merged them as existing rows. `ProteinAggregateItemWriter` now clears those IDs. (2) Spring Batch writes all items of a rolled-back chunk in one transaction, and PostgreSQL aborts it at the first rejected entry. The writer now writes each call in its own transaction.
+- **Not covered by 1.7.** Only `ConstraintViolationException` and `StaleObjectStateException` are skippable. Other database errors (for example text with a NUL byte, `DataException`) still fail the job.

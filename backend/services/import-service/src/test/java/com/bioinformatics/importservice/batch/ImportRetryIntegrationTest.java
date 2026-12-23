@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.job.parameters.JobParameters;
 import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.batch.core.launch.JobOperator;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,15 +19,20 @@ import org.springframework.cache.CacheManager;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doThrow;
 
@@ -54,6 +60,8 @@ class ImportRetryIntegrationTest {
     private Job unifiedUniProtImportJob;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private PlatformTransactionManager transactionManager;
     @MockitoSpyBean
     private ProteinAggregateItemWriter writer;
     @MockitoBean
@@ -94,11 +102,7 @@ class ImportRetryIntegrationTest {
 
     @Test
     void importSkipsProteinsAddedByAnotherInstance() throws Exception {
-        jdbc.update("""
-                INSERT INTO public.protein_entry
-                    (id, accession, entry_name, reviewed, organism_name, taxid, length, evidence_level, created_at, updated_at)
-                VALUES (999999, 'P10003', 'OTHER_HUMAN', true, 'Homo sapiens', 9606, 4, 1, now(), now())
-                """);
+        insertProtein(999999L, "P10003");
 
         assertThat(runImport(upload("P10003", "Kinase"))).isEqualTo(BatchStatus.COMPLETED);
 
@@ -106,17 +110,58 @@ class ImportRetryIntegrationTest {
                 .containsExactly("OTHER_HUMAN");
     }
 
+    @Test
+    void anEntryRejectedByTheDatabaseIsSkippedAndTheOthersAreStored() throws Exception {
+        var file = Files.writeString(uploads.resolve("mixed.dat"),
+                record("P10004", "Kinase") + record("P10005", "Kinase") + record("P10006", "Kinase"));
+        // Another instance commits P10005 after this job loaded its known accessions, so the database
+        // rejects that entry with a unique-constraint violation.
+        var rival = new AtomicBoolean(false);
+        doAnswer(invocation -> {
+            if (rival.compareAndSet(false, true)) {
+                insertProtein(999998L, "P10005");
+            }
+            return invocation.callRealMethod();
+        }).when(writer).write(any());
+
+        var execution = jobOperator.start(unifiedUniProtImportJob, parametersFor(file));
+
+        assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+        assertThat(storedLinks()).containsExactlyInAnyOrder("P10004 Kinase", "P10006 Kinase");
+        var step = execution.getStepExecutions().iterator().next();
+        assertThat(step.getWriteCount()).isEqualTo(2);
+        assertThat(step.getWriteSkipCount()).isEqualTo(1);
+    }
+
     private Path upload(String accession, String keyword) throws Exception {
-        return Files.writeString(uploads.resolve(accession + ".dat"), RECORD.formatted(accession, keyword));
+        return Files.writeString(uploads.resolve(accession + ".dat"), record(accession, keyword));
+    }
+
+    private static String record(String accession, String keyword) {
+        return RECORD.formatted(accession, keyword);
     }
 
     private BatchStatus runImport(Path file) throws Exception {
-        var parameters = new JobParametersBuilder()
+        return jobOperator.start(unifiedUniProtImportJob, parametersFor(file)).getStatus();
+    }
+
+    /** Commits in its own transaction, as another instance would, even when called from inside the step. */
+    private void insertProtein(long id, String accession) {
+        var otherInstance = new TransactionTemplate(transactionManager);
+        otherInstance.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        otherInstance.executeWithoutResult(status -> jdbc.update("""
+                INSERT INTO public.protein_entry
+                    (id, accession, entry_name, reviewed, organism_name, taxid, length, evidence_level, created_at, updated_at)
+                VALUES (?, ?, 'OTHER_HUMAN', true, 'Homo sapiens', 9606, 4, 1, now(), now())
+                """, id, accession));
+    }
+
+    private static JobParameters parametersFor(Path file) {
+        return new JobParametersBuilder()
                 .addString(Constants.IMPORT_JOB_ID.getKey(), UUID.randomUUID().toString())
                 .addString(Constants.FILE_PATH.getKey(), file.toString())
                 .addString(Constants.DATA_PROVIDER.getKey(), DataProvider.FILE.getKey())
                 .toJobParameters();
-        return jobOperator.start(unifiedUniProtImportJob, parameters).getStatus();
     }
 
     private List<String> storedLinks() {

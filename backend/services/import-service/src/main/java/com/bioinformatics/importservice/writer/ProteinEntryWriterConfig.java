@@ -8,6 +8,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.transaction.PlatformTransactionManager;
 
 @Configuration
 public class ProteinEntryWriterConfig {
@@ -25,13 +26,15 @@ public class ProteinEntryWriterConfig {
             ProteinEntryRepository proteinEntryRepository,
             CrossReferenceRepository crossReferenceRepository,
             ProteinCommentRepository proteinCommentRepository,
-            ProteinPublicationRepository proteinPublicationRepository) {
+            ProteinPublicationRepository proteinPublicationRepository,
+            PlatformTransactionManager transactionManager) {
 
         return new ProteinAggregateItemWriter(
                 proteinEntryRepository,
                 crossReferenceRepository,
                 proteinCommentRepository,
                 proteinPublicationRepository,
-                entityManager);
+                entityManager,
+                transactionManager);
     }
 }
