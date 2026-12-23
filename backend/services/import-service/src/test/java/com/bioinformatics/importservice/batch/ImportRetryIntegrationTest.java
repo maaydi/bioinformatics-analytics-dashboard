@@ -113,6 +113,23 @@ class ImportRetryIntegrationTest {
     }
 
     @Test
+    void keywordsAreStoredOnceWithoutEvidenceTags() throws Exception {
+        var tagged = RECORD.replace("KW   %s.", """
+                KW   ATP-binding {ECO:0000256|ARBA:ARBA00022840,
+                KW   ECO:0000256|PROSITE-ProRule:PRU10141}; Kinase {ECO:0000256|ARBA:ARBA00022777};
+                KW   Transferase.""".replace("                ", ""));
+        var plain = RECORD.replace("KW   %s.", "KW   Kinase; Transferase.");
+        var file = Files.writeString(uploads.resolve("tagged.dat"),
+                tagged.formatted("P10009") + plain.formatted("P10010"));
+
+        assertThat(runImport(file)).isEqualTo(BatchStatus.COMPLETED);
+
+        assertThat(jdbc.queryForList("SELECT name FROM public.keyword ORDER BY name", String.class))
+                .containsExactly("ATP-binding", "Kinase", "Transferase");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM public.protein_keyword", Integer.class)).isEqualTo(5);
+    }
+
+    @Test
     void importSkipsProteinsAddedByAnotherInstance() throws Exception {
         insertProtein(999999L, "P10003");
 

@@ -11,7 +11,7 @@ Finish phase 1 before the first import on the new database. There is no cleanup 
 | Task | What | Gap | AC | Needs | Status |
 |---|---|---|---|---|---|
 | 1.1 | Use only the first accession of the first `AC` line | GAP-01 | AC-1 | | `done` |
-| 1.2 | Join the `KW` lines, remove evidence tags, trim names | GAP-13 | AC-2 | | `not-started` |
+| 1.2 | Join the `KW` lines, remove evidence tags, trim names | GAP-13 | AC-2 | | `done` |
 | 1.3 | Turn `DR   GO;` lines into GO terms, not cross-references. Store the evidence code for file and remote imports, and return it in the gene API | GAP-14 | AC-3, AC-17 | | `not-started` |
 | 1.4 | Reload the lookups when a job starts. Save new keywords and GO terms in their own transaction | GAP-04 | AC-5 | | `done` |
 | 1.5 | Gene-service migration for existing duplicates | GAP-13, GAP-14 | AC-4 | | `dropped` (Q2) |
@@ -62,6 +62,8 @@ Add one row per finished task.
 | 2026-12-23 | 1.7 | `mvn -f backend\pom.xml -pl services/import-service -am test` | 121 import-service tests pass |
 | 2026-12-23 | 1.1 | `AccessionNumberProcessorTest` and `ImportRetryIntegrationTest` (entry with two `AC` lines, whose second line starts with the primary accession of the next entry) before and after the fix | both failed before (stored as `A10008`, next entry dropped as duplicate), pass after |
 | 2026-12-23 | 1.1 | `mvn -f backend\pom.xml -pl services/import-service -am test` | 123 import-service tests pass |
+| 2026-12-23 | 1.2 | `KeywordsProcessorTest` (6 new cases) and `ImportRetryIntegrationTest` (entry with a keyword tag wrapped over two lines) before and after the fix | all 7 failed before (names kept their tags, wrapped tags became extra keywords), pass after |
+| 2026-12-23 | 1.2 | `mvn -f backend\pom.xml -pl services/import-service -am test` | 130 import-service tests pass |
 
 **Coverage:** not measured yet. It must be 80% or more to close the ticket.
 

@@ -10,7 +10,7 @@
 
 | Input | How it is read | State |
 |---|---|---|
-| `.dat` upload | UniProt flat file. A record runs from `ID` to `//`, with one handler per two-letter tag (`AC`, `GN`, `FT`...) | Works, but has data defects: keywords ([GAP-13](../known-gaps.md#gap-13)), GO terms ([GAP-14](../known-gaps.md#gap-14)) |
+| `.dat` upload | UniProt flat file. A record runs from `ID` to `//`, with one handler per two-letter tag (`AC`, `GN`, `FT`...) | Works, but has a data defect: GO terms ([GAP-14](../known-gaps.md#gap-14)) |
 | `.tsv` upload | First line skipped, then each row goes to the same tag parser | **Not usable**, see [GAP-05](../known-gaps.md#gap-05) |
 | Saved filter (remote) | Filter fetched from gene-service, then matching entries read from the UniProt API | Works |
 

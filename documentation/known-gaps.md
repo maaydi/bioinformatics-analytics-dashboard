@@ -11,7 +11,6 @@ Defects and unfinished work found in the current code, ready to be planned. This
 
 | ID | Area | Gap | Priority | Evidence | Ticket |
 |---|---|---|---|---|---|
-| [GAP-13](#gap-13) | Import | One keyword is stored many times, once per evidence tag | P1 | run | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-14](#gap-14) | Import | GO terms from `.dat` files are stored as cross-references | P1 | run | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-05](#gap-05) | Import | TSV files are accepted but never imported | P2 | run | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-15](#gap-15) | Import, frontend | The import strategy is always "overwrite", but existing proteins are never overwritten | P2 | code | [FIX-001](implementation/FIX-001/overview.md) |
@@ -26,7 +25,7 @@ Defects and unfinished work found in the current code, ready to be planned. This
 **Planning notes**
 
 - All current gaps are planned in [FIX-001](implementation/FIX-001/plan.md), with the order of work and the [open decisions](implementation/FIX-001/analyse.md).
-- Fix GAP-13 and GAP-14 before the first import on the new database. The next deployment starts empty, so no cleanup of old rows is planned. Data imported before these fixes must be imported again.
+- Fix GAP-14 before the first import on the new database. The next deployment starts empty, so no cleanup of old rows is planned. Data imported before these fixes must be imported again.
 - [ARCH-002](implementation/ARCH-002/plan.md) will rework import writes (P5) and analytics refresh (P6), which overlaps with GAP-06 and GAP-09.
 
 **Workflow.** When you plan a gap, create its [ticket folder](constitution.md#ticket-workflow) and put the ticket ID in the table. When it is fixed, remove the entry here and update the affected pages. Do not reuse IDs.
@@ -110,24 +109,6 @@ Defects and unfinished work found in the current code, ready to be planned. This
 - **Problem:** comments cite old sections of `overview.md`, `domain-model.md`, and `validation-rules.md`. The [overview page](overview.md) maps its old numbers; the other two pages do not.
 - **Start at:** search the code for `overview.md`, `domain-model.md`, and `validation-rules.md`.
 - **Done when:** comments link to the current page without a section number. Leave applied SQL migrations alone, because editing them changes their Flyway checksum.
-
-<a name="gap-13"></a>
-
-### GAP-13: Keywords are duplicated by their evidence tags
-
-- **Problem:** in `.dat` files, UniProt can add evidence to a keyword. The parser keeps that text as part of the name, and splits it when it wraps to the next line. The unique constraint on `keyword.name` does not help, because the names differ.
-
-  | Line in the file | Stored today | Expected |
-  |---|---|---|
-  | `KW   Kinase.` | `Kinase` | `Kinase` |
-  | `KW   Kinase {ECO:0000256|ARBA:ARBA00022777};` | `Kinase {ECO:0000256|ARBA:ARBA00022777}` | `Kinase` |
-  | `KW   ATP-binding {ECO:0000256|ARBA:ARBA00022840,` then `KW   ECO:0000256|PROSITE-ProRule:PRU10141};` | Two rows: `ATP-binding {ECO:...,` and `ECO:...}` | `ATP-binding` |
-
-- **Impact:** the `keyword` table grows with near-duplicates, keyword counts in analytics are split across them, and autocomplete suggests them. Remote imports are not affected: UniProt sends the clean name separately.
-- **Start at:** [KeywordsProcessor](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/uniprot/fileloader/processor/handler/KeywordsProcessor.java), [KeywordResolver](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/resolver/KeywordResolver.java)
-- **Done when:**
-  - all `KW` lines of an entry are joined, evidence is removed, and names are trimmed before lookup;
-  - tests cover one tag, several tags, and a tag wrapped over two lines.
 
 <a name="gap-14"></a>
 

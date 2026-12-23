@@ -23,7 +23,7 @@ public class ProteinParsingContext {
     private final List<ProteinPublication.ProteinPublicationBuilder> pubBuilders = new ArrayList<>();
     private final List<ProteinComment.ProteinCommentBuilder> commBuilders = new ArrayList<>();
     private final Set<CrossReference> crossRefs = new HashSet<>();
-    private final List<Keyword> keywords = new ArrayList<>();
+    private final List<String> keywordLines = new ArrayList<>();
     private final List<ProteinFeature.ProteinFeatureBuilder> featureBuilders = new ArrayList<>();
 
     private boolean inSequence = false;
@@ -31,6 +31,13 @@ public class ProteinParsingContext {
     /** Set once the primary accession (first accession of the first {@code AC} line) has been read. */
     private boolean accessionRead = false;
 
+
+    /**
+     * The keywords of the entry, parsed from all its {@code KW} lines.
+     */
+    public List<Keyword> getKeywords() {
+        return KeywordLines.parse(keywordLines);
+    }
 
     public ProteinEntry build(List<Keyword> resolvedKeywords) {
 

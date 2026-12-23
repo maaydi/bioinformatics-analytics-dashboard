@@ -1,12 +1,8 @@
 package com.bioinformatics.importservice.uniprot.fileloader.processor.handler;
 
-import com.bioinformatics.common.gene.entity.Keyword;
 import com.bioinformatics.importservice.uniprot.fileloader.processor.LineProcessor;
 import com.bioinformatics.importservice.uniprot.fileloader.processor.ProteinParsingContext;
 import org.springframework.stereotype.Component;
-
-import java.util.Arrays;
-import java.util.stream.Collectors;
 
 @Component
 public class KeywordsProcessor implements LineProcessor {
@@ -16,12 +12,12 @@ public class KeywordsProcessor implements LineProcessor {
         return "KW";
     }
 
+    /**
+     * Only collects the text. The lines of an entry are parsed together, because a keyword or its
+     * evidence can continue on the next {@code KW} line.
+     */
     @Override
     public void process(String line, ProteinParsingContext context) {
-        context.getKeywords().addAll(Arrays
-                .stream(line.split(";"))
-                .filter(e -> !e.isBlank())
-                .map(e -> Keyword.builder().name(cleanStr(e)).build())
-                .collect(Collectors.toSet()));
+        context.getKeywordLines().add(line);
     }
 }
