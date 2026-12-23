@@ -6,6 +6,7 @@ import com.bioinformatics.gene.model.v1.PageResponse;
 import com.bioinformatics.gene.model.v1.SavedFilter;
 import com.bioinformatics.importservice.client.SavedFilterService;
 import com.bioinformatics.importservice.config.ApplicationProperties;
+import com.bioinformatics.importservice.dto.Constants;
 import com.bioinformatics.importservice.dto.ImportJobProgress;
 import com.bioinformatics.importservice.dto.ImportJobSummary;
 import com.bioinformatics.importservice.dto.ImportStatus;
@@ -20,6 +21,8 @@ import io.jsonwebtoken.security.Keys;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.batch.core.job.parameters.JobParameters;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -49,8 +52,10 @@ import static com.bioinformatics.shared.models.security.AppClaims.TYPE;
 import static com.bioinformatics.shared.models.security.Constants.*;
 import static com.bioinformatics.shared.models.security.TypeClaimValue.ACCESS_TOKEN;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -110,7 +115,6 @@ class ImportControllerIntegrationTest {
         // Execute using MockMvc for multipart support
         mockMvc.perform(multipart("/api/v1/admin/import/uniprot")
                         .file(file)
-                        .param("strategy", "overwrite")
                         .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt()))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.id").isNotEmpty())
@@ -122,25 +126,25 @@ class ImportControllerIntegrationTest {
     }
 
     @Test
-    void triggerImport_withAppendStrategy_succeeds() throws Exception {
-        // Setup
-        var mockCounter = mockCounter(3L);
+    void triggerImport_storesTheFileUnderAGeneratedNameInsideTheUploadFolder() throws Exception {
+        var mockCounter = mockCounter(1L);
         when(counterRegistry.getCounter(anyString())).thenReturn(mockCounter);
-        doNothing().when(importJobExecutor).execute(any());
+        var uploadDir = Path.of(appProperties.importConfig().tempDir());
+        Files.createDirectories(uploadDir);
 
-        var file = createMockFile("uniprot_append.tsv", "header\ndata1\ndata2\ndata3\n");
-
-        // Execute using MockMvc
         mockMvc.perform(multipart("/api/v1/admin/import/uniprot")
-                        .file(file)
-                        .param("strategy", "append")
+                        .file(new MockMultipartFile("file", "../../escape.dat", MediaType.TEXT_PLAIN_VALUE, "entry1".getBytes()))
                         .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt()))
                 .andExpect(status().isAccepted())
-                .andExpect(jsonPath("$.status").value(ImportStatus.RUNNING.toString()));
+                .andExpect(jsonPath("$.fileName").value("escape.dat"));
 
-        // Verify strategy was persisted
-        var savedJob = importJobRepository.findAll().getFirst();
-        assertThat(savedJob.getStrategy()).isEqualTo("APPEND");
+        var parameters = ArgumentCaptor.forClass(JobParameters.class);
+        verify(importJobExecutor).execute(parameters.capture());
+        var stored = Path.of(parameters.getValue().getString(Constants.FILE_PATH.getKey()));
+        assertThat(stored.normalize().getParent()).isEqualTo(uploadDir.toAbsolutePath().normalize());
+        assertThat(stored.getFileName().toString()).matches("[0-9a-f-]{36}[.]dat");
+        assertThat(stored).hasContent("entry1");
+        assertThat(uploadDir.resolve("../../escape.dat")).doesNotExist();
     }
 
     @Test
@@ -151,7 +155,6 @@ class ImportControllerIntegrationTest {
 
         mockMvc.perform(multipart("/api/v1/admin/import/uniprot")
                         .file(file)
-                        .param("strategy", "overwrite")
                         .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt()))
                 .andExpect(status().isForbidden());
     }
@@ -163,8 +166,7 @@ class ImportControllerIntegrationTest {
         var file = createMockFile("test.dat", "data");
 
         mockMvc.perform(multipart("/api/v1/admin/import/uniprot")
-                        .file(file)
-                        .param("strategy", "overwrite"))
+                        .file(file))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -176,7 +178,6 @@ class ImportControllerIntegrationTest {
         var runningJob = ImportJob.builder()
                 .status(ImportStatus.RUNNING)
                 .fileName("existing.dat")
-                .strategy("OVERWRITE")
                 .totalEstimated(10)
                 .createdAt(Instant.now())
                 .build();
@@ -190,7 +191,6 @@ class ImportControllerIntegrationTest {
         // Execute using MockMvc
         mockMvc.perform(multipart("/api/v1/admin/import/uniprot")
                         .file(file)
-                        .param("strategy", "overwrite")
                         .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt()))
                 .andExpect(status().isConflict());
 
@@ -203,19 +203,6 @@ class ImportControllerIntegrationTest {
 
 
         mockMvc.perform(multipart("/api/v1/admin/import/uniprot")
-                        .param("strategy", "overwrite")
-                        .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt()))
-                .andExpect(status().is5xxServerError());
-    }
-
-    @Test
-    void triggerImport_missingStrategyParameter_returnsBadRequest() throws Exception {
-
-
-        var file = createMockFile("test.dat", "data");
-
-        mockMvc.perform(multipart("/api/v1/admin/import/uniprot")
-                        .file(file)
                         .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt()))
                 .andExpect(status().is5xxServerError());
     }
@@ -259,9 +246,10 @@ class ImportControllerIntegrationTest {
         var job1 = ImportJob.builder()
                 .status(ImportStatus.COMPLETED)
                 .fileName("import1.dat")
-                .strategy("OVERWRITE")
                 .totalEstimated(100)
                 .recordsProcessed(100)
+                .skippedExisting(7)
+                .skippedInvalid(2)
                 .durationMs(5000)
                 .createdAt(Instant.now().minusSeconds(3600))
                 .completedAt(Instant.now().minusSeconds(3000))
@@ -271,7 +259,6 @@ class ImportControllerIntegrationTest {
         var job2 = ImportJob.builder()
                 .status(ImportStatus.COMPLETED)
                 .fileName("import2.dat")
-                .strategy("APPEND")
                 .totalEstimated(50)
                 .recordsProcessed(50)
                 .durationMs(2500)
@@ -293,6 +280,10 @@ class ImportControllerIntegrationTest {
                     assertThat(body).isNotNull();
                     assertThat(body.content()).hasSize(2);
                     assertThat(body.totalElements()).isEqualTo(2);
+                    assertThat(body.content())
+                            .filteredOn(job -> "import1.dat".equals(job.fileName()))
+                            .extracting(ImportJobSummary::skippedExisting, ImportJobSummary::skippedInvalid)
+                            .containsExactly(tuple(7, 2));
                     assertThat(body.totalPages()).isEqualTo(1);
                     assertThat(body.page()).isEqualTo(0);
                 });
@@ -307,7 +298,6 @@ class ImportControllerIntegrationTest {
             var job = ImportJob.builder()
                     .status(ImportStatus.COMPLETED)
                     .fileName("import_" + i + ".dat")
-                    .strategy("OVERWRITE")
                     .totalEstimated(100)
                     .recordsProcessed(100)
                     .createdAt(Instant.now().minusSeconds(i * 100))
@@ -372,7 +362,6 @@ class ImportControllerIntegrationTest {
             var job = ImportJob.builder()
                     .status(ImportStatus.COMPLETED)
                     .fileName("import_" + i + ".dat")
-                    .strategy("OVERWRITE")
                     .totalEstimated(100)
                     .recordsProcessed(100)
                     .createdAt(Instant.now().minusSeconds(i * 100))
@@ -406,7 +395,6 @@ class ImportControllerIntegrationTest {
                 .fileName("import1.dat")
                 .totalEstimated(100)
                 .createdAt(Instant.now().minusSeconds(1000))
-                .strategy("OVERWRITE")
                 .build();
         importJobRepository.save(job1);
 
@@ -415,7 +403,6 @@ class ImportControllerIntegrationTest {
                 .fileName("import2.dat")
                 .totalEstimated(100)
                 .createdAt(Instant.now())
-                .strategy("OVERWRITE")
                 .build();
         importJobRepository.save(job2);
 
@@ -488,7 +475,6 @@ class ImportControllerIntegrationTest {
         var job = ImportJob.builder()
                 .status(ImportStatus.RUNNING)
                 .fileName("import.dat")
-                .strategy("OVERWRITE")
                 .totalEstimated(100)
                 .recordsProcessed(50)
                 .durationMs(2500)
@@ -527,7 +513,6 @@ class ImportControllerIntegrationTest {
                 .durationMs(5000)
                 .createdAt(Instant.now().minusSeconds(5))
                 .completedAt(Instant.now())
-                .strategy("OVERWRITE")
                 .build();
         importJobRepository.save(job);
 
@@ -559,7 +544,6 @@ class ImportControllerIntegrationTest {
                 .errorMessage("Parsing error at line 50")
                 .createdAt(Instant.now())
                 .completedAt(Instant.now())
-                .strategy("OVERWRITE")
                 .build();
         importJobRepository.save(job);
 

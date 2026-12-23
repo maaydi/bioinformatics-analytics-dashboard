@@ -2,6 +2,9 @@ package com.bioinformatics.importservice.batch;
 
 import com.bioinformatics.common.providers.DataProvider;
 import com.bioinformatics.importservice.dto.Constants;
+import com.bioinformatics.importservice.dto.ImportStatus;
+import com.bioinformatics.importservice.entity.ImportJob;
+import com.bioinformatics.importservice.repository.ImportJobRepository;
 import com.bioinformatics.importservice.service.MaterializedViewRefreshService;
 import com.bioinformatics.importservice.writer.ProteinAggregateItemWriter;
 import org.hibernate.exception.ConstraintViolationException;
@@ -60,6 +63,8 @@ class ImportRetryIntegrationTest {
     private Job unifiedUniProtImportJob;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private ImportJobRepository importJobs;
     @Autowired
     private PlatformTransactionManager transactionManager;
     @MockitoSpyBean
@@ -191,6 +196,24 @@ class ImportRetryIntegrationTest {
         assertThat(step.getWriteSkipCount()).isEqualTo(1);
     }
 
+    @Test
+    void theJobReportsHowManyEntriesWereSkippedAndWhy() throws Exception {
+        insertProtein(999997L, "P10013");
+        var malformed = RECORD.replace("KW   %s.", "KW   Kinase.\nDR   GO; F:ATP binding;").formatted("P10014");
+        var file = Files.writeString(uploads.resolve("skipped.dat"),
+                record("P10013", "Kinase") + malformed + record("P10015", "Kinase") + record("P10016", "Kinase"));
+        var job = importJobs.save(ImportJob.builder()
+                .status(ImportStatus.RUNNING).fileName("skipped.dat").totalEstimated(4).build());
+
+        jobOperator.start(unifiedUniProtImportJob, parametersFor(file, job.getId()));
+
+        var finished = importJobs.findById(job.getId()).orElseThrow();
+        assertThat(finished.getStatus()).isEqualTo(ImportStatus.COMPLETED);
+        assertThat(finished.getEntryCount()).isEqualTo(2);
+        assertThat(finished.getSkippedExisting()).isEqualTo(1);
+        assertThat(finished.getSkippedInvalid()).isEqualTo(1);
+    }
+
     private Path upload(String accession, String keyword) throws Exception {
         return Files.writeString(uploads.resolve(accession + ".dat"), record(accession, keyword));
     }
@@ -215,8 +238,12 @@ class ImportRetryIntegrationTest {
     }
 
     private static JobParameters parametersFor(Path file) {
+        return parametersFor(file, UUID.randomUUID());
+    }
+
+    private static JobParameters parametersFor(Path file, UUID importJobId) {
         return new JobParametersBuilder()
-                .addString(Constants.IMPORT_JOB_ID.getKey(), UUID.randomUUID().toString())
+                .addString(Constants.IMPORT_JOB_ID.getKey(), importJobId.toString())
                 .addString(Constants.FILE_PATH.getKey(), file.toString())
                 .addString(Constants.DATA_PROVIDER.getKey(), DataProvider.FILE.getKey())
                 .toJobParameters();

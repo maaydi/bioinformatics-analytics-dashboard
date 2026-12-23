@@ -16,18 +16,18 @@
 
 ## How a job runs
 
-1. The service answers `409` if an import is already running. Otherwise it stores the upload, starts the job in the background, and answers `202`.
+1. The service answers `409` if an import is already running. Otherwise it stores the upload under a generated name, starts the job in the background, and answers `202`.
 2. [ImportJobConfig](../../backend/services/import-service/src/main/java/com/bioinformatics/importservice/uniprot/ImportJobConfig.java) routes to the file step or the remote step.
 3. Each chunk (250 entries by default, `APP_BATCH_CHUNK_SIZE`) is parsed, linked to keywords and GO terms, and saved.
 4. When the job ends, listeners update its status, clear this service's caches, and publish `protein.events.imported` if it completed.
 
 **Good to know**
 
-- **Existing proteins are skipped, not updated.** Importing a newer UniProt release does not refresh proteins already in the catalog.
+- **Existing proteins are skipped, not updated.** Importing a newer UniProt release does not refresh proteins already in the catalog. The import page says so, and the job history shows how many entries were skipped: `skipped_existing` for known accessions (also when a file repeats one), `skipped_invalid` for malformed or rejected entries. Both are set when the job ends.
 - **GO terms are the same for file and remote imports.** A `DR   GO;` line becomes a row in `go_term` and a link in `protein_go_term`, with the evidence code (for example `IEA`) in `protein_go_term.evidence_code`. It is not stored as a cross-reference. The gene API returns the code as `evidenceCode`, and the protein page shows it.
 - **Known accessions, keywords, and GO terms live in memory.** They are reloaded from the database when a job starts, so a failed import can simply be started again.
 - File imports tolerate 1,000 malformed records (`APP_BATCH_SKIP_LIMIT`), then fail. An entry rejected by the database is skipped too and counts toward the same limit. Each write runs in its own transaction, so a rejected entry does not stop the others. The remote step skips nothing.
-- `strategy` only affects the stored file name: `overwrite` keeps the original name, any other value adds a unique prefix. It does not change catalog behavior, and the UI always sends `OVERWRITE` ([GAP-15](../known-gaps.md#gap-15)).
+- **Uploads get a generated name** in the upload folder (`APP_IMPORT_CONFIG_TEMP_DIR`). The original name is kept only for display. The service log links the two. Uploads are not deleted after the job ([GAP-17](../known-gaps.md#gap-17)).
 
 ## Code map
 

@@ -34,7 +34,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -98,31 +97,31 @@ public class ImportService {
      * <p>Workflow:
      * <ol>
      *   <li>Check no other import is running (single-job concurrency)
-     *   <li>Save uploaded file to temp directory
+     *   <li>Save uploaded file to temp directory under a generated name
      *   <li>Count UniProt entries in file
      *   <li>Persist job record with status=RUNNING
      *   <li>Enqueue async batch job
      * </ol>
      *
-     * @param file     uploaded file (.dat or .tsv)
-     * @param strategy import strategy (OVERWRITE or APPEND)
+     * @param file uploaded file (.dat or .tsv)
      * @return job summary with ID and initial status
      * @throws ConflictException   if another import already running
      * @throws ExecuteJobException if job submission fails
      */
     @Transactional
-    public ImportJobSummary triggerImport(MultipartFile file, String strategy) {
-        log.info("[IMPORT] File import triggered - fileName='{}', strategy='{}', size={} bytes",
-                file.getOriginalFilename(), strategy, file.getSize());
+    public ImportJobSummary triggerImport(MultipartFile file) {
+        log.info("[IMPORT] File import triggered - fileName='{}', size={} bytes",
+                file.getOriginalFilename(), file.getSize());
 
         checkImportAlreadyRunning();
         try {
             log.debug("[IMPORT] Saving file to temp directory - fileName='{}'", file.getOriginalFilename());
-            var target = saveImportFile(file, strategy);
-            log.debug("[IMPORT] File saved - path='{}', actualPath='{}'", file.getOriginalFilename(), target);
+            var originalName = originalFileName(file);
+            var target = saveImportFile(file, originalName);
+            log.info("[IMPORT] File saved - fileName='{}', path='{}'", originalName, target);
 
             log.debug("[IMPORT] Counting UniProt entries in file - path='{}'", target);
-            var savedJob = saveJob(target, strategy);
+            var savedJob = saveJob(target, originalName);
             log.info("[IMPORT] Import job persisted to database - ID={}, status=RUNNING", savedJob.id());
 
             executeImport(savedJob, target);
@@ -217,32 +216,29 @@ public class ImportService {
     }
 
     /**
-     * Saves an uploaded file to the temp directory.
+     * Returns the last segment of the name sent by the client, because some clients send a full path.
+     */
+    private static String originalFileName(MultipartFile file) {
+        var clientName = Objects.requireNonNull(file.getOriginalFilename());
+        return StringUtils.getFilename(StringUtils.cleanPath(clientName));
+    }
+
+    /**
+     * Saves an uploaded file to the temp directory under a generated name.
      *
-     * <p>Strategy logic:
-     * <ul>
-     *   <li>OVERWRITE: save with original filename, replace if exists
-     *   <li>APPEND: save with UUID prefix to avoid collisions
-     * </ul>
+     * <p>The client's name is never used as a path, so an upload cannot leave the directory or replace
+     * an earlier one. Only the extension is kept, because it selects the reader and the counter.
      *
-     * @param file     uploaded file
-     * @param strategy import strategy
-     * @return file path
+     * @param file         uploaded file
+     * @param originalName original file name
+     * @return stored file path
      * @throws IOException if file operation fails
      */
-    private Path saveImportFile(MultipartFile file, String strategy) throws IOException {
-        var uploadDir = Paths.get(appProperties.importConfig().tempDir());
-        var fname = StringUtils.cleanPath(Objects.requireNonNull(file.getOriginalFilename()));
-        var target = uploadDir.resolve(fname);
-
-        if ("overwrite".equalsIgnoreCase(strategy)) {
-            log.debug("[IMPORT] Saving file with OVERWRITE strategy - fileName='{}'", fname);
-            Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
-        } else {
-            fname = UUID.randomUUID() + "_" + fname;
-            target = uploadDir.resolve(fname);
-            log.debug("[IMPORT] Saving file with APPEND strategy - newFileName='{}'", fname);
-            Files.copy(file.getInputStream(), target);
+    private Path saveImportFile(MultipartFile file, String originalName) throws IOException {
+        var storedName = UUID.randomUUID() + "." + StringUtils.getFilenameExtension(originalName);
+        var target = Paths.get(appProperties.importConfig().tempDir()).resolve(storedName);
+        try (var content = file.getInputStream()) {
+            Files.copy(content, target);
         }
         log.debug("[IMPORT] File saved to disk - path='{}', size={} bytes", target, Files.size(target));
         return target;
@@ -253,19 +249,18 @@ public class ImportService {
      *
      * <p>Counts UniProt entries, creates entity, persists with status=RUNNING.
      *
-     * @param file     file path
-     * @param strategy import strategy
+     * @param file        stored file path
+     * @param displayName original name of the upload, shown in the job history
      * @return job summary
      */
-    private ImportJobSummary saveJob(Path file, String strategy) {
+    private ImportJobSummary saveJob(Path file, String displayName) {
         log.debug("[IMPORT] Counting UniProt entries in file - path='{}'", file);
         var totalRecords = countUniprotEntries(file);
         log.debug("[IMPORT] Entry count complete - path='{}', totalRecords={}", file, totalRecords);
 
         var job = new ImportJob();
         job.setStatus(ImportStatus.RUNNING);
-        job.setFileName(file.getFileName().toString());
-        job.setStrategy(strategy.toUpperCase());
+        job.setFileName(displayName);
         job.setTotalEstimated(totalRecords);
 
         var savedJob = importJobRep.save(job);
@@ -290,7 +285,6 @@ public class ImportService {
         var job = new ImportJob();
         job.setStatus(ImportStatus.RUNNING);
         job.setFileName("Filter <%s>".formatted(filter.name()));
-        job.setStrategy("OVERWRITE");
         job.setTotalEstimated(totalRecords);
 
         var savedJob = importJobRep.save(job);

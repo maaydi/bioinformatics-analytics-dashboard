@@ -80,9 +80,9 @@ ADMIN only. [Service page](services/import-service.md). Prefix: `/api/admin/impo
 
 | Method and path | Purpose | Notes |
 |---|---|---|
-| `POST /uniprot` | Upload a file | Multipart `file` and `strategy`; `202`, or `409` if an import is running |
+| `POST /uniprot` | Upload a file | Multipart `file`; `202`, or `409` if an import is running |
 | `POST /uniprot/remote` | Import from UniProt | `filterId` parameter, a filter you own; `202` or `409` |
-| `GET /status` | List jobs | `page` 0, `size` 20 (1–200), newest first |
+| `GET /status` | List jobs | `page` 0, `size` 20 (1–200), newest first. When a job has ended, `skippedExisting` counts entries already in the catalog and `skippedInvalid` counts malformed or rejected ones |
 | `GET /status/{jobId}` | Progress of one job | Job ID is a UUID |
 
 Job statuses: `RUNNING`, `COMPLETED`, `FAILED`.

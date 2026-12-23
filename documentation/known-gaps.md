@@ -12,7 +12,8 @@ Defects and unfinished work found in the current code, ready to be planned. This
 | ID | Area | Gap | Priority | Evidence | Ticket |
 |---|---|---|---|---|---|
 | [GAP-05](#gap-05) | Import | TSV files are accepted but never imported | P2 | run | [FIX-001](implementation/FIX-001/overview.md) |
-| [GAP-15](#gap-15) | Import, frontend | The import strategy is always "overwrite", but existing proteins are never overwritten | P2 | code | [FIX-001](implementation/FIX-001/overview.md) |
+| [GAP-17](#gap-17) | Import | Uploaded files are never deleted | P2 | code | Not planned |
+| [GAP-18](#gap-18) | Import | A completed import can show less than 100% | P3 | code | Not planned |
 | [GAP-06](#gap-06) | Analytics, gene | Cached results stay stale for up to 6 hours after an import | P2 | code | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-07](#gap-07) | Gene, frontend | CSV export endpoint is a stub | P3 | code | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-08](#gap-08) | Several | Client mistakes return `500` instead of `4xx` | P2 | mixed | [FIX-001](implementation/FIX-001/overview.md) |
@@ -23,7 +24,7 @@ Defects and unfinished work found in the current code, ready to be planned. This
 
 **Planning notes**
 
-- All current gaps are planned in [FIX-001](implementation/FIX-001/plan.md), with the order of work and the [open decisions](implementation/FIX-001/analyse.md).
+- GAP-05 to GAP-12 are planned in [FIX-001](implementation/FIX-001/plan.md), with the order of work and the [open decisions](implementation/FIX-001/analyse.md).
 - Data imported before the phase 1 fixes of [FIX-001](implementation/FIX-001/plan.md) (2026-12-23) can have wrong accessions, keywords, and GO terms, and must be imported again. No cleanup of old rows is planned.
 - [ARCH-002](implementation/ARCH-002/plan.md) will rework import writes (P5) and analytics refresh (P6), which overlaps with GAP-06 and GAP-09.
 
@@ -65,7 +66,7 @@ Defects and unfinished work found in the current code, ready to be planned. This
 | Request | Expected | Evidence |
 |---|---|---|
 | Upload with an unsupported extension | `422` | run |
-| Upload without `file` or `strategy` | `400` | test, which asserts the current `5xx` |
+| Upload without `file` | `400` | test, which asserts the current `5xx` |
 | Remote import with an unknown filter | `404` | code |
 | Unknown `X-Data-Provider` value | `400` | code |
 | Audit search without `page` or `size` | `400`, or default values | code |
@@ -109,20 +110,21 @@ Defects and unfinished work found in the current code, ready to be planned. This
 - **Start at:** search the code for `overview.md`, `domain-model.md`, and `validation-rules.md`.
 - **Done when:** comments link to the current page without a section number. Leave applied SQL migrations alone, because editing them changes their Flyway checksum.
 
-<a name="gap-15"></a>
+<a name="gap-17"></a>
 
-### GAP-15: The import strategy has no real effect
+### GAP-17: Uploaded files are never deleted
 
-- **Problem:**
-  - Angular always sends `strategy=OVERWRITE`. The user cannot see or change it.
-  - The backend also accepts `APPEND` or any other text, but uses the value only to name the uploaded file and to fill the job record.
-  - Whatever the value, proteins already in the catalog are **skipped**. Jobs are recorded as `OVERWRITE` although nothing is overwritten.
-- **Impact:** an admin who imports a newer UniProt release gets a completed job, but existing proteins keep their old data. The original [backlog](plan.md) asked for them to be updated.
-- **Start at:** `triggerImport` in [import-admin.service.ts](../frontend/src/app/features/import-admin/import-admin.service.ts), `saveImportFile` in [ImportService](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/service/ImportService.java)
-- **Decision (2026-12-23): remove the strategy.** There is one fixed policy, shown on the import page. Existing proteins are skipped today, and will be merged once [ARCH-002](implementation/ARCH-002/plan.md) is delivered.
-  - *Rejected:* letting the user choose between "Add new only" and "Add new and update existing". It needs update logic in import that ARCH-002 would then replace.
-- **Also check:** with `OVERWRITE`, the file is stored under the name sent by the client, without checking that it stays inside the upload folder. A server-generated name removes that risk and also avoids replacing an earlier file with the same name.
-- **Done when:**
-  - `strategy` is removed from the Angular call, the endpoint, the job record, and the tests;
-  - uploads are stored under a server-generated name, and the original name is kept for display;
-  - the import page says what happens to proteins that already exist, and the job reports how many were skipped.
+- **Problem:** each upload is stored under its own generated name, and nothing removes it after the job. Before FIX-001 task 2.2, a new upload with the same name replaced the old one, so the folder grew more slowly.
+- **Impact:** the upload volume fills up. A file can be 2 GB, and the Kubernetes volume is 10 GB. Uploads then fail.
+- **Start at:** `saveImportFile` in [ImportService](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/service/ImportService.java), [ImportJobDatabaseListener](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/listener/ImportJobDatabaseListener.java)
+- **Also check:** [JobRecoveryRunner](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/service/JobRecoveryRunner.java) restarts an unfinished job at startup and needs its file, so only the files of completed jobs are safe to delete right away.
+- **Done when:** the file of a completed job is deleted, and files of failed jobs are deleted after a set time.
+
+<a name="gap-18"></a>
+
+### GAP-18: Completed imports can show less than 100%
+
+- **Problem:** progress is the number of stored proteins divided by the number of entries in the file. Skipped entries are not counted.
+- **Impact:** an import where every protein already exists ends as `COMPLETED` with 0%.
+- **Start at:** `calculateProgress` in [ImportJobMapper](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/mapper/ImportJobMapper.java)
+- **Done when:** a completed job shows 100%, and skipped entries count as processed while a job runs.

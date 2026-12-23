@@ -2,6 +2,8 @@ export const IMPORT_ADMIN_MESSAGES = {
   pageLabel: 'Import administration',
   title: 'Import UniProt Data',
   subtitle: 'Import data from a local file or the UniProt Knowledge Base API.',
+  existingProteinsPolicy:
+    'Only new proteins are added. Proteins already in the catalog are skipped and keep their current data.',
   sourceLabel: 'Import source: ',
   remoteSource: 'UniProt KB API',
   localSource: 'Local File',
@@ -22,6 +24,10 @@ export const IMPORT_ADMIN_MESSAGES = {
   source: 'Source',
   status: 'Status',
   progress: 'Progress',
+  skipped: 'Skipped',
+  skippedCounts: (existing: number, invalid: number): string =>
+    [existing > 0 ? `${existing} existing` : '', invalid > 0 ? `${invalid} invalid` : '']
+      .filter(Boolean).join(', ') || '0',
   startTime: 'Start Time',
   endTime: 'End Time',
   missingValue: '-',

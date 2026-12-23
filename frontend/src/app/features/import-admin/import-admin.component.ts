@@ -41,7 +41,7 @@ import {ImportAdminStore} from './import-admin.store';
   providers: [ImportAdminStore],
 })
 export class ImportAdminComponent {
-  readonly displayedColumns: readonly string[] = ['jobId', 'jobSource', 'status', 'progress', 'startTime', 'endTime'];
+  readonly displayedColumns: readonly string[] = ['jobId', 'jobSource', 'status', 'progress', 'skipped', 'startTime', 'endTime'];
 
   protected readonly messages = IMPORT_ADMIN_MESSAGES;
   private readonly fileInputElement = viewChild<ElementRef<HTMLInputElement>>('fileInput');

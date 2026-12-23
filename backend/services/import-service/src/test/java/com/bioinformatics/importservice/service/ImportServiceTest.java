@@ -85,7 +85,7 @@ class ImportServiceTest {
         when(importJobRep.findAll(PageRequest.of(0, 1, org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "createdAt"))))
                 .thenReturn(new PageImpl<>(List.of(jobEntity), PageRequest.of(0, 1), 1));
 
-        var summary = new ImportJobSummary(jobEntity.getId().toString(), jobEntity.getStatus(), jobEntity.getFileName(), 0, 0, 0L, jobEntity.getCreatedAt(), jobEntity.getCompletedAt(), null);
+        var summary = new ImportJobSummary(jobEntity.getId().toString(), jobEntity.getStatus(), jobEntity.getFileName(), 0, 0, 0, 0, 0L, jobEntity.getCreatedAt(), jobEntity.getCompletedAt(), null);
         when(jobMapper.toSummary(any())).thenReturn(summary);
 
         var paged = importService.listImportJobs(0, 1);
@@ -102,7 +102,7 @@ class ImportServiceTest {
 
         var file = new MockMultipartFile("file", "u.fasta", "text/plain", "seq".getBytes());
 
-        assertThrows(ConflictException.class, () -> importService.triggerImport(file, "overwrite"));
+        assertThrows(ConflictException.class, () -> importService.triggerImport(file));
 
         verify(importJobRep, never()).save(any());
     }
@@ -125,12 +125,12 @@ class ImportServiceTest {
 
         when(importJobRep.save(any(ImportJob.class))).thenReturn(inJob);
 
-        var summary = new ImportJobSummary(inJob.getId().toString(), inJob.getStatus(), inJob.getFileName(), 0, 0, 0L, inJob.getCreatedAt(), inJob.getCompletedAt(), null);
+        var summary = new ImportJobSummary(inJob.getId().toString(), inJob.getStatus(), inJob.getFileName(), 0, 0, 0, 0, 0L, inJob.getCreatedAt(), inJob.getCompletedAt(), null);
         when(jobMapper.toSummary(any())).thenReturn(summary);
 
         var file = new MockMultipartFile("file", "u.fasta", "text/plain", "AA\nBB\n".getBytes());
 
-        var result = importService.triggerImport(file, "append");
+        var result = importService.triggerImport(file);
 
         assertThat(result).isNotNull();
         assertThat(result.id()).isEqualTo(inJob.getId().toString());
@@ -148,11 +148,10 @@ class ImportServiceTest {
         inJob.setId(UUID.randomUUID());
         inJob.setStatus(ImportStatus.RUNNING);
         inJob.setFileName("UNIPROT_API_REMOTE");
-        inJob.setStrategy("OVERWRITE");
 
         when(importJobRep.save(any(ImportJob.class))).thenReturn(inJob);
 
-        var summary = new ImportJobSummary(inJob.getId().toString(), inJob.getStatus(), inJob.getFileName(), 0, 0, 0L, inJob.getCreatedAt(), inJob.getCompletedAt(), null);
+        var summary = new ImportJobSummary(inJob.getId().toString(), inJob.getStatus(), inJob.getFileName(), 0, 0, 0, 0, 0L, inJob.getCreatedAt(), inJob.getCompletedAt(), null);
         when(jobMapper.toSummary(any())).thenReturn(summary);
         when(savedFilterService.getSavedFilterById(anyLong(), any(UserPrincipal.class))).thenReturn(
                 Optional.of(

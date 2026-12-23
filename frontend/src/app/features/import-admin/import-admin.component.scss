@@ -66,6 +66,12 @@ mat-card {
   }
 }
 
+.import-policy {
+  @include ds.text-body-sm;
+  color: ds.$color-on-surface-variant;
+  margin: ds.$spacing-md 0;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // ERROR BANNER
 // ─────────────────────────────────────────────────────────────────────────────

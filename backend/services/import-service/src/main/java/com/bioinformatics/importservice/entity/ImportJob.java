@@ -38,23 +38,30 @@ public class ImportJob {
     private ImportStatus status;
 
     /**
-     * Name of the file being imported.
+     * What was imported, for display: the original name of the uploaded file, or the saved filter.
      */
     @Column(name = "file_name", columnDefinition = "TEXT", length = 255)
     private String fileName;
-
-    /**
-     * Import strategy (e.g., OVERWRITE, APPEND). Default is OVERWRITE.
-     */
-    @Column(length = 20, nullable = false)
-    @Builder.Default
-    private String strategy = "OVERWRITE";
 
     /**
      * Number of entries detected in the file.
      */
     @Column(name = "entry_count")
     private int entryCount;
+
+    /**
+     * Entries left out because their protein is already in the catalog. Set when the job ends.
+     */
+    @Column(name = "skipped_existing", nullable = false)
+    @Builder.Default
+    private int skippedExisting = 0;
+
+    /**
+     * Entries left out because they are malformed or were rejected by the database. Set when the job ends.
+     */
+    @Column(name = "skipped_invalid", nullable = false)
+    @Builder.Default
+    private int skippedInvalid = 0;
 
     /**
      * Number of records processed so far.

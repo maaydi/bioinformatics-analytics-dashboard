@@ -50,20 +50,18 @@ public class ImportController {
     /**
      * Triggers a file-based UniProt import job.
      *
-     * <p>Accepts a UniProt data file (.dat or .tsv) and import strategy.
+     * <p>Accepts a UniProt data file (.dat or .tsv).
      * Enqueues async batch job and returns job summary immediately.
      *
-     * @param file     uploaded file (.dat or .tsv)
-     * @param strategy import strategy (OVERWRITE or APPEND)
+     * @param file uploaded file (.dat or .tsv)
      * @return ACCEPTED (202) with job summary
      */
     @PostMapping("/uniprot")
     @RateLimited(key = "import")
     @Auditable(action = AuditAction.IMPORT_UPLOAD, targetId = "#result?.id")
     public ResponseEntity<ImportJobSummary> triggerImport(
-            @RequestParam("file") @ValidFileType MultipartFile file,
-            @RequestParam("strategy") String strategy) {
-        var job = service.triggerImport(file, strategy);
+            @RequestParam("file") @ValidFileType MultipartFile file) {
+        var job = service.triggerImport(file);
         return ResponseEntity.accepted().body(job);
     }
 

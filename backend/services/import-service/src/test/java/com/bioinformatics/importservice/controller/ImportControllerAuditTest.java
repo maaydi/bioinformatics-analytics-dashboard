@@ -34,7 +34,7 @@ class ImportControllerAuditTest {
     private AuditEventPublisher publisher;
     private ImportController controller;
     private final ImportJobSummary summary =
-            new ImportJobSummary("job-123", ImportStatus.RUNNING, "uniprot.dat", 0, 0, 0, null, null, null);
+            new ImportJobSummary("job-123", ImportStatus.RUNNING, "uniprot.dat", 0, 0, 0, 0, 0, null, null, null);
 
     @BeforeEach
     void setUp() {
@@ -47,9 +47,9 @@ class ImportControllerAuditTest {
     @Test
     void auditsAcceptedFileImportByGeneratedJobId() {
         var file = new MockMultipartFile("file", "uniprot.dat", "text/plain", new byte[0]);
-        when(service.triggerImport(file, "APPEND")).thenReturn(summary);
+        when(service.triggerImport(file)).thenReturn(summary);
 
-        assertThat(controller.triggerImport(file, "APPEND").getBody()).isSameAs(summary);
+        assertThat(controller.triggerImport(file).getBody()).isSameAs(summary);
 
         verify(publisher).publish(AuditAction.IMPORT_UPLOAD, AuditTarget.IMPORT_JOB,
                 "job-123", AuditStatus.SUCCESS, null);
@@ -70,9 +70,9 @@ class ImportControllerAuditTest {
     void failureBeforeJobCreationHasNoInventedJobId() {
         var file = new MockMultipartFile("file", new byte[0]);
         var original = new IllegalStateException("already running");
-        when(service.triggerImport(file, "APPEND")).thenThrow(original);
+        when(service.triggerImport(file)).thenThrow(original);
 
-        assertThatThrownBy(() -> controller.triggerImport(file, "APPEND")).isSameAs(original);
+        assertThatThrownBy(() -> controller.triggerImport(file)).isSameAs(original);
 
         verify(publisher).publish(AuditAction.IMPORT_UPLOAD, AuditTarget.IMPORT_JOB,
                 "N/A", AuditStatus.FAILURE, null);

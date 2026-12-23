@@ -75,6 +75,9 @@ class ImportJobDatabaseListenerTest {
 
         StepExecution step1 = new StepExecution(0L, "step1", jobExecution);
         step1.setWriteCount(100);
+        step1.setFilterCount(7);
+        step1.setProcessSkipCount(2);
+        step1.setWriteSkipCount(1);
         StepExecution step2 = new StepExecution(0L, "step2", jobExecution);
         step2.setWriteCount(50);
 
@@ -89,6 +92,8 @@ class ImportJobDatabaseListenerTest {
         assertThat(saved.getStatus()).isEqualTo(ImportStatus.COMPLETED);
         assertThat(saved.getRecordsProcessed()).isEqualTo(150);
         assertThat(saved.getEntryCount()).isEqualTo(150);
+        assertThat(saved.getSkippedExisting()).isEqualTo(7);
+        assertThat(saved.getSkippedInvalid()).isEqualTo(3);
         assertThat(saved.getDurationMs()).isGreaterThan(0);
         assertThat(saved.getCompletedAt()).isNotNull();
     }

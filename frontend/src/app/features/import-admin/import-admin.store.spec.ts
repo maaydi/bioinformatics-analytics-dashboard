@@ -23,7 +23,7 @@ const created: ImportJobCreated = {id: 'job-1', status: 'RUNNING', createdAt: '2
 const savedFilter: SavedFilter = {id: 42, name: 'Reviewed', filterJson: {}, createdAt: created.createdAt};
 const completedJob: ImportJobSummary = {
   ...created, status: 'COMPLETED', fileName: 'proteins.dat', progressPercent: 100,
-  entryCount: 10, durationMs: 1000, completedAt: created.createdAt, errorMessage: null,
+  entryCount: 10, skippedExisting: 0, skippedInvalid: 0, durationMs: 1000, completedAt: created.createdAt, errorMessage: null,
 };
 
 function progress(status: ImportJobProgress['status'], percent = 37): ImportJobProgress {

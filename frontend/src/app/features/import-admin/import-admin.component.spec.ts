@@ -100,6 +100,14 @@ describe('ImportAdminComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('says what happens to proteins already in the catalog', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.import-policy')?.textContent)
+      .toContain('already in the catalog are skipped');
+  });
+
   it('should initialize signals with default values', () => {
     expect(component.isRemoteMode()).toBe(false);
     expect(component.selectedFile()).toBeNull();
@@ -504,25 +512,43 @@ describe('ImportAdminComponent', () => {
           fileName: 'proteins.dat',
           progressPercent: 100,
           entryCount: 1000,
+          skippedExisting: 12,
+          skippedInvalid: 3,
           durationMs: 5000,
           createdAt: new Date().toISOString(),
           completedAt: new Date().toISOString(),
           errorMessage: null,
         },
+        {
+          id: 'job-2',
+          status: 'RUNNING',
+          fileName: 'running.dat',
+          progressPercent: 10,
+          entryCount: 0,
+          skippedExisting: 0,
+          skippedInvalid: 0,
+          durationMs: 0,
+          createdAt: new Date().toISOString(),
+          completedAt: null,
+          errorMessage: null,
+        },
       ];
 
       vi.spyOn(importService, 'listImportJobs').mockReturnValue(of({
-        content: mockJobs, totalElements: 1, totalPages: 1, page: 0, size: 5,
+        content: mockJobs, totalElements: 2, totalPages: 1, page: 0, size: 5,
       }));
       fixture.detectChanges();
       await fixture.whenStable();
       await vi.advanceTimersByTimeAsync(3000);
       await fixture.whenStable();
 
-      expect(component.jobHistory().length).toBe(1);
-      expect(component.totalJobs()).toBe(1);
+      expect(component.jobHistory().length).toBe(2);
+      expect(component.totalJobs()).toBe(2);
       expect((fixture.nativeElement as HTMLElement).querySelector('.history-table')?.textContent)
         .toContain('proteins.dat');
+      const skipped = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('td.mat-column-skipped'))
+        .map(cell => cell.textContent?.trim());
+      expect(skipped).toEqual(['12 existing, 3 invalid', '-']);
     });
   });
 

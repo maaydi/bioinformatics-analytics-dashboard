@@ -18,7 +18,6 @@ export class ImportAdminService {
   triggerImport(file: File): Observable<ImportJobCreated> {
     const formData = new FormData();
     formData.append('file', file);
-    formData.append('strategy', 'OVERWRITE');
     return this.http.post<ImportJobCreated>(`${this.baseUrl}/uniprot`, formData);
   }
 

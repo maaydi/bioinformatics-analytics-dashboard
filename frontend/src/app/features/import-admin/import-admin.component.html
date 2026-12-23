@@ -18,6 +18,8 @@
           <span> {{ isRemoteMode() ? messages.remoteSource : messages.localSource }}</span>
         </div>
 
+        <p class="import-policy">{{ messages.existingProteinsPolicy }}</p>
+
         @if (errorMessage()) {
           <div class="error-banner" role="alert">
             <mat-icon>error_outline</mat-icon>
@@ -151,6 +153,13 @@
           <ng-container matColumnDef="progress">
             <th *matHeaderCellDef mat-header-cell>{{ messages.progress }}</th>
             <td *matCellDef="let job" mat-cell>{{ job.progressPercent }} %</td>
+          </ng-container>
+
+          <ng-container matColumnDef="skipped">
+            <th *matHeaderCellDef mat-header-cell>{{ messages.skipped }}</th>
+            <td *matCellDef="let job" mat-cell>
+              {{ job.status === 'RUNNING' ? messages.missingValue : messages.skippedCounts(job.skippedExisting, job.skippedInvalid) }}
+            </td>
           </ng-container>
 
           <ng-container matColumnDef="startTime">

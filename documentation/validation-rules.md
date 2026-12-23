@@ -27,7 +27,7 @@ Rules are enforced in three places: Bean Validation on request DTOs (`400`), bus
 | File must not be empty | `400` |
 | File extension must be `.dat` or `.tsv` ([config](../backend-config/import-service.yml)). MIME type is not checked | `500` today; `422` was intended ([GAP-08](known-gaps.md#gap-08)) |
 | File up to 2 GB by default (`SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE`) | `413` |
-| `file` and `strategy` must be present. `strategy` accepts any text and has no real effect ([GAP-15](known-gaps.md#gap-15)) | `500` if missing |
+| `file` must be present | `500` if missing ([GAP-08](known-gaps.md#gap-08)) |
 | Only one import at a time | `409` |
 
 Record contents are checked later, during the job. An entry without an accession or entry name is skipped. See [how a job runs](services/import-service.md#how-a-job-runs).

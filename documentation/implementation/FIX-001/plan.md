@@ -24,10 +24,10 @@ Phase 1 must be finished before the first import on the new database, and it is 
 
 | Task | What | Gap | AC | Needs | Status |
 |---|---|---|---|---|---|
-| 2.1 | Remove `strategy` from the endpoint, job record, Angular call, and tests. Drop its column with an import-service migration | GAP-15 | AC-6 | | `not-started` |
-| 2.2 | Store uploads under a server-generated name, keep the original name for display | GAP-15 | AC-7 | | `not-started` |
+| 2.1 | Remove `strategy` from the endpoint, job record, Angular call, and tests. Drop its column with an import-service migration | GAP-15 | AC-6 | | `done` |
+| 2.2 | Store uploads under a server-generated name, keep the original name for display | GAP-15 | AC-7 | | `done` |
 | 2.3 | Remove `.tsv` from the accepted types and the UI, or give it a parser | GAP-05 | AC-9 | Q1 | `not-started` |
-| 2.4 | Explain the policy on the import page and report the skipped count | GAP-15 | AC-8 | | `not-started` |
+| 2.4 | Explain the policy on the import page and report the skipped count | GAP-15 | AC-8 | | `done` |
 
 **Tests:** controller tests for a refused type and for a file name containing `../`; Angular tests for the import page.
 
@@ -66,6 +66,11 @@ Add one row per finished task.
 | 2026-12-23 | 1.2 | `mvn -f backend\pom.xml -pl services/import-service -am test` | 130 import-service tests pass |
 | 2026-12-23 | 1.3 | `CrossReferencesProcessorTest` (4), `GoTermResolverTest` (1), `UniProtEntryMapperGoTermTest` (3), `ImportRetryIntegrationTest` (real job: 2 proteins sharing a GO term, different evidence codes), `GeneControllerIntegrationTest` (detail returns `evidenceCode`) before and after the change | all failed or did not compile before, pass after |
 | 2026-12-23 | 1.3 | `mvn -f backend\pom.xml -pl libs/common-starter,libs/gene-model-lib,services/gene-service,services/export-service,services/import-service -am test` | all pass: common-starter 193, import-service 136, gene-service 341 |
+| 2026-12-23 | 2.1 | `ImportJobMigrationTest` (V1 with a job, then V2 on PostgreSQL), import controller, audit, and service tests | pass |
+| 2026-12-23 | 2.2 | `ImportControllerIntegrationTest` (upload named `../../escape.dat`) | pass: stored as `<uuid>.dat` inside the upload folder, shown as `escape.dat` |
+| 2026-12-23 | 2.4 | `ImportRetryIntegrationTest` (real job: 1 existing, 1 malformed, 2 new proteins), `ImportJobDatabaseListenerTest`, Angular import page tests | pass: 2 stored, 1 existing, 1 invalid |
+| 2026-12-23 | 2.1, 2.2, 2.4 | `mvn -f backend\pom.xml -pl services/import-service -am test` | 137 import-service tests pass |
+| 2026-12-23 | 2.1, 2.2, 2.4 | `ng test --watch=false`, `ng build` | 782 tests pass, build succeeds |
 
 **Coverage:** not measured yet. It must be 80% or more to close the ticket.
 
@@ -77,4 +82,6 @@ Add one row per finished task.
 - **Not covered by 1.7.** Only `ConstraintViolationException` and `StaleObjectStateException` are skippable. Other database errors (for example text with a NUL byte, `DataException`) still fail the job.
 - **1.3 and the test schema.** The import-service tests build their schema from the entities, so the generated `protein_go_term` has no `evidence_code`. The integration test adds the column. The real table has it since gene-service migration V1, and the gene-service test runs on that migration.
 - **Not covered by 1.3.** The gene-service merge endpoint (`ProteinEntryUpsert`, `GoTermUpsert`, ARCH-002 P4) does not carry the evidence code, and import-service does not use it yet. Add the code there when ARCH-002 P5 moves imports onto it.
+- **2.4 reports two counts.** Existing proteins and invalid entries are counted separately, because only the second one points to a problem in the file.
+- **New gaps from phase 2.** GAP-17 (uploads are never deleted, which matters more now that each one has its own name) and GAP-18 (a completed import can show less than 100%). Neither is planned yet.
 - **Wrong GO lines are skipped.** A `DR   GO;` line without a GO id or a `P`, `F`, or `C` aspect is a malformed record: the entry is skipped and counted, like other malformed entries.

@@ -42,6 +42,7 @@ public class ImportJobDatabaseListener implements JobExecutionListener {
      * <ul>
      *   <li>Final status (COMPLETED or FAILED)
      *   <li>Total records processed (sum of all step write counts)
+     *   <li>Entries skipped because the protein exists, and because they are invalid
      *   <li>Duration in milliseconds
      *   <li>Completion timestamp
      *   <li>Error message (if failed)
@@ -75,6 +76,10 @@ public class ImportJobDatabaseListener implements JobExecutionListener {
                 .sum();
         log.debug("[BATCH_LISTENER] Total records calculated - ID={}, totalProcessed={}", jobId, totalProcessed);
 
+        // The processors return null for an accession that is already known, which Spring Batch counts as filtered.
+        var skippedExisting = jobExecution.getStepExecutions().stream().mapToLong(StepExecution::getFilterCount).sum();
+        var skippedInvalid = jobExecution.getStepExecutions().stream().mapToLong(StepExecution::getSkipCount).sum();
+
         assert jobExecution.getEndTime() != null;
         var durationMs = Duration.between(
                 jobExecution.getCreateTime().atZone(ZoneId.systemDefault()).toInstant(),
@@ -82,8 +87,8 @@ public class ImportJobDatabaseListener implements JobExecutionListener {
         log.debug("[BATCH_LISTENER] Duration calculated - ID={}, durationMs={}ms", jobId, durationMs);
 
         if (jobExecution.getStatus() == BatchStatus.COMPLETED) {
-            log.info("[BATCH_LISTENER] Job COMPLETED - ID={}, recordsProcessed={}, duration={}ms",
-                    jobId, totalProcessed, durationMs);
+            log.info("[BATCH_LISTENER] Job COMPLETED - ID={}, recordsProcessed={}, skippedExisting={}, skippedInvalid={}, duration={}ms",
+                    jobId, totalProcessed, skippedExisting, skippedInvalid, durationMs);
             jobRecord.setStatus(ImportStatus.COMPLETED);
             jobRecord.setErrorMessage(null);
         } else {
@@ -98,6 +103,8 @@ public class ImportJobDatabaseListener implements JobExecutionListener {
 
         jobRecord.setRecordsProcessed((int) totalProcessed);
         jobRecord.setEntryCount((int) totalProcessed);
+        jobRecord.setSkippedExisting((int) skippedExisting);
+        jobRecord.setSkippedInvalid((int) skippedInvalid);
         jobRecord.setDurationMs(durationMs);
         jobRecord.setCompletedAt(jobExecution.getEndTime().atZone(ZoneId.systemDefault()).toInstant());
 

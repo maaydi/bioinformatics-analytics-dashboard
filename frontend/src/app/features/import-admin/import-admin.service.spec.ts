@@ -40,7 +40,8 @@ describe('ImportAdminService', () => {
     expect(req.request.method).toBe('POST');
     // body should be FormData
     expect(req.request.body instanceof FormData).toBe(true);
-    expect((req.request.body as FormData).get('strategy')).toBe('OVERWRITE');
+    expect((req.request.body as FormData).get('file')).toBeInstanceOf(File);
+    expect((req.request.body as FormData).has('strategy')).toBe(false);
 
     req.flush({id: '1'});
     expect(called).toBe(true);

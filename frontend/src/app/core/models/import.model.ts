@@ -20,6 +20,10 @@ export interface ImportJobSummary {
   fileName: string | null;
   progressPercent: number | null;
   entryCount: number | null;
+  /** Entries whose protein is already in the catalog. Set when the job ends. */
+  skippedExisting: number;
+  /** Entries that are malformed or were rejected by the database. Set when the job ends. */
+  skippedInvalid: number;
   durationMs: number | null;
   createdAt: string;
   completedAt: string | null;
