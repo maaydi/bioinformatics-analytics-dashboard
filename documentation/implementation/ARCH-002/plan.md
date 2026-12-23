@@ -447,9 +447,8 @@ Decision.
   pagination and sorting.
 - [ ] 0.8 Record current KPI totals and MV refresh durations. BLOCKED: database unavailable; see `baseline/README.md`.
 - [ ] 0.9 Merge fixtures: a light `.tsv` entry and a detailed `.dat` / API entry for the same accessions, plus a lower-
-  `entry_version` file (staleness guard). Fixture inputs exist, but the current TSV parser cannot produce the light
-  entry;
-  run evidence is blocked pending a supported TSV mapping or approved fixture contract.
+  `entry_version` file (staleness guard). TSV import was removed on 2026-12-23 (FIX-001 task 2.3), so the light
+  entry needs another input, for example an API entry with few fields. Run evidence is blocked until that is chosen.
 - [x] 0.10 Include the P-1 approved module/package/service-ID map in `analyse.md` and `overview.md`; update references
   to the former dashboard module without changing public API paths or the catalog schema.
 - [x] 0.11 Update `documentation/project-structure.md` and operator/deployment documentation for the target module path,

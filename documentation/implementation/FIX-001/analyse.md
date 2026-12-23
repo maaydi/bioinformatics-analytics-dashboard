@@ -6,7 +6,7 @@ Each question blocks only the tasks named in its row. The recommendation is a pr
 
 | # | Question | Recommendation | Blocks | Decision |
 |---|---|---|---|---|
-| Q1 | Support TSV or remove it? (GAP-05) | **Remove it.** It has never worked, and `.dat` and remote import cover the need | 2.3 | Open |
+| Q1 | Support TSV or remove it? (GAP-05) | | | **Remove it** (2026-12-23). It has never worked, and `.dat` and remote import cover the need |
 | Q2 | Repair rows stored before the fixes? (GAP-01, GAP-13, GAP-14) | | | **No** (2026-12-23). The next deployment starts with an empty database |
 | Q3 | Store the GO evidence code or drop the column? (GAP-14) | | | **Store it** (2026-12-23). It is relevant: the protein page already has a column for it, always empty today |
 | Q4 | Fix caches and refresh now, or wait for ARCH-002 P6? (GAP-06, GAP-09) | **Small fix now**: clear caches after the refresh, and do not acknowledge a failed one. P6 replaces the refresh path but has no date | 3.1, 3.2 | Open |

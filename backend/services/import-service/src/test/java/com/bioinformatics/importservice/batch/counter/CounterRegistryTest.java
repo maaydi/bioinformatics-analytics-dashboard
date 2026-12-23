@@ -22,13 +22,13 @@ class CounterRegistryTest {
     private RecordCounter datCounter;
 
     @Mock
-    private RecordCounter tsvCounter;
+    private RecordCounter otherCounter;
 
     private CounterRegistry registry;
 
     @BeforeEach
     void setUp() {
-        registry = new CounterRegistry(List.of(datCounter, tsvCounter));
+        registry = new CounterRegistry(List.of(datCounter, otherCounter));
     }
 
     @Test
@@ -47,15 +47,15 @@ class CounterRegistryTest {
     @Test
     void getCounter_ShouldReturnFirstSupportedCounter() {
         // Arrange
-        String filename = "test.tsv";
+        String filename = "test.other";
         given(datCounter.supports(filename)).willReturn(false);
-        given(tsvCounter.supports(filename)).willReturn(true);
+        given(otherCounter.supports(filename)).willReturn(true);
 
         // Act
         RecordCounter result = registry.getCounter(filename);
 
         // Assert
-        assertThat(result).isSameAs(tsvCounter);
+        assertThat(result).isSameAs(otherCounter);
     }
 
     @Test
@@ -63,7 +63,7 @@ class CounterRegistryTest {
         // Arrange
         String filename = "test.txt";
         given(datCounter.supports(filename)).willReturn(false);
-        given(tsvCounter.supports(filename)).willReturn(false);
+        given(otherCounter.supports(filename)).willReturn(false);
 
         // Act & Assert
         assertThatThrownBy(() -> registry.getCounter(filename))

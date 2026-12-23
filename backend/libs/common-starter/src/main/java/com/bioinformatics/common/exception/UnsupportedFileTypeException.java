@@ -2,7 +2,7 @@ package com.bioinformatics.common.exception;
 
 /**
  * Thrown when an uploaded file has an unsupported MIME type or file extension.
- * Only .dat and .tsv files are accepted for UniProt imports.
+ * Only .dat files are accepted for UniProt imports.
  * Mapped to HTTP 422 Unprocessable Entity by {@link GlobalExceptionHandler}.
  *
  * @see GlobalExceptionHandler#handleUnsupportedFileTypeException(UnsupportedFileTypeException)

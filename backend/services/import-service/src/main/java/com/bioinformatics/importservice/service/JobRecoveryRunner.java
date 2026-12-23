@@ -10,9 +10,11 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
-import java.util.Objects;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.UUID;
 
+import static com.bioinformatics.importservice.dto.Constants.FILE_PATH;
 import static com.bioinformatics.importservice.dto.Constants.IMPORT_JOB_ID;
 import static com.bioinformatics.importservice.dto.Constants.UNIPROT_IMPORT_JOB;
 
@@ -27,27 +29,42 @@ public class JobRecoveryRunner implements ApplicationRunner {
     private final ImportJobRecoveryService importJobRecovery;
 
 
+    /**
+     * Restarts the last import if it did not complete.
+     *
+     * <p>Only its latest execution counts: an import that failed once and was then restarted successfully
+     * is complete.
+     */
     @Override
-    public void run(@NonNull ApplicationArguments args) throws Exception {
-        var lastExec = jobRepository.getLastJobInstance(UNIPROT_IMPORT_JOB.getKey());
-        if (Objects.nonNull(lastExec)) {
-            jobRepository.getJobExecutions(lastExec)
-                    .stream()
-                    .filter(jobExecution -> jobExecution.getStatus() != BatchStatus.COMPLETED
-                            // assert import job is saved in ImportJob table
-                            && Objects.nonNull(jobExecution.getJobParameters().getString(IMPORT_JOB_ID.getKey())))
-                    .forEach(job -> {
-                        var jobId = UUID.fromString(Objects.requireNonNull(job.getJobParameters().getString(IMPORT_JOB_ID.getKey())));
-                        var jobname = job.getJobInstance().getJobName();
-                        log.info("Attempting to restart Job {} with Batch Execution ID {}", jobname, job.getId());
-                        try {
-                            jobOperator.restart(job);
-                        } catch (Exception e) {
-                            log.error("Failed to restart {} : {}", jobname, e.getMessage());
-                            importJobRecovery.markImportJobAsFailed(jobId);
-                        }
-                    });
+    public void run(@NonNull ApplicationArguments args) {
+        var lastInstance = jobRepository.getLastJobInstance(UNIPROT_IMPORT_JOB.getKey());
+        if (lastInstance == null) {
+            return;
+        }
+        var execution = jobRepository.getLastJobExecution(lastInstance);
+        if (execution == null || execution.getStatus() == BatchStatus.COMPLETED) {
+            return;
+        }
+        // assert import job is saved in ImportJob table
+        var importJobId = execution.getJobParameters().getString(IMPORT_JOB_ID.getKey());
+        if (importJobId == null) {
+            return;
+        }
+        var jobId = UUID.fromString(importJobId);
+
+        var upload = execution.getJobParameters().getString(FILE_PATH.getKey());
+        if (upload != null && Files.notExists(Path.of(upload))) {
+            log.warn("Import {} cannot be restarted: its uploaded file is gone", jobId);
+            importJobRecovery.markImportJobAsFailed(jobId);
+            return;
+        }
+
+        log.info("Attempting to restart import {} with Batch Execution ID {}", jobId, execution.getId());
+        try {
+            jobOperator.restart(execution);
+        } catch (Exception e) {
+            log.error("Failed to restart import {} : {}", jobId, e.getMessage());
+            importJobRecovery.markImportJobAsFailed(jobId);
         }
     }
 }
-

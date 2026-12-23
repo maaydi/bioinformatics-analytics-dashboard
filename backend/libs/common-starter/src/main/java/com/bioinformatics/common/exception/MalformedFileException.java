@@ -1,7 +1,7 @@
 package com.bioinformatics.common.exception;
 
 /**
- * Thrown when an uploaded file (e.g., UniProt .dat or .tsv) is malformed or contains invalid data
+ * Thrown when an uploaded file (e.g., UniProt .dat) is malformed or contains invalid data
  * that cannot be parsed according to the expected format specification.
  * Typically maps to HTTP 422 Unprocessable Entity by {@link GlobalExceptionHandler}.
  *

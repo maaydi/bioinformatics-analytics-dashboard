@@ -175,7 +175,7 @@ describe('ImportAdminStore', () => {
     store.submitImport();
     store.submitImport();
     store.selectSource(true);
-    store.selectFile(new File(['other'], 'other.tsv'));
+    store.selectFile(new File(['other'], 'other.dat'));
     expect(triggerImport).toHaveBeenCalledExactlyOnceWith(file);
     expect(store.isRemoteMode()).toBe(false);
     expect(store.selectedFile()).toBe(file);

@@ -26,8 +26,9 @@ Phase 1 must be finished before the first import on the new database, and it is 
 |---|---|---|---|---|---|
 | 2.1 | Remove `strategy` from the endpoint, job record, Angular call, and tests. Drop its column with an import-service migration | GAP-15 | AC-6 | | `done` |
 | 2.2 | Store uploads under a server-generated name, keep the original name for display | GAP-15 | AC-7 | | `done` |
-| 2.3 | Remove `.tsv` from the accepted types and the UI, or give it a parser | GAP-05 | AC-9 | Q1 | `not-started` |
+| 2.3 | Remove `.tsv` from the accepted types, the UI, and the reader | GAP-05 | AC-9 | | `done` |
 | 2.4 | Explain the policy on the import page and report the skipped count | GAP-15 | AC-8 | | `done` |
+| 2.5 | Delete the upload of a completed import, and uploads of failed imports after a set time | GAP-17 | AC-19 | 2.2 | `done` |
 
 **Tests:** controller tests for a refused type and for a file name containing `../`; Angular tests for the import page.
 
@@ -71,6 +72,11 @@ Add one row per finished task.
 | 2026-12-23 | 2.4 | `ImportRetryIntegrationTest` (real job: 1 existing, 1 malformed, 2 new proteins), `ImportJobDatabaseListenerTest`, Angular import page tests | pass: 2 stored, 1 existing, 1 invalid |
 | 2026-12-23 | 2.1, 2.2, 2.4 | `mvn -f backend\pom.xml -pl services/import-service -am test` | 137 import-service tests pass |
 | 2026-12-23 | 2.1, 2.2, 2.4 | `ng test --watch=false`, `ng build` | 782 tests pass, build succeeds |
+| 2026-12-23 | 2.3 | `FileTypeValidatorTest`, Angular import page tests: a `.tsv` file is refused | pass |
+| 2026-12-23 | 2.5 | `ImportRetryIntegrationTest` (3 new scenarios on the real job: upload kept for the restart then deleted, recovered job stays `COMPLETED`, missing upload keeps the original error) before and after the change | all 3 failed before, pass after |
+| 2026-12-23 | 2.5 | `ImportUploadCleanupTest` (age limit, other files, running import, missing folder) | pass |
+| 2026-12-23 | 2.3, 2.5 | `mvn -f backend\pom.xml -pl services/import-service,services/export-service -am test` | all pass: common-starter 193, import-service 140, export-service 63 |
+| 2026-12-23 | 2.3, 2.5 | `ng test --watch=false`, `ng build` | 782 tests pass, build succeeds |
 
 **Coverage:** not measured yet. It must be 80% or more to close the ticket.
 
@@ -83,5 +89,7 @@ Add one row per finished task.
 - **1.3 and the test schema.** The import-service tests build their schema from the entities, so the generated `protein_go_term` has no `evidence_code`. The integration test adds the column. The real table has it since gene-service migration V1, and the gene-service test runs on that migration.
 - **Not covered by 1.3.** The gene-service merge endpoint (`ProteinEntryUpsert`, `GoTermUpsert`, ARCH-002 P4) does not carry the evidence code, and import-service does not use it yet. Add the code there when ARCH-002 P5 moves imports onto it.
 - **2.4 reports two counts.** Existing proteins and invalid entries are counted separately, because only the second one points to a problem in the file.
-- **New gaps from phase 2.** GAP-17 (uploads are never deleted, which matters more now that each one has its own name) and GAP-18 (a completed import can show less than 100%). Neither is planned yet.
+- **New gaps from phase 2.** GAP-17 (uploads were never deleted, which mattered more once each one had its own name) became task 2.5. GAP-18 (a completed import can show less than 100%) is not planned yet.
+- **Extra fix in 2.5.** At startup, `JobRecoveryRunner` looked at every execution of the last import. One that had failed and then been restarted successfully was marked `FAILED` at the next startup. It now looks only at the latest execution.
+- **Status code for `.tsv`.** The API refuses it with `500` until GAP-08 (task 3.3) is fixed. The import page refuses it before the upload.
 - **Wrong GO lines are skipped.** A `DR   GO;` line without a GO id or a `P`, `F`, or `C` aspect is a malformed record: the entry is skipped and counted, like other malformed entries.

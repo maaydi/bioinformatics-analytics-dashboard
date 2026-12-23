@@ -148,14 +148,14 @@ describe('ImportAdminComponent', () => {
       expect(component.errorMessage()).toBeNull();
     });
 
-    it('should accept valid .tsv file', () => {
+    it('should reject a .tsv file, which the import cannot read', () => {
       const file = new File(['content'], 'test.tsv', {type: 'text/tab-separated-values'});
       const event = createFileSelectionEvent(file);
 
       component.onFileSelected(event);
 
-      expect(component.selectedFile()).toBe(file);
-      expect(component.errorMessage()).toBeNull();
+      expect(component.selectedFile()).toBeNull();
+      expect(component.errorMessage()).toContain('Only .dat');
     });
 
     it('should reject file with invalid extension', () => {

@@ -51,7 +51,7 @@ app:
     skip-limit: ${APP_BATCH_SKIP_LIMIT:1000}
   import-config:
     temp-dir: ${java.io.tmpdir}/bio-import
-    extensions: dat,tsv
+    extensions: dat
     pool:
       core-size: 2
       max-size: 10

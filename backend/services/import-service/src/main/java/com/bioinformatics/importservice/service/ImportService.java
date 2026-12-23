@@ -103,7 +103,7 @@ public class ImportService {
      *   <li>Enqueue async batch job
      * </ol>
      *
-     * @param file uploaded file (.dat or .tsv)
+     * @param file uploaded file (.dat)
      * @return job summary with ID and initial status
      * @throws ConflictException   if another import already running
      * @throws ExecuteJobException if job submission fails
@@ -294,7 +294,7 @@ public class ImportService {
     }
 
     /**
-     * Counts UniProt entries in a file using the appropriate counter (DAT or TSV).
+     * Counts UniProt entries in a file using the counter for its extension.
      *
      * @param file file path
      * @return number of entries

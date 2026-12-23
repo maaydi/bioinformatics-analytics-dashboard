@@ -76,7 +76,10 @@ app:
 
   import-config:
     temp-dir: ${APP_IMPORT_CONFIG_TEMP_DIR:${user.home}/bio-import}
-    extensions: dat,tsv
+    extensions: dat
+    cleanup:
+      retention: ${APP_IMPORT_CONFIG_CLEANUP_RETENTION:7d} # how long uploads of failed imports are kept
+      interval: ${APP_IMPORT_CONFIG_CLEANUP_INTERVAL:1d} # how often expired uploads are deleted
     pool:
       core-size: 2
       max-size: 10

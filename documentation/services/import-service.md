@@ -11,7 +11,6 @@
 | Input | How it is read | State |
 |---|---|---|
 | `.dat` upload | UniProt flat file. A record runs from `ID` to `//`, with one handler per two-letter tag (`AC`, `GN`, `FT`...) | Works |
-| `.tsv` upload | First line skipped, then each row goes to the same tag parser | **Not usable**, see [GAP-05](../known-gaps.md#gap-05) |
 | Saved filter (remote) | Filter fetched from gene-service, then matching entries read from the UniProt API | Works |
 
 ## How a job runs
@@ -27,7 +26,9 @@
 - **GO terms are the same for file and remote imports.** A `DR   GO;` line becomes a row in `go_term` and a link in `protein_go_term`, with the evidence code (for example `IEA`) in `protein_go_term.evidence_code`. It is not stored as a cross-reference. The gene API returns the code as `evidenceCode`, and the protein page shows it.
 - **Known accessions, keywords, and GO terms live in memory.** They are reloaded from the database when a job starts, so a failed import can simply be started again.
 - File imports tolerate 1,000 malformed records (`APP_BATCH_SKIP_LIMIT`), then fail. An entry rejected by the database is skipped too and counts toward the same limit. Each write runs in its own transaction, so a rejected entry does not stop the others. The remote step skips nothing.
-- **Uploads get a generated name** in the upload folder (`APP_IMPORT_CONFIG_TEMP_DIR`). The original name is kept only for display. The service log links the two. Uploads are not deleted after the job ([GAP-17](../known-gaps.md#gap-17)).
+- **Uploads get a generated name** in the upload folder (`APP_IMPORT_CONFIG_TEMP_DIR`). The original name is kept only for display. The service log links the two.
+- **Uploads are deleted once imported.** The file of a failed or interrupted import is kept for its restart, then deleted after 7 days (`APP_IMPORT_CONFIG_CLEANUP_RETENTION`). The check runs once a day (`APP_IMPORT_CONFIG_CLEANUP_INTERVAL`), never while an import is running, and only touches files with a generated name.
+- **An unfinished import restarts when the service starts**, if its file is still there. Otherwise the job is marked `FAILED`.
 
 ## Code map
 

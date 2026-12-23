@@ -1,6 +1,5 @@
 package com.bioinformatics.importservice.uniprot.fileloader;
 
-import com.bioinformatics.common.batch.DelegatingItemStreamReader;
 import com.bioinformatics.common.exception.MalformedFileException;
 import com.bioinformatics.common.gene.entity.ProteinEntry;
 import com.bioinformatics.importservice.config.ApplicationProperties;
@@ -19,7 +18,6 @@ import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.Step;
 import org.springframework.batch.core.step.builder.StepBuilder;
 import org.springframework.batch.infrastructure.item.ItemStreamReader;
-import org.springframework.batch.infrastructure.item.file.builder.FlatFileItemReaderBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -32,7 +30,7 @@ import org.springframework.transaction.PlatformTransactionManager;
  * <p>
  * Pipeline overview (documentation/overview.md §14):
  * <ol>
- * <li><b>Reader</b> — reads records from .dat or .tsv file in chunks of
+ * <li><b>Reader</b> — reads records from a .dat file in chunks of
  * {@code BATCH_CHUNK_SIZE}</li>
  * <li><b>Processor</b> — validates each record (validation-rules.md §1 + §3),
  * maps to entity</li>
@@ -57,34 +55,19 @@ public class UniProtImportJobConfig {
     private final ApplicationProperties appProperties;
 
     /**
-     * Dynamic reader factory. StepScope allows accessing jobParameters.
+     * Reads the uploaded file. StepScope allows accessing jobParameters.
      */
     @Bean
     @StepScope
-    DelegatingItemStreamReader<String> dynamicUniprotReader(ImportJobParameters params) {
-        var filePath = params.getFilePath();
-        var resource = new FileSystemResource(filePath);
-        ItemStreamReader<String> delegate;
-        if (filePath.toLowerCase().endsWith(".dat")) {
-            delegate = new UniprotDatItemReader(resource);
-        } else if (filePath.toLowerCase().endsWith(".tsv")) {
-            delegate = new FlatFileItemReaderBuilder<String>()
-                    .name("tsvReader")
-                    .resource(resource)
-                    .lineMapper((line, _) -> line)
-                    .linesToSkip(1) // skip header
-                    .build();
-        } else {
-            throw new IllegalArgumentException("Unsupported file extension");
-        }
-        return new DelegatingItemStreamReader<>(delegate);
+    UniprotDatItemReader uniprotDatReader(ImportJobParameters params) {
+        return new UniprotDatItemReader(new FileSystemResource(params.getFilePath()));
     }
 
     @Bean
     Step uniProtImportStep(
             JobRepository jobRepository,
             PlatformTransactionManager transactionManager,
-            ItemStreamReader<String> dynamicUniprotReader,
+            ItemStreamReader<String> uniprotDatReader,
             ProteinEntryItemProcessor processor,
             ProteinAggregateItemWriter writer,
             ImportProgressChunkListener progressChunkListener) {
@@ -93,7 +76,7 @@ public class UniProtImportJobConfig {
                 .<String, ProteinEntry>chunk(appProperties.batch().chunkSize())
                 .listener(progressChunkListener)
                 .transactionManager(transactionManager)
-                .reader(dynamicUniprotReader)
+                .reader(uniprotDatReader)
                 .processor(processor)
                 .writer(writer)
                 .faultTolerant() // Allows configuring skip policies

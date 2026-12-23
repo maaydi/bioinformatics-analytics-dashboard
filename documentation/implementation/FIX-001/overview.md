@@ -31,7 +31,8 @@ GAP-02 (saved filter ownership) and GAP-03 (test accounts) were fixed before thi
 | AC-6 | GAP-15 | `strategy` is gone from the Angular call, the endpoint, the job record, and the tests |
 | AC-7 | GAP-15 | Uploads are stored under a server-generated name inside the upload folder. The original name is kept for display |
 | AC-8 | GAP-15 | The import page says what happens to existing proteins, and the job reports how many were skipped |
-| AC-9 | GAP-05 | A `.tsv` file is either imported correctly or refused at upload, and the UI matches |
+| AC-9 | GAP-05 | A `.tsv` file is refused at upload, and the UI does not offer it |
+| AC-19 | GAP-17 | The upload of a completed import is deleted. Uploads of failed imports are deleted after a set time |
 
 ### Results and errors are right
 

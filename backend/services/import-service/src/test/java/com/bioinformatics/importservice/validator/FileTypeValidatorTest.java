@@ -15,11 +15,11 @@ class FileTypeValidatorTest {
     @Test
     void isValidReturnsTrueForSupportedExtension() {
         var validator = new FileTypeValidator(new ApplicationProperties(
-                new ApplicationProperties.ImportConfig("/tmp/import", List.of("dat", "tsv"), null),
+                new ApplicationProperties.ImportConfig("/tmp/import", List.of("dat"), null, null),
                 null
         ));
 
-        var file = new MockMultipartFile("file", "sample.tsv", "text/plain", "data".getBytes());
+        var file = new MockMultipartFile("file", "sample.dat", "text/plain", "data".getBytes());
 
         assertThat(validator.isValid(file, null)).isTrue();
     }
@@ -27,25 +27,25 @@ class FileTypeValidatorTest {
     @Test
     void isValidThrowsForUnsupportedExtension() {
         var validator = new FileTypeValidator(new ApplicationProperties(
-                new ApplicationProperties.ImportConfig("/tmp/import", List.of("dat", "tsv"), null),
+                new ApplicationProperties.ImportConfig("/tmp/import", List.of("dat"), null, null),
                 null
         ));
 
-        var file = new MockMultipartFile("file", "sample.fasta", "text/plain", "data".getBytes());
+        var file = new MockMultipartFile("file", "sample.tsv", "text/plain", "data".getBytes());
 
         assertThatThrownBy(() -> validator.isValid(file, null))
                 .isInstanceOf(UnsupportedFileTypeException.class)
-                .hasMessageContaining("Extension fasta is not supported.");
+                .hasMessageContaining("Extension tsv is not supported.");
     }
 
     @Test
     void isValidRejectsNullOrEmptyFiles() {
         var validator = new FileTypeValidator(new ApplicationProperties(
-                new ApplicationProperties.ImportConfig("/tmp/import", List.of("dat", "tsv"), null),
+                new ApplicationProperties.ImportConfig("/tmp/import", List.of("dat"), null, null),
                 null
         ));
 
         assertThat(validator.isValid(null, null)).isFalse();
-        assertThat(validator.isValid(new MockMultipartFile("file", "sample.tsv", "text/plain", new byte[0]), null)).isFalse();
+        assertThat(validator.isValid(new MockMultipartFile("file", "sample.dat", "text/plain", new byte[0]), null)).isFalse();
     }
 }

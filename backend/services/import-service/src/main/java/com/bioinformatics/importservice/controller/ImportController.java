@@ -50,10 +50,10 @@ public class ImportController {
     /**
      * Triggers a file-based UniProt import job.
      *
-     * <p>Accepts a UniProt data file (.dat or .tsv).
+     * <p>Accepts a UniProt data file (.dat).
      * Enqueues async batch job and returns job summary immediately.
      *
-     * @param file uploaded file (.dat or .tsv)
+     * @param file uploaded file (.dat)
      * @return ACCEPTED (202) with job summary
      */
     @PostMapping("/uniprot")

@@ -72,7 +72,7 @@ The decision point. Responsibilities:
 ### 3. **Step-Specific Configs**
 
 - `apiloader/UniProtApiImportJobConfig.java` — defines `uniProtApiImportStep` (REST API → protein entries)
-- `fileloader/UniProtImportJobConfig.java` — defines `uniProtImportStep` (.dat/.tsv file → protein entries)
+- `fileloader/UniProtImportJobConfig.java` — defines `uniProtImportStep` (.dat file → protein entries)
 
 Both steps conform to Spring Batch `Step` interface; the job is decoupled from their internals.
 
@@ -170,7 +170,7 @@ The step to execute is determined at runtime based on data. The job flow itself 
 ### Integration Tests
 
 - **ApiImportIntegrationTest:** Run full API → database flow with mocked API client
-- **FileImportIntegrationTest:** Run full file → database flow with sample .dat/.tsv files
+- **FileImportIntegrationTest:** Run full file → database flow with sample .dat files
 - **UnifiedImportIntegrationTest:** Verify both paths (API and file) produce identical database state
 
 ### Example Test Structure

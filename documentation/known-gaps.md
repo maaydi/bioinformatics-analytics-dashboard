@@ -11,8 +11,6 @@ Defects and unfinished work found in the current code, ready to be planned. This
 
 | ID | Area | Gap | Priority | Evidence | Ticket |
 |---|---|---|---|---|---|
-| [GAP-05](#gap-05) | Import | TSV files are accepted but never imported | P2 | run | [FIX-001](implementation/FIX-001/overview.md) |
-| [GAP-17](#gap-17) | Import | Uploaded files are never deleted | P2 | code | Not planned |
 | [GAP-18](#gap-18) | Import | A completed import can show less than 100% | P3 | code | Not planned |
 | [GAP-06](#gap-06) | Analytics, gene | Cached results stay stale for up to 6 hours after an import | P2 | code | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-07](#gap-07) | Gene, frontend | CSV export endpoint is a stub | P3 | code | [FIX-001](implementation/FIX-001/overview.md) |
@@ -24,22 +22,13 @@ Defects and unfinished work found in the current code, ready to be planned. This
 
 **Planning notes**
 
-- GAP-05 to GAP-12 are planned in [FIX-001](implementation/FIX-001/plan.md), with the order of work and the [open decisions](implementation/FIX-001/analyse.md).
+- GAP-06 to GAP-12 are planned in [FIX-001](implementation/FIX-001/plan.md), with the order of work and the [open decisions](implementation/FIX-001/analyse.md).
 - Data imported before the phase 1 fixes of [FIX-001](implementation/FIX-001/plan.md) (2026-12-23) can have wrong accessions, keywords, and GO terms, and must be imported again. No cleanup of old rows is planned.
 - [ARCH-002](implementation/ARCH-002/plan.md) will rework import writes (P5) and analytics refresh (P6), which overlaps with GAP-06 and GAP-09.
 
 **Workflow.** When you plan a gap, create its [ticket folder](constitution.md#ticket-workflow) and put the ticket ID in the table. When it is fixed, remove the entry here and update the affected pages. Do not reuse IDs.
 
 ## Details
-
-<a name="gap-05"></a>
-
-### GAP-05: TSV files are accepted but never imported
-
-- **Problem:** TSV rows go through the parser for `.dat` tags, so rows are rejected as malformed and skipped.
-- **Impact:** the upload is accepted, but its proteins are not imported. Above the skip limit (1,000), the job fails.
-- **Start at:** [UniProtImportJobConfig](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/uniprot/fileloader/UniProtImportJobConfig.java)
-- **Done when:** either TSV has its own row mapper with a documented column layout, or `.tsv` is removed from the accepted extensions and the UI.
 
 <a name="gap-06"></a>
 
@@ -109,16 +98,6 @@ Defects and unfinished work found in the current code, ready to be planned. This
 - **Problem:** comments cite old sections of `overview.md`, `domain-model.md`, and `validation-rules.md`. The [overview page](overview.md) maps its old numbers; the other two pages do not.
 - **Start at:** search the code for `overview.md`, `domain-model.md`, and `validation-rules.md`.
 - **Done when:** comments link to the current page without a section number. Leave applied SQL migrations alone, because editing them changes their Flyway checksum.
-
-<a name="gap-17"></a>
-
-### GAP-17: Uploaded files are never deleted
-
-- **Problem:** each upload is stored under its own generated name, and nothing removes it after the job. Before FIX-001 task 2.2, a new upload with the same name replaced the old one, so the folder grew more slowly.
-- **Impact:** the upload volume fills up. A file can be 2 GB, and the Kubernetes volume is 10 GB. Uploads then fail.
-- **Start at:** `saveImportFile` in [ImportService](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/service/ImportService.java), [ImportJobDatabaseListener](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/listener/ImportJobDatabaseListener.java)
-- **Also check:** [JobRecoveryRunner](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/service/JobRecoveryRunner.java) restarts an unfinished job at startup and needs its file, so only the files of completed jobs are safe to delete right away.
-- **Done when:** the file of a completed job is deleted, and files of failed jobs are deleted after a set time.
 
 <a name="gap-18"></a>
 

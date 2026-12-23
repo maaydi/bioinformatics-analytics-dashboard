@@ -16,7 +16,7 @@ estimate into the baseline as a result.
 | 0.6 Public response goldens | BLOCKED | Running services with a fixed database fixture and captured JSON for the public gene, analytics, import-admin, and saved-filter routes. Existing controller tests mock jobs/services and do not freeze complete response bodies. |
 | 0.7 AC-7 search cases | FIXTURE READY | `ac7-search-cases.json` contains 34 request scenarios covering every `GeneSearchRequest` filter, empty-result intent, pagination, and sorting. Expected counts must be recorded after seeding the stable AC-7 dataset. |
 | 0.8 KPI/MV baseline | BLOCKED | Database snapshot plus KPI values and timed refreshes of each legacy materialized view. |
-| 0.9 Merge fixtures | EXECUTION BLOCKED | `merge-fixtures/` contains light TSV, detailed DAT, and lower-version DAT inputs. The current TSV reader sends each row to a UniProt line processor that requires a complete tagged record, so the TSV input cannot currently be used as an import entry. Resolve the format/processor mismatch before claiming a merge run. |
+| 0.9 Merge fixtures | EXECUTION BLOCKED | `merge-fixtures/` contains light TSV, detailed DAT, and lower-version DAT inputs. TSV import was removed on 2026-12-23 (FIX-001 task 2.3), so the TSV input cannot be imported. Choose another light input before claiming a merge run. |
 
 ## Capture procedure
 

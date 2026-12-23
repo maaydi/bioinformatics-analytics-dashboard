@@ -2,6 +2,7 @@ package com.bioinformatics.importservice.uniprot;
 
 import com.bioinformatics.common.providers.DataProvider;
 import com.bioinformatics.importservice.dto.Constants;
+import com.bioinformatics.importservice.fs.ImportUploadCleanup;
 import com.bioinformatics.importservice.listener.ImportJobDatabaseListener;
 import com.bioinformatics.importservice.listener.ImportJobRefreshViewsListener;
 import com.bioinformatics.importservice.listener.ImportLookupReloadListener;
@@ -22,7 +23,7 @@ import org.springframework.context.annotation.Profile;
  * <p>This configuration orchestrates two import paths via runtime decision:
  * <ul>
  *   <li><b>API-based import:</b> Fetches protein data from UniProt REST API ({@code DATA_PROVIDER = "api"})
- *   <li><b>File-based import:</b> Reads from uploaded .dat or .tsv file ({@code DATA_PROVIDER = "file"})
+ *   <li><b>File-based import:</b> Reads from uploaded .dat file ({@code DATA_PROVIDER = "file"})
  * </ul>
  *
  * <p><b>Job Flow:</b>
@@ -35,6 +36,7 @@ import org.springframework.context.annotation.Profile;
  *   ├→ ImportLookupReloadListener (before the job: reload known accessions, keywords, GO terms)
  *   ├→ ImportJobDatabaseListener (persist final status/counts)
  *   ├→ PostImportCacheEvictionListener (clear caches)
+ *   ├→ ImportUploadCleanup (delete the uploaded file once it is imported)
  *   └→ ImportJobRefreshViewsListener (rebuild analytical views)
  * </pre>
  *
@@ -63,6 +65,7 @@ public class ImportJobConfig {
     private final PostImportCacheEvictionListener cacheEvictionListener;
     private final ImportJobRefreshViewsListener refreshViewsListener;
     private final ImportLookupReloadListener lookupReloadListener;
+    private final ImportUploadCleanup uploadCleanup;
 
     /**
      * Creates the job execution decider that routes to API or file-based import steps.
@@ -106,6 +109,7 @@ public class ImportJobConfig {
                 .listener(databaseListener)
                 .listener(cacheEvictionListener)
                 .listener(refreshViewsListener)
+                .listener(uploadCleanup)
                 .start(importSourceDecider())
                 .on(DataProvider.API.getKey()).to(uniProtApiImportStep)
                 .from(importSourceDecider())

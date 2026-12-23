@@ -29,7 +29,7 @@ import org.springframework.transaction.PlatformTransactionManager;
  *
  * <p>This job fetches protein data directly from the UniProt REST API using
  * sequential pagination, in contrast to the file-based {@code UniProtImportJobConfig}
- * which reads from an uploaded {@code .dat} or {@code .tsv} file.
+ * which reads from an uploaded {@code .dat} file.
  *
  * <h3>Pipeline</h3>
  * <ol>

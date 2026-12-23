@@ -22,7 +22,7 @@ import static com.bioinformatics.importservice.dto.Constants.DATA_PROVIDER;
  * <p><b>Supported Routes:</b>
  * <ul>
  *   <li>{@code "API"} → routes to UniProt API import step (remote import)
- *   <li>{@code "FILE"} → routes to UniProt file import step (local DAT/TSV)
+ *   <li>{@code "FILE"} → routes to UniProt file import step (local .dat)
  *   <li>Other → "UNKNOWN" status (no matching transition, job fails gracefully)
  * </ul>
  *

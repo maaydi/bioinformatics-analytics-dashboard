@@ -26,7 +26,7 @@ import {ImportAdminService} from './import-admin.service';
 const POLL_INTERVAL_MS = 3000;
 const SAVED_FILTER_PAGE_SIZE = 200;
 const MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024 * 1024;
-const ALLOWED_EXTENSIONS: readonly string[] = ['.dat', '.tsv'];
+const ALLOWED_EXTENSIONS: readonly string[] = ['.dat'];
 
 interface HistoryQuery {
   readonly page: number;

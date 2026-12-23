@@ -65,7 +65,7 @@ class ImportServiceTest {
     private UserPrincipal initiator;
 
     private static ApplicationProperties.ImportConfig importConfig(Path tempDir) {
-        return new ApplicationProperties.ImportConfig(tempDir.toString(), List.of(), null);
+        return new ApplicationProperties.ImportConfig(tempDir.toString(), List.of(), null, null);
     }
 
     @BeforeEach

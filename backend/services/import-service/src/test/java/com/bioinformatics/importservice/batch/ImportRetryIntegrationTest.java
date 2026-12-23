@@ -5,6 +5,7 @@ import com.bioinformatics.importservice.dto.Constants;
 import com.bioinformatics.importservice.dto.ImportStatus;
 import com.bioinformatics.importservice.entity.ImportJob;
 import com.bioinformatics.importservice.repository.ImportJobRepository;
+import com.bioinformatics.importservice.service.JobRecoveryRunner;
 import com.bioinformatics.importservice.service.MaterializedViewRefreshService;
 import com.bioinformatics.importservice.writer.ProteinAggregateItemWriter;
 import org.hibernate.exception.ConstraintViolationException;
@@ -17,6 +18,7 @@ import org.springframework.batch.core.job.parameters.JobParameters;
 import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.batch.core.launch.JobOperator;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cache.CacheManager;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -65,6 +67,8 @@ class ImportRetryIntegrationTest {
     private JdbcTemplate jdbc;
     @Autowired
     private ImportJobRepository importJobs;
+    @Autowired
+    private JobRecoveryRunner jobRecovery;
     @Autowired
     private PlatformTransactionManager transactionManager;
     @MockitoSpyBean
@@ -212,6 +216,62 @@ class ImportRetryIntegrationTest {
         assertThat(finished.getEntryCount()).isEqualTo(2);
         assertThat(finished.getSkippedExisting()).isEqualTo(1);
         assertThat(finished.getSkippedInvalid()).isEqualTo(1);
+    }
+
+    @Test
+    void anUploadIsKeptForTheRestartAndDeletedOnceImported() throws Exception {
+        var file = upload("P10017", "Kinase");
+        var job = importJobs.save(ImportJob.builder()
+                .status(ImportStatus.RUNNING).fileName("restart.dat").totalEstimated(1).build());
+        doThrow(new IllegalStateException("database unavailable")).when(writer).write(any());
+        jobOperator.start(unifiedUniProtImportJob, parametersFor(file, job.getId()));
+        assertThat(statusOf(job)).isEqualTo(ImportStatus.FAILED);
+        assertThat(file).exists();
+
+        doCallRealMethod().when(writer).write(any());
+        jobRecovery.run(new DefaultApplicationArguments());
+
+        assertThat(statusOf(job)).isEqualTo(ImportStatus.COMPLETED);
+        assertThat(storedLinks()).containsExactly("P10017 Kinase");
+        assertThat(file).doesNotExist();
+    }
+
+    @Test
+    void aRecoveredJobStaysCompletedAtTheNextStartup() throws Exception {
+        var file = upload("P10018", "Kinase");
+        var job = importJobs.save(ImportJob.builder()
+                .status(ImportStatus.RUNNING).fileName("recovered.dat").totalEstimated(1).build());
+        doThrow(new IllegalStateException("database unavailable")).when(writer).write(any());
+        jobOperator.start(unifiedUniProtImportJob, parametersFor(file, job.getId()));
+        doCallRealMethod().when(writer).write(any());
+        jobRecovery.run(new DefaultApplicationArguments());
+        assertThat(statusOf(job)).isEqualTo(ImportStatus.COMPLETED);
+
+        jobRecovery.run(new DefaultApplicationArguments());
+
+        assertThat(statusOf(job)).isEqualTo(ImportStatus.COMPLETED);
+    }
+
+    @Test
+    void aFailedJobKeepsItsErrorWhenItsUploadIsGone() throws Exception {
+        var file = upload("P10019", "Kinase");
+        var job = importJobs.save(ImportJob.builder()
+                .status(ImportStatus.RUNNING).fileName("gone.dat").totalEstimated(1).build());
+        doThrow(new IllegalStateException("database unavailable")).when(writer).write(any());
+        jobOperator.start(unifiedUniProtImportJob, parametersFor(file, job.getId()));
+        var failed = importJobs.findById(job.getId()).orElseThrow();
+        Files.delete(file);
+
+        jobRecovery.run(new DefaultApplicationArguments());
+
+        var afterStartup = importJobs.findById(job.getId()).orElseThrow();
+        assertThat(afterStartup.getStatus()).isEqualTo(ImportStatus.FAILED);
+        assertThat(afterStartup.getErrorMessage()).isEqualTo(failed.getErrorMessage());
+        assertThat(afterStartup.getCompletedAt()).isEqualTo(failed.getCompletedAt());
+    }
+
+    private ImportStatus statusOf(ImportJob job) {
+        return importJobs.findById(job.getId()).orElseThrow().getStatus();
     }
 
     private Path upload(String accession, String keyword) throws Exception {
