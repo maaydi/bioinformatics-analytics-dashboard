@@ -24,8 +24,8 @@
 **Good to know**
 
 - **Existing proteins are skipped, not updated.** Importing a newer UniProt release does not refresh proteins already in the catalog.
-- **Known accessions live in memory.** They are loaded at startup and extended as entries are parsed, before the write. After a failed write, restart the service before retrying, or those entries are skipped ([GAP-04](../known-gaps.md#gap-04)).
-- File imports tolerate 1,000 bad records (`APP_BATCH_SKIP_LIMIT`), then fail. The remote step skips nothing.
+- **Known accessions, keywords, and GO terms live in memory.** They are reloaded from the database when a job starts, so a failed import can simply be started again.
+- File imports tolerate 1,000 malformed records (`APP_BATCH_SKIP_LIMIT`), then fail. An entry rejected by the database fails the job at once ([GAP-16](../known-gaps.md#gap-16)). The remote step skips nothing.
 - `strategy` only affects the stored file name: `overwrite` keeps the original name, any other value adds a unique prefix. It does not change catalog behavior, and the UI always sends `OVERWRITE` ([GAP-15](../known-gaps.md#gap-15)).
 
 ## Code map
@@ -47,4 +47,5 @@ The [batch package README](../../backend/services/import-service/src/main/java/c
 | Endpoints, job start, status | [ImportController](../../backend/services/import-service/src/main/java/com/bioinformatics/importservice/controller/ImportController.java), [ImportService](../../backend/services/import-service/src/main/java/com/bioinformatics/importservice/service/ImportService.java) | [ImportControllerIntegrationTest](../../backend/services/import-service/src/test/java/com/bioinformatics/importservice/controller/ImportControllerIntegrationTest.java) |
 | Parsing of a `.dat` tag | [Tag handlers](../../backend/services/import-service/src/main/java/com/bioinformatics/importservice/uniprot/fileloader/processor/handler/) | [Handler tests](../../backend/services/import-service/src/test/java/com/bioinformatics/importservice/batch/processor/handlers/) |
 | Catalog writes | [ProteinAggregateItemWriter](../../backend/services/import-service/src/main/java/com/bioinformatics/importservice/writer/ProteinAggregateItemWriter.java) | [ProteinAggregateItemWriterTest](../../backend/services/import-service/src/test/java/com/bioinformatics/importservice/batch/writer/ProteinAggregateItemWriterTest.java) |
+| Retry after a failure | [ImportLookupReloadListener](../../backend/services/import-service/src/main/java/com/bioinformatics/importservice/listener/ImportLookupReloadListener.java) | [ImportRetryIntegrationTest](../../backend/services/import-service/src/test/java/com/bioinformatics/importservice/batch/ImportRetryIntegrationTest.java) runs the real job |
 | Refresh event | [ImportJobRefreshViewsListener](../../backend/services/import-service/src/main/java/com/bioinformatics/importservice/listener/ImportJobRefreshViewsListener.java) | [ImportJobRefreshViewsListenerTest](../../backend/services/import-service/src/test/java/com/bioinformatics/importservice/batch/listener/ImportJobRefreshViewsListenerTest.java) |

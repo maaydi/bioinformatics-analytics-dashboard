@@ -12,9 +12,9 @@ Defects and unfinished work found in the current code, ready to be planned. This
 | ID | Area | Gap | Priority | Evidence | Ticket |
 |---|---|---|---|---|---|
 | [GAP-01](#gap-01) | Import | Entries with several `AC` lines get the wrong accession | P1 | run | [FIX-001](implementation/FIX-001/overview.md) |
-| [GAP-04](#gap-04) | Import | Entries from a failed write are skipped on retry | P1 | code | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-13](#gap-13) | Import | One keyword is stored many times, once per evidence tag | P1 | run | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-14](#gap-14) | Import | GO terms from `.dat` files are stored as cross-references | P1 | run | [FIX-001](implementation/FIX-001/overview.md) |
+| [GAP-16](#gap-16) | Import | One entry rejected by the database fails the whole file import | P1 | run | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-05](#gap-05) | Import | TSV files are accepted but never imported | P2 | run | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-15](#gap-15) | Import, frontend | The import strategy is always "overwrite", but existing proteins are never overwritten | P2 | code | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-06](#gap-06) | Analytics, gene | Cached results stay stale for up to 6 hours after an import | P2 | code | [FIX-001](implementation/FIX-001/overview.md) |
@@ -28,8 +28,8 @@ Defects and unfinished work found in the current code, ready to be planned. This
 **Planning notes**
 
 - All current gaps are planned in [FIX-001](implementation/FIX-001/plan.md), with the order of work and the [open decisions](implementation/FIX-001/analyse.md).
-- Fix GAP-01, GAP-13, and GAP-14 before the next large import: each one adds rows that must be cleaned up later.
-- [ARCH-002](implementation/ARCH-002/plan.md) will rework import writes (P5) and analytics refresh (P6), which overlaps with GAP-04, GAP-06, and GAP-09.
+- Fix GAP-01, GAP-13, and GAP-14 before the first import on the new database. The next deployment starts empty, so no cleanup of old rows is planned. Data imported before these fixes must be imported again.
+- [ARCH-002](implementation/ARCH-002/plan.md) will rework import writes (P5) and analytics refresh (P6), which overlaps with GAP-06, GAP-09, and GAP-16.
 
 **Workflow.** When you plan a gap, create its [ticket folder](constitution.md#ticket-workflow) and put the ticket ID in the table. When it is fixed, remove the entry here and update the affected pages. Do not reuse IDs.
 
@@ -42,17 +42,7 @@ Defects and unfinished work found in the current code, ready to be planned. This
 - **Problem:** the handler runs once per `AC` line and overwrites the accession each time. The entry is stored under the first accession of its last `AC` line, not its primary accession.
 - **Impact:** wrong catalog key, so lookup by the primary accession fails and duplicate detection is unreliable. Rows already imported may be affected.
 - **Start at:** [AccessionNumberProcessor](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/uniprot/fileloader/processor/handler/AccessionNumberProcessor.java)
-- **Done when:** only the first accession of the first `AC` line is used, a test covers a record with two `AC` lines, and there is a decision on correcting existing rows.
-
-<a name="gap-04"></a>
-
-### GAP-04: Failed imports leave accessions marked as known
-
-- **Problem:** an accession is added to an in-memory set when the entry is parsed, before it is written. If the write fails, the set is not corrected.
-- **Impact:** the next import skips those proteins as duplicates until the service restarts. The set is also separate for each running instance.
-- **Start at:** [ProteinAccessionResolver](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/resolver/ProteinAccessionResolver.java)
-- **Done when:** retrying after a failed write imports the missing proteins without a restart.
-- **Related:** proteins already in the catalog are skipped, never updated. See [GAP-15](#gap-15).
+- **Done when:** only the first accession of the first `AC` line is used, and a test covers a record with two `AC` lines.
 
 <a name="gap-05"></a>
 
@@ -146,11 +136,9 @@ Defects and unfinished work found in the current code, ready to be planned. This
 
 - **Impact:** the `keyword` table grows with near-duplicates, keyword counts in analytics are split across them, and autocomplete suggests them. Remote imports are not affected: UniProt sends the clean name separately.
 - **Start at:** [KeywordsProcessor](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/uniprot/fileloader/processor/handler/KeywordsProcessor.java), [KeywordResolver](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/resolver/KeywordResolver.java)
-- **Also check:** the resolver keeps new keywords in memory even if the write is rolled back, the same weakness as [GAP-04](#gap-04). `GoTermResolver` works the same way.
 - **Done when:**
   - all `KW` lines of an entry are joined, evidence is removed, and names are trimmed before lookup;
-  - tests cover one tag, several tags, and a tag wrapped over two lines;
-  - a gene-service migration merges existing duplicates: repoint `protein_keyword` to the clean keyword, then delete the others. Refresh the analytics views afterwards.
+  - tests cover one tag, several tags, and a tag wrapped over two lines.
 
 <a name="gap-14"></a>
 
@@ -161,8 +149,7 @@ Defects and unfinished work found in the current code, ready to be planned. This
 - **Start at:** [CrossReferencesProcessor](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/uniprot/fileloader/processor/handler/CrossReferencesProcessor.java), [GoTermResolver](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/resolver/GoTermResolver.java)
 - **Done when:**
   - file and remote imports of the same protein produce the same GO terms, and no GO cross-references;
-  - it is decided whether to store `evidence_code` or drop the column;
-  - a gene-service migration moves existing GO rows from `cross_reference` to `go_term` and `protein_go_term`.
+  - `evidence_code` is stored for both, and shown in the "Evidence Code" column of the protein page. That column exists today but is always empty, because the gene API does not return the value.
 
 <a name="gap-15"></a>
 
@@ -181,3 +168,13 @@ Defects and unfinished work found in the current code, ready to be planned. This
   - `strategy` is removed from the Angular call, the endpoint, the job record, and the tests;
   - uploads are stored under a server-generated name, and the original name is kept for display;
   - the import page says what happens to proteins that already exist, and the job reports how many were skipped.
+
+<a name="gap-16"></a>
+
+### GAP-16: One rejected entry fails the whole file import
+
+- **Problem:** when the database rejects an entry, its chunk is rolled back and each entry is written again on its own. The entries still have the IDs from the first attempt, so Hibernate treats them as updates, and all of them fail. The job then ends as failed.
+- **Impact:** the skip limit (`APP_BATCH_SKIP_LIMIT`) does not work for database errors. One bad entry stops the import, and the valid entries of its chunk are not stored.
+- **Start at:** [ProteinAggregateItemWriter](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/writer/ProteinAggregateItemWriter.java), `uniProtImportStep` in [UniProtImportJobConfig](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/uniprot/fileloader/UniProtImportJobConfig.java)
+- **Also check:** the one-by-one writes share a transaction, so a rejected entry must not cancel the others.
+- **Done when:** importing three entries, one of them rejected by the database, stores the other two and reports one skipped.

@@ -24,7 +24,7 @@ class ProteinAccessionResolverTest {
     void setUp() {
         when(proteinEntryService.findAllAccessions()).thenReturn(List.of("P12345", "P67890"));
         resolver = new ProteinAccessionResolver(proteinEntryService);
-        resolver.init();
+        resolver.reload();
     }
 
     @Test
@@ -36,6 +36,16 @@ class ProteinAccessionResolverTest {
     void alreadyExistsReturnsFalseForNewAccessionAndTracksIt() {
         assertThat(resolver.alreadyExists("P99999")).isFalse();
         assertThat(resolver.alreadyExists("P99999")).isTrue();
+    }
+
+    @Test
+    void reloadForgetsAccessionsThatWereNeverSaved() {
+        resolver.alreadyExists("P99999");
+
+        resolver.reload();
+
+        assertThat(resolver.alreadyExists("P99999")).isFalse();
+        assertThat(resolver.alreadyExists("P12345")).isTrue();
     }
 }
 

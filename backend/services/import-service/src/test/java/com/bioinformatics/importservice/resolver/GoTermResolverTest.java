@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.util.List;
 import java.util.Set;
@@ -25,11 +26,11 @@ class GoTermResolverTest {
 
     @BeforeEach
     void setUp() {
-        resolver = new GoTermResolver(goTermRepository);
+        resolver = new GoTermResolver(goTermRepository, mock(PlatformTransactionManager.class));
     }
 
     @Test
-    void initLoadsExistingTermsIntoCache() {
+    void reloadLoadsExistingTermsIntoCache() {
         var existing = GoTerm.builder()
                 .id(1)
                 .goId("GO:0008150")
@@ -39,7 +40,7 @@ class GoTermResolverTest {
 
         when(goTermRepository.findAll()).thenReturn(List.of(existing));
 
-        resolver.init();
+        resolver.reload();
 
         var result = resolver.resolveGoTerms(Set.of(existing));
 
@@ -72,7 +73,7 @@ class GoTermResolverTest {
                 GoTerm.builder().id(3).goId("GO:0005575").aspect('C').description("cellular_component").build()
         ));
 
-        resolver.init();
+        resolver.reload();
 
         var result = resolver.resolveGoTerms(Set.of(existing, newTerm1, newTerm2));
 

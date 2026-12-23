@@ -26,14 +26,14 @@ class ProteinAccessionResolverTest {
     private ProteinEntryService proteinEntryService;
 
     @Test
-    void initLoadsAccessionsFromService() {
+    void reloadLoadsAccessionsFromService() {
         when(proteinEntryService.findAllAccessions()).thenReturn(Arrays.asList("P1", "P2"));
 
         var resolver = new ProteinAccessionResolver(proteinEntryService);
-        resolver.init();
+        resolver.reload();
 
-        assertTrue(resolver.alreadyExists("P1"), "P1 should already exist after init");
-        assertTrue(resolver.alreadyExists("P2"), "P2 should already exist after init");
+        assertTrue(resolver.alreadyExists("P1"), "P1 should already exist after reload");
+        assertTrue(resolver.alreadyExists("P2"), "P2 should already exist after reload");
 
         assertFalse(resolver.alreadyExists("P3"), "P3 should not exist before being added");
     }
@@ -43,18 +43,18 @@ class ProteinAccessionResolverTest {
         when(proteinEntryService.findAllAccessions()).thenReturn(Collections.emptyList());
 
         var resolver = new ProteinAccessionResolver(proteinEntryService);
-        resolver.init();
+        resolver.reload();
 
         assertFalse(resolver.alreadyExists("NEW"));
         assertTrue(resolver.alreadyExists("NEW"));
     }
 
     @Test
-    void initThrowsWhenServiceReturnsNull() {
+    void reloadThrowsWhenServiceReturnsNull() {
         when(proteinEntryService.findAllAccessions()).thenReturn(null);
 
         var resolver = new ProteinAccessionResolver(proteinEntryService);
-        assertThrows(NullPointerException.class, resolver::init);
+        assertThrows(NullPointerException.class, resolver::reload);
     }
 
     @Test
@@ -62,7 +62,7 @@ class ProteinAccessionResolverTest {
         when(proteinEntryService.findAllAccessions()).thenReturn(Collections.emptyList());
 
         var resolver = new ProteinAccessionResolver(proteinEntryService);
-        resolver.init();
+        resolver.reload();
 
         final int threads = 20;
         try (var exec = Executors.newFixedThreadPool(threads)) {

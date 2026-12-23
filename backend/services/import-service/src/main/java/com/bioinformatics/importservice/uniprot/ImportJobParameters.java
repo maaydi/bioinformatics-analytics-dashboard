@@ -47,10 +47,10 @@ public class ImportJobParameters {
 
     /**
      * Saved filter identifier for API-based imports (job parameter: {@code filterId}).
-     * Only set for API provider; 0 or null for FILE provider.
+     * Only set for API provider; null for FILE provider.
      */
     @Value("#{jobParameters[filterId]}")
-    private long filterId;
+    private Long filterId;
 
     /**
      * Authenticated user requesting the import (job parameter: {@code initiatorUserId}).

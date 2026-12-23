@@ -4,6 +4,7 @@ import com.bioinformatics.common.providers.DataProvider;
 import com.bioinformatics.importservice.dto.Constants;
 import com.bioinformatics.importservice.listener.ImportJobDatabaseListener;
 import com.bioinformatics.importservice.listener.ImportJobRefreshViewsListener;
+import com.bioinformatics.importservice.listener.ImportLookupReloadListener;
 import com.bioinformatics.importservice.listener.PostImportCacheEvictionListener;
 import lombok.RequiredArgsConstructor;
 import org.springframework.batch.core.job.Job;
@@ -31,6 +32,7 @@ import org.springframework.context.annotation.Profile;
  *   └→ [FILE] → uniProtImportStep
  *   ↓
  * Global Listeners (applied to all paths):
+ *   ├→ ImportLookupReloadListener (before the job: reload known accessions, keywords, GO terms)
  *   ├→ ImportJobDatabaseListener (persist final status/counts)
  *   ├→ PostImportCacheEvictionListener (clear caches)
  *   └→ ImportJobRefreshViewsListener (rebuild analytical views)
@@ -60,6 +62,7 @@ public class ImportJobConfig {
     private final ImportJobDatabaseListener databaseListener;
     private final PostImportCacheEvictionListener cacheEvictionListener;
     private final ImportJobRefreshViewsListener refreshViewsListener;
+    private final ImportLookupReloadListener lookupReloadListener;
 
     /**
      * Creates the job execution decider that routes to API or file-based import steps.
@@ -99,6 +102,7 @@ public class ImportJobConfig {
     @Bean
     public Job unifiedUniProtImportJob(JobRepository jobRepository) {
         return new JobBuilder(Constants.UNIPROT_IMPORT_JOB.getKey(), jobRepository)
+                .listener(lookupReloadListener)
                 .listener(databaseListener)
                 .listener(cacheEvictionListener)
                 .listener(refreshViewsListener)

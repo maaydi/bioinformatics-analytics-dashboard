@@ -4,6 +4,7 @@ import com.bioinformatics.common.gene.entity.Keyword;
 import com.bioinformatics.common.gene.repository.KeywordRepository;
 import com.bioinformatics.importservice.resolver.KeywordResolver;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.util.List;
 
@@ -17,15 +18,15 @@ import static org.mockito.Mockito.*;
 public class KeywordResolverTest {
 
     @Test
-    void initLoadsCacheAnd_resolveReturnsCachedKeywords() {
+    void reloadLoadsCacheAnd_resolveReturnsCachedKeywords() {
         var repo = mock(KeywordRepository.class);
         when(repo.findAll()).thenReturn(List.of(
                 Keyword.builder().id(1).name("Alpha").build(),
                 Keyword.builder().id(2).name("Beta").build()
         ));
 
-        var resolver = new KeywordResolver(repo);
-        resolver.init();
+        var resolver = new KeywordResolver(repo, mock(PlatformTransactionManager.class));
+        resolver.reload();
 
         // request a keyword that already exists in cache
         var requested = List.of(Keyword.builder().name("Alpha").build());
@@ -51,8 +52,8 @@ public class KeywordResolverTest {
             );
         });
 
-        var resolver = new KeywordResolver(repo);
-        resolver.init();
+        var resolver = new KeywordResolver(repo, mock(PlatformTransactionManager.class));
+        resolver.reload();
 
         var toResolve = List.of(
                 Keyword.builder().name("NewA").build(),
@@ -77,8 +78,8 @@ public class KeywordResolverTest {
             return arg.stream().map(k -> Keyword.builder().id(20).name(k.getName()).build()).toList();
         });
 
-        var resolver = new KeywordResolver(repo);
-        resolver.init();
+        var resolver = new KeywordResolver(repo, mock(PlatformTransactionManager.class));
+        resolver.reload();
 
         var toResolve = List.of(
                 Keyword.builder().name("Exist").build(),
@@ -112,8 +113,8 @@ public class KeywordResolverTest {
             return arg.stream().map(k -> Keyword.builder().id(30).name(k.getName()).build()).toList();
         });
 
-        var resolver = new KeywordResolver(repo);
-        resolver.init();
+        var resolver = new KeywordResolver(repo, mock(PlatformTransactionManager.class));
+        resolver.reload();
 
         // duplicate names in input
         var toResolve = List.of(

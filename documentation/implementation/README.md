@@ -57,7 +57,7 @@ documentation/implementation/
 | `ARCH-002`      | Protein Catalog Ownership & Database-per-Service Enforcement                                   | `in-progress` | 
 | `OPS-002`       | Migration from Docker Compose to Kubernetes (Minikube)                                         | `done`        | 
 | `AUTH-002`      | Keycloak confidential OIDC client in auth-service BFF; opaque server-side sessions for Angular | `not-started` |
-| `FIX-001`       | Fix the open [known gaps](../known-gaps.md): import data, caches, error codes, cleanup         | `not-started` |
+| `FIX-001`       | Fix the open [known gaps](../known-gaps.md): import data, caches, error codes, cleanup         | `in-progress` |
 
 ## Chronological Implementation Order (Recommended)
 
@@ -89,7 +89,7 @@ Implement tickets in this order so dependencies are respected and each increment
 | 22    | `ARCH-002`      | `in-progress` | Protein Catalog Ownership & Database-per-Service Enforcement                                   | No changes for Users                                                                                                                    |
 | 23    | `OPS-002`       | `done`        | Migration from Docker Compose to Kubernetes (Minikube)                                         | No changes for Users                                                                                                                    |
 | 24    | `AUTH-002`      | `not-started` | Keycloak confidential OIDC client in auth-service BFF; opaque server-side sessions for Angular | UI to connect to Keycloak provider                                                                                                      |
-| 25    | `FIX-001`       | `not-started` | Phase 1 should come before the next large import                                               | Correct keywords and GO terms, clear import page, up-to-date results                                                                    |
+| 25    | `FIX-001`       | `in-progress` | Phase 1 must come before the first import on a new DB                                            | Correct keywords and GO terms, clear import page, up-to-date results                                                                    |
 
 (*) `ARCH-001` continues with `PIPE-001`, `NLQ-001` and `REMOTE-001`.
 

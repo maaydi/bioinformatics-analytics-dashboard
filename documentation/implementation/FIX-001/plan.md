@@ -2,9 +2,9 @@
 
 [Overview](overview.md) | [Open decisions](analyse.md) | [Known gaps](../../known-gaps.md)
 
-**Status:** `not-started`. Work in phase order. Each phase can be reviewed and released on its own.
+**Status:** `in-progress`. Work in phase order. Each phase can be reviewed and released on its own.
 
-Finish phase 1 before the next large import: until then, every import adds rows that must be cleaned up later.
+Finish phase 1 before the first import on the new database. There is no cleanup of older rows ([Q2](analyse.md)).
 
 ## Phase 1: Import data
 
@@ -12,12 +12,13 @@ Finish phase 1 before the next large import: until then, every import adds rows 
 |---|---|---|---|---|---|
 | 1.1 | Use only the first accession of the first `AC` line | GAP-01 | AC-1 | | `not-started` |
 | 1.2 | Join the `KW` lines, remove evidence tags, trim names | GAP-13 | AC-2 | | `not-started` |
-| 1.3 | Turn `DR   GO;` lines into GO terms, not cross-references | GAP-14 | AC-3 | Q3 | `not-started` |
-| 1.4 | Remember accessions, keywords, and GO terms only after the write is committed | GAP-04 | AC-5 | Q5 | `not-started` |
-| 1.5 | Gene-service migration: merge duplicate keywords, move GO rows | GAP-13, GAP-14 | AC-4 | 1.2, 1.3 | `not-started` |
-| 1.6 | Correct proteins stored under a wrong accession | GAP-01 | AC-1 | 1.1, Q2 | `not-started` |
+| 1.3 | Turn `DR   GO;` lines into GO terms, not cross-references. Store the evidence code for file and remote imports, and return it in the gene API | GAP-14 | AC-3, AC-17 | | `not-started` |
+| 1.4 | Reload the lookups when a job starts. Save new keywords and GO terms in their own transaction | GAP-04 | AC-5 | | `done` |
+| 1.5 | Gene-service migration for existing duplicates | GAP-13, GAP-14 | AC-4 | | `dropped` (Q2) |
+| 1.6 | Correct proteins stored under a wrong accession | GAP-01 | AC-1 | | `dropped` (Q2) |
+| 1.7 | Skip an entry rejected by the database, keep the others | GAP-16 | AC-18 | | `not-started` |
 
-**Tests:** a sample `.dat` file with two `AC` lines, a wrapped keyword tag, and GO lines; an import that fails once and is retried; the migration on a database that contains duplicates.
+**Tests:** a sample `.dat` file with two `AC` lines, a wrapped keyword tag, and GO lines; an import with one entry that the database rejects. Extend `ImportRetryIntegrationTest`, which runs the real job.
 
 ## Phase 2: Import options
 
@@ -55,7 +56,12 @@ Add one row per finished task.
 
 | Date | Task | Command or check | Result |
 |---|---|---|---|
+| 2026-12-23 | 1.4 | `ImportRetryIntegrationTest` before and after the fix | 3 of 3 scenarios failed before, all pass after |
+| 2026-12-23 | 1.4 | `mvn -f backend\pom.xml -pl services/import-service -am test` | 119 import-service tests pass |
 
 **Coverage:** not measured yet. It must be 80% or more to close the ticket.
 
-**Deviations:** none.
+**Deviations:**
+
+- **Extra fix in 1.4.** Every file import failed when its step started, because the job parameter `filterId` could not be empty and file imports have none. It is now optional.
+- **New gap.** GAP-16 was found while testing 1.4 and added as task 1.7.

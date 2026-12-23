@@ -2,11 +2,11 @@
 
 [Implementation plans](../README.md) | [Plan](plan.md) | [Open decisions](analyse.md) | [Known gaps](../../known-gaps.md)
 
-**Status:** `not-started`
+**Status:** `in-progress`
 
 ## Description
 
-Fix the 13 open defects in [known gaps](../../known-gaps.md). That page explains each problem, its impact, and where to start in the code. This page says what must be true when the ticket is done.
+Fix the open defects in [known gaps](../../known-gaps.md). That page explains each problem, its impact, and where to start in the code. This page says what must be true when the ticket is done.
 
 GAP-02 (saved filter ownership) and GAP-03 (test accounts) were fixed before this ticket and are not part of it.
 
@@ -19,8 +19,10 @@ GAP-02 (saved filter ownership) and GAP-03 (test accounts) were fixed before thi
 | AC-1 | GAP-01 | An entry with several `AC` lines is stored under the first accession of its first `AC` line |
 | AC-2 | GAP-13 | A keyword is stored once, without evidence tags, even when a tag wraps to the next line |
 | AC-3 | GAP-14 | File and remote imports of the same protein give the same GO terms, and no GO cross-references |
-| AC-4 | GAP-13, GAP-14 | A gene-service migration merges existing duplicate keywords and moves existing GO cross-references to GO terms, without losing a protein link |
+| AC-4 | GAP-13, GAP-14 | *Dropped on 2026-12-23:* no cleanup migration, because the next deployment starts with an empty database |
 | AC-5 | GAP-04 | After a failed write, a retry imports the missing proteins, keywords, and GO terms without a restart |
+| AC-17 | GAP-14 | The GO evidence code is stored and shown on the protein page |
+| AC-18 | GAP-16 | An entry rejected by the database is skipped and counted. The other entries are stored |
 
 ### Import behavior is clear
 
