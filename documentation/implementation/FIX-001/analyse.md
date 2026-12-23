@@ -9,9 +9,9 @@ Each question blocks only the tasks named in its row. The recommendation is a pr
 | Q1 | Support TSV or remove it? (GAP-05) | | | **Remove it** (2026-12-23). It has never worked, and `.dat` and remote import cover the need |
 | Q2 | Repair rows stored before the fixes? (GAP-01, GAP-13, GAP-14) | | | **No** (2026-12-23). The next deployment starts with an empty database |
 | Q3 | Store the GO evidence code or drop the column? (GAP-14) | | | **Store it** (2026-12-23). It is relevant: the protein page already has a column for it, always empty today |
-| Q4 | Fix caches and refresh now, or wait for ARCH-002 P6? (GAP-06, GAP-09) | **Small fix now**: clear caches after the refresh, and do not acknowledge a failed one. P6 replaces the refresh path but has no date | 3.1, 3.2 | Open |
+| Q4 | Fix caches and refresh now, or wait for ARCH-002 P6? (GAP-06, GAP-09) | | | **Small fix now** (2026-12-23): clear caches after the refresh, and do not acknowledge a failed one. P6 replaces the refresh path but has no date |
 | Q5 | Fix the in-memory lookups now, or wait for ARCH-002 P5? (GAP-04) | | | **Fix now** (2026-12-23). Done, see task 1.4 |
-| Q6 | Audit search without `page` or `size`: `400` or defaults? (GAP-08) | **Defaults**, like the other list endpoints | 3.3 | Open |
+| Q6 | Audit search without `page` or `size`: `400` or defaults? (GAP-08) | | | **Defaults** (2026-12-23), like the other list endpoints |
 | Q7 | Remove the CSV export stub or implement it? (GAP-07) | **Remove it.** Export pipelines already produce CSV | 4.1 | Open |
 | Q8 | Fix or delete the old scripts? (GAP-11) | **Delete** those that [local development](../../local-development.md) already replaces | 4.3 | Open |
 

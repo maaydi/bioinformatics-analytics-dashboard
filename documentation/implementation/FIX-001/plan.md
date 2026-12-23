@@ -36,9 +36,9 @@ Phase 1 must be finished before the first import on the new database, and it is 
 
 | Task | What | Gap | AC | Needs | Status |
 |---|---|---|---|---|---|
-| 3.1 | Clear analytics caches after the refresh, and gene caches after an import | GAP-06 | AC-10 | Q4 | `not-started` |
-| 3.2 | Do not acknowledge a failed refresh. Remove the unused `@Async` | GAP-09 | AC-11 | Q4 | `not-started` |
-| 3.3 | Return the expected status for each request in GAP-08 | GAP-08 | AC-12 | Q6, 2.1 | `not-started` |
+| 3.1 | Clear analytics caches after the refresh, and gene caches after an import | GAP-06 | AC-10 | | `not-started` |
+| 3.2 | Do not acknowledge a failed refresh. Remove the unused `@Async` | GAP-09 | AC-11 | | `not-started` |
+| 3.3 | Return the expected status for each request in GAP-08 | GAP-08 | AC-12 | 2.1 | `not-started` |
 
 **Tests:** cached data before and after an import event; a refresh that fails and then succeeds; one controller test per row of GAP-08.
 
