@@ -102,6 +102,49 @@ class SavedFilterServiceTest {
     }
 
     @Test
+    void getById_owner_returnsDto() {
+        var entity = ownedBy("owner-user");
+        var dto = mock(SavedFilter.class);
+        when(repository.findById(7L)).thenReturn(Optional.of(entity));
+        when(mapper.toDto(entity)).thenReturn(dto);
+
+        assertSame(dto, service.getSavedFilterById(7L, new UserPrincipal("owner-user", List.of("ROLE_USER"), "")));
+    }
+
+    @Test
+    void getById_admin_returnsFilterOfAnotherUser() {
+        var entity = ownedBy("owner-user");
+        var dto = mock(SavedFilter.class);
+        when(repository.findById(7L)).thenReturn(Optional.of(entity));
+        when(mapper.toDto(entity)).thenReturn(dto);
+
+        assertSame(dto, service.getSavedFilterById(7L, new UserPrincipal("admin-user", List.of("ROLE_ADMIN"), "")));
+    }
+
+    @Test
+    void getById_otherUser_throwsAccessDeniedException() {
+        when(repository.findById(7L)).thenReturn(Optional.of(ownedBy("owner-user")));
+        var otherUser = new UserPrincipal("other-user", List.of("ROLE_USER"), "");
+
+        assertThrows(AccessDeniedException.class, () -> service.getSavedFilterById(7L, otherUser));
+        verifyNoInteractions(mapper);
+    }
+
+    @Test
+    void getById_notFound_throwsResourceNotFoundException() {
+        when(repository.findById(42L)).thenReturn(Optional.empty());
+        var user = new UserPrincipal("test_user", List.of("ROLE_USER"), "");
+
+        assertThrows(ResourceNotFoundException.class, () -> service.getSavedFilterById(42L, user));
+    }
+
+    private static com.bioinformatics.geneservice.savedfilter.entity.SavedFilter ownedBy(String owner) {
+        var entity = new com.bioinformatics.geneservice.savedfilter.entity.SavedFilter();
+        entity.setOwner(owner);
+        return entity;
+    }
+
+    @Test
     void delete_notFound_throwsResourceNotFoundException() {
         when(repository.findById(42L)).thenReturn(Optional.empty());
         var user = new UserPrincipal("test_user", List.of("ROLE_USER"), "");

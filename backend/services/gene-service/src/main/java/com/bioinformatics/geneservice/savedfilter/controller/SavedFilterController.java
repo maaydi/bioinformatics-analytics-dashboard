@@ -2,9 +2,9 @@ package com.bioinformatics.geneservice.savedfilter.controller;
 
 import com.bioinformatics.common.audit.annotation.Auditable;
 import com.bioinformatics.common.config.web.CurrentUser;
+import com.bioinformatics.common.ratelimit.annotation.RateLimited;
 import com.bioinformatics.gene.model.v1.PageResponse;
 import com.bioinformatics.gene.model.v1.SavedFilter;
-import com.bioinformatics.common.ratelimit.annotation.RateLimited;
 import com.bioinformatics.geneservice.savedfilter.dto.SavedFilterCreateRequest;
 import com.bioinformatics.geneservice.savedfilter.service.SavedFilterService;
 import com.bioinformatics.shared.models.audit.AuditAction;
@@ -75,19 +75,18 @@ public class SavedFilterController {
     }
 
     /**
-     * Retrieves a single saved filter by identifier.
+     * Retrieves a single saved filter if the current user owns it or has admin privileges.
      *
-     * @param id persisted filter identifier
-     * @return matching filter DTO or HTTP 404 when the record does not exist
+     * @param id   persisted filter identifier
+     * @param user authenticated caller
+     * @return matching filter DTO, HTTP 403 for another user's filter, or HTTP 404 when it does not exist
      */
     @GetMapping("/{id}")
     @Auditable(action = AuditAction.FILTER_LOAD, targetId = "#id")
     @RateLimited
-    public ResponseEntity<SavedFilter> getSavedFilterById(@PathVariable Long id) {
-        log.info("[DASHBOARD][FILTER] Loading saved filter id={}", id);
-        return service.getSavedFilterById(id)
-                .map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.notFound().build());
+    public ResponseEntity<SavedFilter> getSavedFilterById(@PathVariable Long id, @CurrentUser UserPrincipal user) {
+        log.info("[DASHBOARD][FILTER] Loading saved filter id={} user={}", id, user.id());
+        return ResponseEntity.ok(service.getSavedFilterById(id, user));
     }
 
     /**

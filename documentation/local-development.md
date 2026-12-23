@@ -10,7 +10,7 @@ Run commands from the repository root. Use a fresh local database for a first in
 
 ### 1. Configure (once)
 
-1. Copy [`.env.example`](../.env.example) to `.env` and fill in local values. Never commit it.
+1. Copy [`.env.example`](../.env.example) to `.env` and fill in local values. Never commit it. To get [test accounts](#test-accounts), change `APP_AUTH_FLYWAY_LOCATIONS` as shown there.
 2. Start Gitea: `docker compose up -d gitea-db gitea-server`.
 3. Follow the [Gitea setup](../backend-config/README.md#1-gitea-setup-steps-one-time) to publish the YAML files from `backend-config/`.
 4. Set the three `SPRING_CLOUD_CONFIG_SERVER_GIT_*` values in `.env`. Use the in-container Gitea address shown in `.env.example`, not `localhost`.
@@ -43,12 +43,20 @@ Open `http://localhost`. Gateway health is at `http://localhost:8080/actuator/he
 
 ### Test accounts
 
+Test accounts are off by default, because their passwords are public. To create them on your own machine, set this in `.env` before you start auth-service:
+
+```properties
+APP_AUTH_FLYWAY_LOCATIONS=classpath:db/migration,classpath:db/dev
+```
+
 | Username | Role |
 |---|---|
 | `user_test` | USER |
 | `admin_test` | ADMIN, needed for import |
 
-Their passwords are in a comment in the [auth migration](../backend/services/auth-service/src/main/resources/db/migration/V1__auth_schema.sql). They are for local use only.
+Their passwords are in a comment in the [seed script](../backend/services/auth-service/src/main/resources/db/dev/afterMigrate__test_accounts.sql). Never enable them on a shared environment: [create an admin](services/auth-service.md#create-the-first-admin) instead.
+
+If the accounts disappeared after an update, publish the current `backend-config/auth-service.yml` to Gitea, set the variable, and recreate auth-service with `docker compose up -d auth-service`.
 
 The catalog starts empty. Sign in as `admin_test` and import a `.dat` file or a saved filter, or switch the data provider to UniProt to browse without importing.
 

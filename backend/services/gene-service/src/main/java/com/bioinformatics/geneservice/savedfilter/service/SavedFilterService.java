@@ -19,8 +19,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Optional;
-
 import static com.bioinformatics.shared.models.security.Constants.ADMIN_ROLE;
 
 /**
@@ -43,14 +41,23 @@ public class SavedFilterService {
     }
 
     /**
-     * Loads a saved filter by its database identifier.
+     * Loads a saved filter after validating ownership or admin privileges.
      *
-     * @param id unique saved-filter identifier
-     * @return optional DTO containing the persisted filter when found
+     * @param id   unique saved-filter identifier
+     * @param user authenticated caller
+     * @return the persisted filter DTO
+     * @throws ResourceNotFoundException when the filter does not exist
+     * @throws AccessDeniedException when the user is not the owner and is not an admin
      */
-    public Optional<SavedFilter> getSavedFilterById(long id) {
-        log.debug("[DASHBOARD][FILTER] Fetching saved filter id={}", id);
-        return repository.findById(id).map(mapper::toDto);
+    public SavedFilter getSavedFilterById(long id, UserPrincipal user) {
+        log.debug("[DASHBOARD][FILTER] Fetching saved filter id={} user={}", id, user.id());
+        var filter = repository.findById(id)
+                .orElseThrow(() -> ResourceNotFoundException.forSavedFilter(id));
+        if (!filter.getOwner().equals(user.id()) && !user.isAdmin()) {
+            log.warn("[DASHBOARD][FILTER] Access denied loading filter id={} user={} owner={}", id, user.id(), filter.getOwner());
+            throw new AccessDeniedException("You don't have permission to load this filter");
+        }
+        return mapper.toDto(filter);
     }
 
     /**

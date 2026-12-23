@@ -95,7 +95,7 @@ Job statuses: `RUNNING`, `COMPLETED`, `FAILED`.
 |---|---|---|
 | `GET /api/saved-filters` | List your filters | `page` 0, `size` 20 (1–200) |
 | `POST /api/saved-filters` | Save a filter | Body: `name`, `filterJson`; `201`, or `409` if the name is taken |
-| `GET /api/saved-filters/{id}` | Load a filter | No ownership check ([GAP-02](known-gaps.md#gap-02)) |
+| `GET /api/saved-filters/{id}` | Load a filter | Owner or ADMIN; `403` for other users |
 | `DELETE /api/saved-filters/{id}` | Delete | Owner or ADMIN; `204` |
 
 ## 5. Authentication Endpoints

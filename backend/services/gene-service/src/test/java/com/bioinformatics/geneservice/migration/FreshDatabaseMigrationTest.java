@@ -66,7 +66,7 @@ class FreshDatabaseMigrationTest {
                 SELECT revision FROM public.protein_entry WHERE accession = 'P12345'
                 """, Long.class)).isZero();
 
-        migrate("auth-service", "auth", "db", "migration");
+        migrate("auth-service", "auth", 2, "2", "db", "migration");
         migrate("import-service", "import_batch", "db", "migration");
         migrate("analytics-service", "analytics", "db", "migration");
         migrate("export-service", "export_data", "db", "migration");

@@ -20,8 +20,8 @@ git push origin main
 
 ### Fresh database baselines (all services)
 
-This release targets fresh databases only. Every existing service has a single V1
-baseline; do not reuse an old schema or Flyway history, run Flyway repair/baseline,
+This release targets fresh databases only. Every existing service starts from a V1
+baseline (gene and auth also have a V2); do not reuse an old schema or Flyway history, run Flyway repair/baseline,
 or replay the removed upgrade scripts. Provision an empty database explicitly.
 This change does not delete running databases or Docker volumes.
 

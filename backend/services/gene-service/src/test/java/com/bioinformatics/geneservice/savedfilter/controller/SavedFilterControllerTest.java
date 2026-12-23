@@ -40,8 +40,8 @@ import static com.bioinformatics.shared.models.security.AppClaims.TYPE;
 import static com.bioinformatics.shared.models.security.Constants.*;
 import static com.bioinformatics.shared.models.security.TypeClaimValue.ACCESS_TOKEN;
 import static org.hamcrest.Matchers.*;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -49,9 +49,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Unit tests for {@link SavedFilterController}.
  * <p>
- * Tests all three endpoints with success and error scenarios, covering:
+ * Tests all endpoints with success and error scenarios, covering:
  * - GET /api/saved-filters: list saved filters for current user
  * - POST /api/saved-filters: create a new saved filter
+ * - GET /api/saved-filters/{id}: load a saved filter
  * - DELETE /api/saved-filters/{id}: delete a saved filter
  * <p>
  * Authorization checks and edge cases are explicitly tested.
@@ -320,6 +321,56 @@ class SavedFilterControllerTest {
                         .content("{invalid json}"))
                 .andExpect(status().isInternalServerError());
         verify(service, never()).create(any(SavedFilterCreateRequest.class), any(UserPrincipal.class));
+    }
+
+    // ====== GET /api/saved-filters/{id} ======
+    @Test
+    @DisplayName("GET /api/saved-filters/{id} - Should load the filter as the calling user")
+    void getSavedFilter_withValidId_passesCallerToService() throws Exception {
+        when(service.getSavedFilterById(eq(1L), argThat(user -> "test_user".equals(user.id())))).thenReturn(testFilterDto);
+        mockMvc.perform(get("/api/saved-filters/1")
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id", is(1)))
+                .andExpect(jsonPath("$.name", is("My Filter")));
+    }
+
+    @Test
+    @DisplayName("GET /api/saved-filters/{id} - Should load any filter for ADMIN")
+    void getSavedFilter_withAdminRole_returnsFilter() throws Exception {
+        when(service.getSavedFilterById(eq(1L), argThat(UserPrincipal::isAdmin))).thenReturn(testFilterDto);
+        mockMvc.perform(get("/api/saved-filters/1")
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id", is(1)));
+    }
+
+    @Test
+    @DisplayName("GET /api/saved-filters/{id} - Should return 403 for another user's filter")
+    void getSavedFilter_ofAnotherUser_returnsForbidden() throws Exception {
+        when(service.getSavedFilterById(eq(1L), any(UserPrincipal.class)))
+                .thenThrow(new AccessDeniedException("You don't have permission to load this filter"));
+        mockMvc.perform(get("/api/saved-filters/1")
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("GET /api/saved-filters/{id} - Should return 404 when filter not found")
+    void getSavedFilter_withNonExistentId_returnsNotFound() throws Exception {
+        when(service.getSavedFilterById(eq(999L), any(UserPrincipal.class)))
+                .thenThrow(ResourceNotFoundException.forSavedFilter(999L));
+        mockMvc.perform(get("/api/saved-filters/999")
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("GET /api/saved-filters/{id} - Should return 401 Unauthorized without authentication")
+    void getSavedFilter_withoutAuthentication_returnsUnauthorized() throws Exception {
+        mockMvc.perform(get("/api/saved-filters/1"))
+                .andExpect(status().isUnauthorized());
+        verify(service, never()).getSavedFilterById(any(Long.class), any(UserPrincipal.class));
     }
 
     // ====== DELETE /api/saved-filters/{id} ======

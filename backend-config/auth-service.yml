@@ -20,7 +20,8 @@ spring:
 
   flyway:
     enabled: true
-    locations: classpath:db/migration
+    # Append ",classpath:db/dev" for local test accounts. Never do this on a shared environment.
+    locations: ${APP_AUTH_FLYWAY_LOCATIONS:classpath:db/migration}
     schemas: auth
     default-schema: auth
     create-schemas: true

@@ -12,8 +12,6 @@ Defects and unfinished work found in the current code, ready to be planned. This
 | ID | Area | Gap | Priority | Evidence | Ticket |
 |---|---|---|---|---|---|
 | [GAP-01](#gap-01) | Import | Entries with several `AC` lines get the wrong accession | P1 | run | |
-| [GAP-02](#gap-02) | Gene | Any signed-in user can read any saved filter | P1 | code | |
-| [GAP-03](#gap-03) | Auth | Test accounts are created in every environment | P1 | code | |
 | [GAP-04](#gap-04) | Import | Entries from a failed write are skipped on retry | P1 | code | |
 | [GAP-13](#gap-13) | Import | One keyword is stored many times, once per evidence tag | P1 | run | |
 | [GAP-14](#gap-14) | Import | GO terms from `.dat` files are stored as cross-references | P1 | run | |
@@ -44,24 +42,6 @@ Defects and unfinished work found in the current code, ready to be planned. This
 - **Impact:** wrong catalog key, so lookup by the primary accession fails and duplicate detection is unreliable. Rows already imported may be affected.
 - **Start at:** [AccessionNumberProcessor](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/uniprot/fileloader/processor/handler/AccessionNumberProcessor.java)
 - **Done when:** only the first accession of the first `AC` line is used, a test covers a record with two `AC` lines, and there is a decision on correcting existing rows.
-
-<a name="gap-02"></a>
-
-### GAP-02: Saved filters have no ownership check on read
-
-- **Problem:** `GET /api/saved-filters/{id}` returns any filter by ID. The internal route used by import does check the owner.
-- **Impact:** users can read each other's filter names and criteria.
-- **Start at:** `getSavedFilterById` in [SavedFilterService](../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/savedfilter/service/SavedFilterService.java)
-- **Done when:** a user who is not the owner is refused, the rule for ADMIN is decided, and controller tests cover owner, other user, and admin.
-
-<a name="gap-03"></a>
-
-### GAP-03: Test accounts exist in every environment
-
-- **Problem:** the auth migration always inserts `user_test` and `admin_test`, although its comment says dev only. The passwords are in the same file.
-- **Impact:** anyone with access to the repository can sign in as an admin on a deployment that kept them.
-- **Start at:** [V1__auth_schema.sql](../backend/services/auth-service/src/main/resources/db/migration/V1__auth_schema.sql). Do not edit an applied migration; add a new one.
-- **Done when:** the accounts exist only with a local or dev profile, and there is a documented way to create the first admin elsewhere.
 
 <a name="gap-04"></a>
 
@@ -140,8 +120,8 @@ Defects and unfinished work found in the current code, ready to be planned. This
 ### GAP-11: Outdated scripts and config guide
 
 - **Scripts** in [`devops/scripts/`](../devops/scripts/): `run-all-docker.sh` leaves out audit-service and starts analytics before gene, `build-module.sh` does not know audit-service, `start-dev.sh` starts only gene-service, and `db-migrate.sh` points to a folder that does not exist.
-- **Guide:** [backend-config/README.md](../backend-config/README.md) says every service has a single V1 migration (gene has V2) and lists some old variable names.
-- **Done when:** each script is fixed or deleted, and the guide matches `.env.example` and the migrations.
+- **Guide:** [backend-config/README.md](../backend-config/README.md) lists some old variable names.
+- **Done when:** each script is fixed or deleted, and the guide matches `.env.example`.
 
 <a name="gap-12"></a>
 

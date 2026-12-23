@@ -20,6 +20,9 @@ spring:
   jpa:
     show-sql: false
 
+  flyway:
+    locations: classpath:db/migration,classpath:db/dev
+
 logging:
   level:
     com.bioinformatics.auth: DEBUG

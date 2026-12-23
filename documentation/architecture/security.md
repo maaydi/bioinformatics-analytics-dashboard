@@ -29,11 +29,9 @@ Logout and password change revoke refresh tokens. An access token that was alrea
 | `POST /api/auth/logout`, `PUT /api/auth/password` | Any signed-in user |
 | `POST /api/auth/service-token` | ADMIN |
 | `/api/genes/**`, `/api/autocomplete`, `/api/analytics/**` | USER, ADMIN |
-| `/api/saved-filters` | USER, ADMIN. Delete: owner or ADMIN |
+| `/api/saved-filters` | USER, ADMIN. Load or delete one filter: owner or ADMIN |
 | `/api/v1/exports/**` | USER, ADMIN. A pipeline is available to its owner only |
 | `/api/admin/import/**`, `/api/v1/admin/audit` | ADMIN |
-
-> `GET /api/saved-filters/{id}` does not check ownership yet: any signed-in user can read any filter by ID ([GAP-02](../known-gaps.md#gap-02)).
 
 ## Service-to-service calls
 
