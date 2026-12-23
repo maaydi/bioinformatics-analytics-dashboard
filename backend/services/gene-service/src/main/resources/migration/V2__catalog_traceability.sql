@@ -8,14 +8,14 @@
 -- ============================================================
 
 -- ── protein_entry traceability columns ───────────────────────
-ALTER TABLE protein_entry
+ALTER TABLE public.protein_entry
     ADD COLUMN revision          BIGINT NOT NULL DEFAULT 0,
     ADD COLUMN last_ingestion_id TEXT;
 
-CREATE INDEX idx_pe_revision ON protein_entry (revision);
+CREATE INDEX idx_pe_revision ON public.protein_entry (revision);
 
 -- ── protein_ingestion ────────────────────────────────────────
-CREATE TABLE protein_ingestion (
+CREATE TABLE public.protein_ingestion (
     id              TEXT PRIMARY KEY,
     source_service  TEXT NOT NULL,
     source_type     TEXT NOT NULL CHECK (source_type IN ('FILE_DAT', 'FILE_TSV', 'UNIPROT_API')),
@@ -31,14 +31,14 @@ CREATE TABLE protein_ingestion (
     completed_at    TIMESTAMPTZ
 );
 
-CREATE INDEX idx_pi_status ON protein_ingestion (status);
-CREATE INDEX idx_pi_started ON protein_ingestion (started_at DESC);
+CREATE INDEX idx_pi_status ON public.protein_ingestion (status);
+CREATE INDEX idx_pi_started ON public.protein_ingestion (started_at DESC);
 
 -- ── catalog_outbox ───────────────────────────────────────────
-CREATE SEQUENCE catalog_outbox_seq INCREMENT BY 500;
+CREATE SEQUENCE public.catalog_outbox_seq INCREMENT BY 500;
 
-CREATE TABLE catalog_outbox (
-    id                BIGINT PRIMARY KEY DEFAULT nextval('catalog_outbox_seq'),
+CREATE TABLE public.catalog_outbox (
+    id                BIGINT PRIMARY KEY DEFAULT nextval('public.catalog_outbox_seq'),
     aggregate_type    TEXT NOT NULL,
     aggregate_id      TEXT NOT NULL,
     aggregate_version BIGINT,
@@ -53,7 +53,7 @@ CREATE TABLE catalog_outbox (
     last_error        TEXT
 );
 
-CREATE INDEX idx_co_unpublished ON catalog_outbox (id) WHERE published_at IS NULL;
-CREATE INDEX idx_co_aggregate   ON catalog_outbox (aggregate_type, aggregate_id);
-CREATE INDEX idx_co_topic       ON catalog_outbox (topic);
+CREATE INDEX idx_co_unpublished ON public.catalog_outbox (id) WHERE published_at IS NULL;
+CREATE INDEX idx_co_aggregate   ON public.catalog_outbox (aggregate_type, aggregate_id);
+CREATE INDEX idx_co_topic       ON public.catalog_outbox (topic);
 

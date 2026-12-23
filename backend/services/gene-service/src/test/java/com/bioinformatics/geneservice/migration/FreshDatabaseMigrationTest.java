@@ -25,7 +25,7 @@ class FreshDatabaseMigrationTest {
 
     @Test
     void allServicesInstallFromV1AndRetainTheirOwnHistories() {
-        migrate("gene-service", "public", 2, "migration");
+        migrate("gene-service", "public", 2, "2", "migration");
 
         assertThat(jdbc.queryForList("""
                 SELECT table_name FROM information_schema.tables
@@ -43,14 +43,14 @@ class FreshDatabaseMigrationTest {
         assertThat(jdbc.queryForList("""
                 SELECT column_name FROM information_schema.columns
                 WHERE table_schema = 'public' AND table_name = 'protein_entry'
-                  AND column_name IN ('revision', 'last_ingestion_id')
-                """, String.class)).containsExactlyInAnyOrder("revision", "last_ingestion_id");
+                  AND column_name IN ('revision', 'last_ingestion_id', 'created_at', 'updated_at')
+                """, String.class)).containsExactlyInAnyOrder("revision", "last_ingestion_id", "created_at", "updated_at");
 
         // Verify partial index on unpublished outbox rows
         assertThat(jdbc.queryForObject("""
-                SELECT count(*) FROM pg_indexes
-                WHERE schemaname = 'public' AND indexname = 'idx_co_unpublished'
-                """, Integer.class)).isEqualTo(1);
+                SELECT indexdef FROM pg_indexes
+                WHERE schemaname = 'public' AND tablename = 'catalog_outbox' AND indexname = 'idx_co_unpublished'
+                """, String.class)).contains("USING btree (id) WHERE (published_at IS NULL)");
 
         jdbc.update("""
                 INSERT INTO public.protein_entry
@@ -103,13 +103,13 @@ class FreshDatabaseMigrationTest {
     }
 
     private void migrate(String service, String schema, String... location) {
-        migrate(service, schema, 1, location);
+        migrate(service, schema, 1, "1", location);
     }
 
-    private void migrate(String service, String schema, int expectedMigrations, String... location) {
+    private void migrate(String service, String schema, int expectedMigrations, String expectedVersion, String... location) {
         var flyway = flyway(service, schema, location);
         assertThat(flyway.migrate().migrationsExecuted).as(service).isEqualTo(expectedMigrations);
-        assertThat(flyway.info().current().getVersion().getVersion()).as(service).isEqualTo("1");
+        assertThat(flyway.info().current().getVersion().getVersion()).as(service).isEqualTo(expectedVersion);
         assertThat(flyway.migrate().migrationsExecuted).as(service + " restart").isZero();
     }
 

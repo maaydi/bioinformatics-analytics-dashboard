@@ -131,15 +131,15 @@ Use fresh databases explicitly; the baseline reset does not delete live records 
 
 ### 3.3 Internal API v1 (`gene-service`, never routed by the gateway)
 
-| Method & path                                                   | Scope                  | Purpose                                                                                                                |
-|-----------------------------------------------------------------|------------------------|------------------------------------------------------------------------------------------------------------------------|
-| `POST /internal/v1/protein-ingestions/{ingestionId}/entries`    | `catalog:write`        | Merge one chunk; the first call registers the ingestion. Returns chunk counters and rejected items                     |
-| `POST /internal/v1/protein-ingestions/{ingestionId}/completion` | `catalog:write`        | Idempotent; marks the ingestion completed, writes the completion outbox event, evicts gene-service caches after commit |
-| `GET /internal/v1/protein-entries/{accession}`                  | `catalog:read`         | Single entry read (AC-8 probe; export-service later)                                                                   |
-| `POST /internal/v1/protein-entries/search`                      | `catalog:read`         | Paged search on the **local** catalog only (F13); AC-7 reference counts                                                |
-| `POST /internal/v1/protein-entries/statistics`                  | `catalog:read`         | Owner-side aggregate results for refresh, filtered analytics and compare; shared search criteria, local catalog only   |
-| `GET /internal/v1/saved-filters/{id}`                           | `catalog:read`         | Replaces the forged-header call (F7); ownership checked against the token `act.sub`                                    |
-| `POST /internal/v1/exports/gene-count`                          | `catalog:export-count` | Export row estimation; preserves the job's PostgreSQL or UniProt provider selection                                    |
+| Method & path                                                   | Scope           | Purpose                                                                                                                |
+|-----------------------------------------------------------------|-----------------|------------------------------------------------------------------------------------------------------------------------|
+| `POST /internal/v1/protein-ingestions/{ingestionId}/entries`    | `catalog:write` | Merge one chunk; the first call registers the ingestion. Returns chunk counters and rejected items                     |
+| `POST /internal/v1/protein-ingestions/{ingestionId}/completion` | `catalog:write` | Idempotent; marks the ingestion completed, writes the completion outbox event, evicts gene-service caches after commit |
+| `GET /internal/v1/protein-entries/{accession}`                  | `catalog:read`  | Single entry read (AC-8 probe; export-service later)                                                                   |
+| `POST /internal/v1/protein-entries/search`                      | `catalog:read`  | Paged search on the **local** catalog only (F13); AC-7 reference counts                                                |
+| `POST /internal/v1/protein-entries/statistics`                  | `catalog:read`  | Owner-side aggregate results for refresh, filtered analytics and compare; shared search criteria, local catalog only   |
+| `GET /internal/v1/saved-filters/{id}`                           | `catalog:read`  | Replaces the forged-header call (F7); ownership checked against the token `act.sub`                                    |
+| `POST /internal/v1/exports/gene-count`                         | `catalog:export-count` | Export row estimation; preserves the job's PostgreSQL or UniProt provider selection                                  |
 
 Rules: reused cross-service request/response records live in `backend/libs/gene-model-lib`; service-specific/internal
 records remain in their service. Controllers do not implement the Feign interfaces;
@@ -617,10 +617,10 @@ and golden files still match (AC-13, AC-14).
   `last_ingestion_id` on `protein_entry`; `protein_ingestion`; `catalog_outbox` (id, aggregate_type, aggregate_id,
   aggregate_version, event_type, topic, message_key, payload `JSONB`, correlation_id, occurred_at, published_at,
   attempts, last_error) with a partial index on unpublished rows.
+  The fresh-database migration test verifies gene-service reaches V2 while sibling service histories remain at V1.
 - [x] 4.4 `ProteinMergeService` implementing §3.2, backed by a pure `ProteinMergePolicy` (no I/O) that is fully
   unit-testable. Coalesce same-key children within a payload before change detection, retaining the last non-null
-  field in collection encounter order. Resolve shared keywords and GO terms by catalog-wide natural key before inserting
-  new rows.
+  field in collection encounter order. Resolve shared keywords and GO terms by catalog-wide natural key before inserting new rows.
 - [ ] 4.5 `ProteinIngestionService`: chunk transaction = lock ordered by accession → merge → batch write → outbox rows
   (JDBC batch) → counters.
 - [ ] 4.6 Thin internal controllers per §3.3; Bean Validation per `validation-rules.md`; max chunk size; errors in the
