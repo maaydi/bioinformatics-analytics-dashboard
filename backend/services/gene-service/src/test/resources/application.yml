@@ -25,8 +25,6 @@ app:
   security:
     header-auth:
       enabled: false
-  legacy-catalog:
-    enabled: true
   audit:
     enabled: false
   jwt:

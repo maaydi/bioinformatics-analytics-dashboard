@@ -3,7 +3,6 @@ package com.bioinformatics.geneservice.providers.uniprotkb.service;
 import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
 
@@ -23,7 +22,6 @@ import java.util.Objects;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-@ConditionalOnBean(CacheManager.class)
 public class UniprotKbPaginationCacheService {
     private static final String CACHE_NAME = "uniprotCursors";
     private final CacheManager cacheManager;

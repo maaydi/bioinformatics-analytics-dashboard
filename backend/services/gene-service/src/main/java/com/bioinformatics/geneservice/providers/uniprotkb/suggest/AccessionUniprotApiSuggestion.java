@@ -14,7 +14,7 @@ import java.util.Random;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-import static com.bioinformatics.common.uniprot.UniprotMapperUtils.INACTIVE_ENTRY_TYPE;
+import static com.bioinformatics.geneservice.providers.uniprotkb.uniprot.UniprotMapperUtils.INACTIVE_ENTRY_TYPE;
 
 /**
  * uniprot API suggestion provider for protein accessions.

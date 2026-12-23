@@ -1,6 +1,5 @@
 package com.bioinformatics.geneservice;
 
-import com.bioinformatics.common.providers.uniprotkb.service.UniprotKbPaginationCacheService;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cache.CacheManager;
@@ -13,12 +12,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * The tc: JDBC URL in application-test.yml auto-starts PostgreSQL via ContainerDatabaseDriver.
  */
 @Testcontainers
-@SpringBootTest
+@SpringBootTest(properties = "app.legacy-catalog.enabled=true")
 class GeneServiceApplicationTests {
-
-
-    @MockitoBean
-    UniprotKbPaginationCacheService uniprotKbPaginationCacheService;
 
     @MockitoBean
     private CacheManager cacheManager;

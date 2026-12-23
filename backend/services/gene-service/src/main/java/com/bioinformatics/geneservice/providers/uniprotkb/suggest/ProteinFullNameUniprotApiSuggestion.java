@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-import static com.bioinformatics.common.uniprot.UniprotMapperUtils.INACTIVE_ENTRY_TYPE;
+import static com.bioinformatics.geneservice.providers.uniprotkb.uniprot.UniprotMapperUtils.INACTIVE_ENTRY_TYPE;
 
 /**
  * uniprot API suggestion provider for protein full names.

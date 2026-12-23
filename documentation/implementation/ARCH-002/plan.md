@@ -611,7 +611,8 @@ and golden files still match (AC-13, AC-14).
   `@EnableJpaRepositories` to gene-service catalog packages only. Mark
   `common.gene.*` `@Deprecated(forRemoval = true)` (removed in P8, F3).
 - [x] 4.2 Move the UniProt remote-provider code (`common.providers.uniprotkb.*`, `common.uniprot.*`) to
-  `com.bioinformatics.geneservice.providers.uniprotkb`.
+  `com.bioinformatics.geneservice.providers.uniprotkb`. Gene-service excludes the legacy UniProt
+  auto-configuration; services that still use the shared provider keep their opt-in.
 - [x] 4.3 Flyway (still in `public`, qualified names): `revision BIGINT NOT NULL DEFAULT 0`, `created_at`, `updated_at`,
   `last_ingestion_id` on `protein_entry`; `protein_ingestion`; `catalog_outbox` (id, aggregate_type, aggregate_id,
   aggregate_version, event_type, topic, message_key, payload `JSONB`, correlation_id, occurred_at, published_at,

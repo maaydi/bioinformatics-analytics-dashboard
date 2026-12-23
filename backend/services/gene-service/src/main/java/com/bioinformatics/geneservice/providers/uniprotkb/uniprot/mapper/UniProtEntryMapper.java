@@ -1,8 +1,8 @@
 package com.bioinformatics.geneservice.providers.uniprotkb.uniprot.mapper;
 
 
-import com.bioinformatics.common.gene.entity.*;
-import com.bioinformatics.common.gene.entity.Keyword;
+import com.bioinformatics.geneservice.catalog.entity.*;
+import com.bioinformatics.geneservice.catalog.entity.Keyword;
 import com.bioinformatics.geneservice.providers.uniprotkb.uniprot.dto.*;
 import org.springframework.stereotype.Component;
 

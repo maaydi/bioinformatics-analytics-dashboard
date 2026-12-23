@@ -1,8 +1,8 @@
 package com.bioinformatics.geneservice.config;
 
 import com.bioinformatics.common.config.security.ServiceTokenMinter;
-import com.bioinformatics.common.providers.uniprotkb.service.UniProtApiClient;
-import com.bioinformatics.common.uniprot.UniProtApiPage;
+import com.bioinformatics.geneservice.providers.uniprotkb.service.UniProtApiClient;
+import com.bioinformatics.geneservice.providers.uniprotkb.uniprot.UniProtApiPage;
 import com.bioinformatics.shared.models.security.UserPrincipal;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
@@ -82,7 +82,7 @@ class TrustModelHardeningTest {
     @Autowired
     RestTestClient restClient;
 
-    @MockitoBean
+    @MockitoBean(enforceOverride = true)
     UniProtApiClient uniProtApiClient;
 
     @TestConfiguration
