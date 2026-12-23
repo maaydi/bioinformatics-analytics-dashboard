@@ -1,13 +1,12 @@
 package com.bioinformatics.geneservice.catalog.service;
 
-import com.bioinformatics.gene.model.v1.HostOrganismUpsert;
-import com.bioinformatics.gene.model.v1.ProteinEntryUpsert;
+import com.bioinformatics.gene.model.v1.*;
 import com.bioinformatics.geneservice.catalog.entity.*;
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
+import java.util.*;
+import java.util.function.BinaryOperator;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -167,7 +166,9 @@ public final class ProteinMergePolicy {
                 .collect(Collectors.toMap(GoTerm::getGoId, t -> t, (a, _) -> a));
 
         var changed = false;
-        for (var up : incomingTerms) {
+        for (var up : coalesce(incomingTerms, GoTermUpsert::goId, (first, last) -> new GoTermUpsert(
+                last.goId(), preferPresent(first.aspect(), last.aspect()),
+                preferPresent(first.description(), last.description()))).values()) {
             var existing = existingByGoId.get(up.goId());
             if (existing != null) {
                 changed |= mergeGoTermFields(existing, up.aspect(), up.description());
@@ -205,9 +206,13 @@ public final class ProteinMergePolicy {
                         f -> f, (a, _) -> a));
 
         var changed = false;
-        for (var up : incomingFeatures) {
-            var key = new FeatureKey(up.featureType(), up.startPos(), up.endPos(), up.note());
-            var existing = existingByKey.get(key);
+        var featuresByKey = coalesce(incomingFeatures,
+                up -> new FeatureKey(up.featureType(), up.startPos(), up.endPos(), up.note()),
+                (first, last) -> new ProteinFeatureUpsert(last.featureType(), last.startPos(), last.endPos(), last.note(),
+                        preferPresent(first.featureId(), last.featureId()), preferPresent(first.evidence(), last.evidence())));
+        for (var item : featuresByKey.entrySet()) {
+            var up = item.getValue();
+            var existing = existingByKey.get(item.getKey());
             if (existing != null) {
                 var c = overwrite(existing::getNote, existing::setNote, up.note());
                 c |= overwrite(existing::getFeatureId, existing::setFeatureId, up.featureId());
@@ -244,9 +249,13 @@ public final class ProteinMergePolicy {
                         x -> x, (a, _) -> a));
 
         var changed = false;
-        for (var up : incomingXrefs) {
-            var key = new XrefKey(up.source(), up.identifier());
-            var existing = existingByKey.get(key);
+        var xrefsByKey = coalesce(incomingXrefs, up -> new XrefKey(up.source(), up.identifier()),
+                (first, last) -> new CrossReferenceUpsert(last.source(), last.identifier(),
+                        preferPresent(first.secondaryId(), last.secondaryId()),
+                        preferPresent(first.tertiaryInfo(), last.tertiaryInfo())));
+        for (var item : xrefsByKey.entrySet()) {
+            var up = item.getValue();
+            var existing = existingByKey.get(item.getKey());
             if (existing != null) {
                 var c = overwrite(existing::getSecondaryId, existing::setSecondaryId, up.secondaryId());
                 c |= overwrite(existing::getTertiaryInfo, existing::setTertiaryInfo, up.tertiaryInfo());
@@ -278,7 +287,8 @@ public final class ProteinMergePolicy {
                 .collect(Collectors.toMap(HostOrganism::getTaxid, h -> h, (a, _) -> a));
 
         var changed = false;
-        for (HostOrganismUpsert up : incomingHosts) {
+        for (var up : coalesce(incomingHosts, HostOrganismUpsert::taxid, (first, last) -> new HostOrganismUpsert(
+                last.taxid(), preferPresent(first.name(), last.name()))).values()) {
             var existing = existingByTaxid.get(up.taxid());
             if (existing != null) {
                 changed |= overwrite(existing::getName, existing::setName, up.name());
@@ -341,9 +351,16 @@ public final class ProteinMergePolicy {
                         p -> p, (a, _) -> a));
 
         var changed = false;
-        for (var up : incomingPubs) {
-            var key = publicationKey(up.pubmedId(), up.doi(), up.authors(), up.title(), up.journal());
-            var existing = existingByKey.get(key);
+        var publicationsByKey = coalesce(incomingPubs,
+                up -> publicationKey(up.pubmedId(), up.doi(), up.authors(), up.title(), up.journal()),
+                (first, last) -> new ProteinPublicationUpsert(
+                        preferPresent(first.refNumber(), last.refNumber()),
+                        preferPresent(first.pubmedId(), last.pubmedId()), preferPresent(first.doi(), last.doi()),
+                        preferPresent(first.authors(), last.authors()), preferPresent(first.title(), last.title()),
+                        preferPresent(first.journal(), last.journal())));
+        for (var item : publicationsByKey.entrySet()) {
+            var up = item.getValue();
+            var existing = existingByKey.get(item.getKey());
             if (existing != null) {
                 var c = overwrite(existing::getRefNumber, existing::setRefNumber, up.refNumber());
                 c |= overwrite(existing::getPubmedId, existing::setPubmedId, up.pubmedId());
@@ -369,6 +386,15 @@ public final class ProteinMergePolicy {
     }
 
     // ── helpers ───────────────────────────────────────────────────────────────
+
+    private static <K, T> Map<K, T> coalesce(Set<T> incoming, Function<T, K> key, BinaryOperator<T> merge) {
+        // Compare only the final value per key so intermediate overwrites don't mark a replay as changed.
+        return incoming.stream().collect(Collectors.toMap(key, Function.identity(), merge, LinkedHashMap::new));
+    }
+
+    private static <T> T preferPresent(T first, T last) {
+        return last != null ? last : first;
+    }
 
     /**
      * @return {@code true} if the incoming value is present and differs from the stored one

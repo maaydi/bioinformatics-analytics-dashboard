@@ -6,6 +6,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -662,6 +663,62 @@ class ProteinMergePolicyTest {
 
     @Nested
     class ConflictingChildValues {
+
+        @Test
+        void duplicateGoIdWithinPayload_mergesPresentFieldsAndReplayIsUnchanged() {
+            var incoming = ProteinEntryUpsert.builder()
+                    .accession("P12345")
+                    .goTerms(new LinkedHashSet<>(List.of(
+                            new GoTermUpsert("GO:0008150", 'P', "initial"),
+                            new GoTermUpsert("GO:0008150", null, "corrected"))))
+                    .build();
+
+            var result = policy.merge(null, incoming);
+            assertThat(result.action()).isEqualTo(MergeAction.CREATED);
+            assertThat(result.newGoTerms()).singleElement().satisfies(term -> {
+                assertThat(term.getAspect()).isEqualTo('P');
+                assertThat(term.getDescription()).isEqualTo("corrected");
+            });
+            assertThat(result.mergedEntry().getGoTerms()).containsExactlyElementsOf(result.newGoTerms());
+            assertThat(policy.merge(result.mergedEntry(), incoming).action()).isEqualTo(MergeAction.UNCHANGED);
+        }
+
+        @Test
+        void duplicateOwnedChildKeysWithinPayload_areMergedWithoutChangingReplay() {
+            var incoming = ProteinEntryUpsert.builder()
+                    .accession("P12345")
+                    .features(new LinkedHashSet<>(List.of(
+                            new ProteinFeatureUpsert("CHAIN", 1, 100, null, "F1", null),
+                            new ProteinFeatureUpsert("CHAIN", 1, 100, null, null, "E1"))))
+                    .crossReferences(new LinkedHashSet<>(List.of(
+                            new CrossReferenceUpsert("PDB", "1ABC", "A", null),
+                            new CrossReferenceUpsert("PDB", "1ABC", null, "X-ray"))))
+                    .hostOrganisms(new LinkedHashSet<>(List.of(
+                            new HostOrganismUpsert(10090, "Mus musculus"),
+                            new HostOrganismUpsert(10090, "House mouse"))))
+                    .publications(new LinkedHashSet<>(List.of(
+                            new ProteinPublicationUpsert(null, "12345", null, "Doe J", "Original title", null),
+                            new ProteinPublicationUpsert(null, "12345", null, null, "Updated title", "Nature"))))
+                    .build();
+            var existing = existingEntry((short) 5);
+
+            assertThat(policy.merge(existing, incoming).action()).isEqualTo(MergeAction.UPDATED);
+            assertThat(existing.getFeatures()).singleElement().satisfies(feature -> {
+                assertThat(feature.getFeatureId()).isEqualTo("F1");
+                assertThat(feature.getEvidence()).isEqualTo("E1");
+            });
+            assertThat(existing.getCrossReferences()).singleElement().satisfies(xref -> {
+                assertThat(xref.getSecondaryId()).isEqualTo("A");
+                assertThat(xref.getTertiaryInfo()).isEqualTo("X-ray");
+            });
+            assertThat(existing.getHostOrganisms()).extracting(HostOrganism::getName).containsExactly("House mouse");
+            assertThat(existing.getPublications()).singleElement().satisfies(publication -> {
+                assertThat(publication.getAuthors()).isEqualTo("Doe J");
+                assertThat(publication.getTitle()).isEqualTo("Updated title");
+                assertThat(publication.getJournal()).isEqualTo("Nature");
+            });
+            assertThat(policy.merge(existing, incoming).action()).isEqualTo(MergeAction.UNCHANGED);
+        }
 
         @Test
         void goTerm_sameGoId_differentAspectAndDescription_lastWriterWins() {
