@@ -1,0 +1,50 @@
+# Import service
+
+[Developer home](../README.md) | [HTTP API](../api-contract.md#3-import-admin-endpoints) | [Validation](../validation-rules.md#import-request-rules) | [Known gaps](../known-gaps.md)
+
+**Does:** runs Spring Batch jobs that load UniProt data into the local catalog. ADMIN only.
+
+**Owns:** job records in `import_batch`. It also **writes the gene-owned `public` catalog directly**; ARCH-002 will replace that with a gene-service API.
+
+## Import inputs
+
+| Input | How it is read | State |
+|---|---|---|
+| `.dat` upload | UniProt flat file. A record runs from `ID` to `//`, with one handler per two-letter tag (`AC`, `GN`, `FT`...) | Works, but has data defects: accession ([GAP-01](../known-gaps.md#gap-01)), keywords ([GAP-13](../known-gaps.md#gap-13)), GO terms ([GAP-14](../known-gaps.md#gap-14)) |
+| `.tsv` upload | First line skipped, then each row goes to the same tag parser | **Not usable**, see [GAP-05](../known-gaps.md#gap-05) |
+| Saved filter (remote) | Filter fetched from gene-service, then matching entries read from the UniProt API | Works |
+
+## How a job runs
+
+1. The service answers `409` if an import is already running. Otherwise it stores the upload, starts the job in the background, and answers `202`.
+2. [ImportJobConfig](../../backend/services/import-service/src/main/java/com/bioinformatics/importservice/uniprot/ImportJobConfig.java) routes to the file step or the remote step.
+3. Each chunk (250 entries by default, `APP_BATCH_CHUNK_SIZE`) is parsed, linked to keywords and GO terms, and saved.
+4. When the job ends, listeners update its status, clear this service's caches, and publish `protein.events.imported` if it completed.
+
+**Good to know**
+
+- **Existing proteins are skipped, not updated.** Importing a newer UniProt release does not refresh proteins already in the catalog.
+- **Known accessions live in memory.** They are loaded at startup and extended as entries are parsed, before the write. After a failed write, restart the service before retrying, or those entries are skipped ([GAP-04](../known-gaps.md#gap-04)).
+- File imports tolerate 1,000 bad records (`APP_BATCH_SKIP_LIMIT`), then fail. The remote step skips nothing.
+- `strategy` only affects the stored file name: `overwrite` keeps the original name, any other value adds a unique prefix. It does not change catalog behavior, and the UI always sends `OVERWRITE` ([GAP-15](../known-gaps.md#gap-15)).
+
+## Code map
+
+| Package | Contents |
+|---|---|
+| `uniprot/fileloader` | File readers, and tag handlers in `processor/handler` |
+| `uniprot/apiloader` | Remote step |
+| `resolver` | Accession, keyword, and GO term lookups |
+| `writer`, `listener` | Catalog writes, progress, actions after the job |
+| `client` | Saved-filter call to gene-service |
+
+The [batch package README](../../backend/services/import-service/src/main/java/com/bioinformatics/importservice/uniprot/README.md) covers the job design in more depth.
+
+## Where to change and test
+
+| Change | Entry point | Test |
+|---|---|---|
+| Endpoints, job start, status | [ImportController](../../backend/services/import-service/src/main/java/com/bioinformatics/importservice/controller/ImportController.java), [ImportService](../../backend/services/import-service/src/main/java/com/bioinformatics/importservice/service/ImportService.java) | [ImportControllerIntegrationTest](../../backend/services/import-service/src/test/java/com/bioinformatics/importservice/controller/ImportControllerIntegrationTest.java) |
+| Parsing of a `.dat` tag | [Tag handlers](../../backend/services/import-service/src/main/java/com/bioinformatics/importservice/uniprot/fileloader/processor/handler/) | [Handler tests](../../backend/services/import-service/src/test/java/com/bioinformatics/importservice/batch/processor/handlers/) |
+| Catalog writes | [ProteinAggregateItemWriter](../../backend/services/import-service/src/main/java/com/bioinformatics/importservice/writer/ProteinAggregateItemWriter.java) | [ProteinAggregateItemWriterTest](../../backend/services/import-service/src/test/java/com/bioinformatics/importservice/batch/writer/ProteinAggregateItemWriterTest.java) |
+| Refresh event | [ImportJobRefreshViewsListener](../../backend/services/import-service/src/main/java/com/bioinformatics/importservice/listener/ImportJobRefreshViewsListener.java) | [ImportJobRefreshViewsListenerTest](../../backend/services/import-service/src/test/java/com/bioinformatics/importservice/batch/listener/ImportJobRefreshViewsListenerTest.java) |

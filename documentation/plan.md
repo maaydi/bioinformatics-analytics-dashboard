@@ -1,10 +1,11 @@
-# Implementation Plan — Epics & User Stories
+# Historical implementation plan — Epics and user stories
 
-This document is the **authoritative backlog** for the Bioinformatics Analytics
-Dashboard. Each user story below uses the **Given / When / Then** format and
-constitutes the definition of done for that story.
+> Historical backlog and acceptance criteria. This is not required onboarding
+> and does not describe the current runtime or contribution requirements.
+> Start at the [developer documentation](README.md) and
+> [contribution rules](constitution.md) for current guidance.
 
-It expands the original epics with:
+This backlog expands the original epics with:
 
 - **Implementation hints** per story (entities, endpoints, DTOs, components,
   services, validation, tests).
@@ -19,7 +20,9 @@ Cross-references:
 - Domain schema → [domain-model.md](domain-model.md)
 - REST contract → [api-contract.md](api-contract.md)
 - Validation rules → [validation-rules.md](validation-rules.md)
-- NFRs / Authorization matrix / Import spec → [overview.md](overview.md)
+- NFRs → [overview.md](overview.md#12-non-functional-requirements-nfrs)
+- Authorization matrix → [security.md](architecture/security.md#authorization-matrix)
+- Import spec → [import-service.md](services/import-service.md)
 
 ---
 
@@ -567,7 +570,7 @@ Then it is removed from the list immediately
 > Tickets: `AUTH-001`
 
 These stories are implied by the NFRs (§12.4) and the authorization matrix
-(§13) of [overview.md](overview.md), but were not previously expressed as
+(see [security.md](architecture/security.md#authorization-matrix)), but were not previously expressed as
 backlog items.
 
 ### US-22 — Log in with email and password
@@ -1035,6 +1038,8 @@ Then the trigger is re-enabled even in the error path (finally block)
 
 # Definition of Done (every story)
 
+> Historical checklist; use the [current contribution rules](constitution.md#done-means) for new changes.
+
 A story is **only** considered done when:
 
 1. Backend code respects the layered architecture
@@ -1045,7 +1050,7 @@ A story is **only** considered done when:
 4. **Unit tests** cover the new service logic and Angular component logic.
 5. **Integration tests** cover the new endpoint paths (happy + error).
 6. **Coverage ≥ 80 %** measured by JaCoCo (backend) and Jest/Karma (frontend).
-7. Authorization matches the matrix in [overview.md §13](overview.md).
+7. Authorization matches the [authorization matrix](architecture/security.md#authorization-matrix).
 8. Any new database object is added via a new Flyway migration
    (`backend/src/main/resources/db/migration/V<n>__<desc>.sql`).
 9. Frontend states (loading / error / empty) are implemented (US-36).

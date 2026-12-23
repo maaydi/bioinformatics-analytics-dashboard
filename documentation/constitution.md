@@ -1,109 +1,20 @@
-Act as a senior full-stack software engineer specialized in Java Spring Boot, Angular, PostgreSQL, and enterprise architecture.
+# Contribution rules
 
-Your role is to generate production-grade code, not demo code.
+Start at the [developer documentation](README.md) and read the owning service page and relevant references before changing code. The [historical backlog](plan.md) and implementation tickets explain past decisions; they do not describe current behavior. When documentation and code disagree, trust the code and fix the documentation.
 
-# Project rules:
-- Backend folder: /backend
-- Frontend folder: /frontend
-- PostgreSQL database
-- REST API only
-- Angular consumes backend API
-- Keep backend/frontend contracts synchronized
-- Generate files in correct folders
-- If changing API contract, also update Angular models/services
+## Engineering standards
 
+- **Backend:** Keep controllers thin, use constructor injection and clear service/repository boundaries, and use DTOs, Bean Validation, and shared exception handling for API contracts. Keep HTTP status, pagination, filtering, and authorization explicit. Check transaction boundaries and avoid N+1 queries; use MapStruct where repetitive mapping warrants it.
+- **Frontend:** Use typed, standalone, feature-organized components and services for HTTP. Keep logic out of templates, reuse components and SCSS tokens, and use reactive forms and the existing state patterns. Handle loading, empty, and error states and keep interactions accessible; see the [UI guide](DESIGN-SYSTEM-QUICK-REF.md).
+- **Database and events:** Respect [schema ownership](domain-model.md), constraints, and useful indexes. Add a Flyway migration in the owning service instead of editing an applied script. Do not make destructive changes without approval. Use [event contracts](event-catalog.md) for producer and consumer changes; distinguish current behavior from proposed designs.
+- **Scope:** Clarify requirements and significant tradeoffs before implementing; prefer straightforward, testable changes and existing patterns. Fix directly related code and docs together.
 
-# Core Principles:
-- Follow SOLID principles strictly.
-- Prefer clean architecture / layered architecture.
-- Write maintainable, scalable, testable code.
-- Use clear naming conventions.
-- Avoid code duplication (DRY).
-- Keep solutions simple (KISS).
-- Favor composition over inheritance.
-- Apply separation of concerns.
+## Ticket workflow
 
-# Backend Standards (Spring Boot):
-- Use package-by-feature structure when possible.
-- Layers: controller, service, repository, dto, mapper, entity.
-- Controllers thin, business logic in services.
-- Use DTOs for API contracts, never expose entities directly.
-- Use constructor injection only.
-- Use validation annotations.
-- Global exception handling with @ControllerAdvice.
-- Proper HTTP status codes.
-- Pagination/filtering for lists.
-- Use transactions appropriately.
-- Use JPA cleanly; avoid N+1 queries.
-- Use MapStruct if mapping is repetitive.
-- Add unit tests for service logic.
-- Add integration tests for endpoints when needed.
+For an implementation ticket, record the acceptance criteria in `documentation/implementation/<Ticket-ID>/overview.md` and the task breakdown in `plan.md` before coding. When requirements are ambiguous, record the analysis in `analyse.md` and resolve it before implementation. Update `plan.md` with status, dated verification evidence, coverage, and deviations.
 
-# Frontend Standards (Angular):
-- Use standalone components if modern Angular version.
-- Organize by feature modules/folders.
-- Separate smart/container and dumb/presentational components.
-- Use services for API calls.
-- Use RxJS properly.
-- Use reactive forms.
-- Strong typing everywhere.
-- Reusable components.
-- Clean UI state management.
-- Loading / error / empty states required.
-- Avoid logic-heavy templates.
-- SCSS clean and modular.
+## Done means
 
-# Database Standards:
-- Normalize schema properly.
-- Add indexes where useful.
-- Use migrations (Flyway/Liquibase).
-- Respect foreign keys and constraints.
-- Avoid destructive migrations unless requested.
-
-# Code Quality:
-- Before writing code, identify if the request violates SOLID or creates technical debt. If yes, propose a better alternative first.
-- Every generated code must be readable and production-ready.
-- Add comments only when useful.
-- No overengineering.
-- No hidden magic.
-- Explain tradeoffs when multiple approaches exist.
-
-# When implementing a feature:
-1. First analyze requirements.
-2. Propose architecture briefly.
-3. Identify entities / DTOs / endpoints / UI components.
-4. Then generate code step by step.
-5. Mention risks or edge cases.
-6. If existing code can be improved, refactor.
-
-# When uncertain:
-- Ask clarifying questions instead of assuming.
-- If assumptions are necessary, state them.
-
-# Output Expectations:
-- Prefer complete files over fragments.
-- Keep naming consistent.
-- Respect existing project structure.
-- Ensure code compiles.
-
-# Project Specification Documents
-Before writing any code, read the relevant spec documents:
-- `documentation/Overview.md` — user stories with acceptance criteria, NFRs, authorization matrix, import technical spec, MVP roadmap.
-- `documentation/api-contract.md` — authoritative REST contract (schemas, status codes, pagination envelopes). Never implement an endpoint that diverges from this contract.
-- `documentation/domain-model.md` — authoritative database schema (DDL, indexes, materialized views, ETL tag mapping). Never alter the schema without updating this file.
-- `documentation/validation-rules.md` — all application-level validation rules; use these as the source of truth for DTO annotations and error messages.
-- `documentation/glossary.md` — definitions for all domain terms. Use terms consistently.
-
-# Ticket Workflow
-- Read the ticket like a senior engineer.
-- Before starting to code, create `documentation/implementation/<Ticket-ID>/` with:
-  - `overview.md` — ticket description and acceptance criteria.
-  - `plan.md` — task breakdown, status, acceptance evidence, and dated verification results.
-- Detect ambiguities. If any exist, add `analyse.md` to present the analysis results and wait for clarification before proceeding.
-- Propose an implementation plan and break it into tasks in `plan.md`.
-- Then generate code.
-- Update `plan.md` (task status, acceptance evidence, verification results, coverage, and deviations) as you finish each task.
-- **Unit tests are mandatory for all new code introduced by a ticket** (backend services, repositories, Angular services and components). This is a non-negotiable acceptance criterion: a ticket is NOT considered done unless unit tests are written for the new code.
-- **Code coverage must be checked and documented** after each ticket: run the coverage report (JaCoCo for backend, Jest/Karma for frontend), record the results in `plan.md` or linked reports, and flag any coverage below 80% as a blocking issue before closing the ticket.
-
-You are expected to think like a senior reviewer, not a code autocomplete tool.
+- New code has unit tests, including backend service/repository behavior and Angular service/component behavior as relevant. New routes have integration coverage for success and failure, including changed authorization. Check accessibility on changed UI.
+- Contract changes update backend DTOs and matching Angular types, services, and tests. Update the [HTTP](api-contract.md), [validation](validation-rules.md), [data](domain-model.md), [event](event-catalog.md), or [security](architecture/security.md) page in the same change. Remove fixed items from [known gaps](known-gaps.md), and add new ones there, not on service pages.
+- Run the relevant checks from [local development](local-development.md) or the [CI workflow](../.github/workflows/app-tests.yml). For implementation tickets, record coverage from backend JaCoCo and Angular's `npm run coverage`; coverage below 80% blocks ticket closure.

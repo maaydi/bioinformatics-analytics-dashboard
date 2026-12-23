@@ -1,0 +1,49 @@
+# Analytics service
+
+[Developer home](../README.md) | [HTTP API](../api-contract.md#2-analytics-endpoints) | [Events](../event-catalog.md) | [Known gaps](../known-gaps.md)
+
+**Does:** dashboard KPIs and charts, filtered analytics, and comparison of two filter sets, on local catalog data only.
+
+**Owns:** six materialized views and a refresh log in the `analytics` schema. The views read the gene-owned `public` catalog, so gene migrations must run first.
+
+## How it works
+
+| Endpoints | Source |
+|---|---|
+| `GET /api/analytics/*` (dashboard) | Materialized views |
+| `POST /api/analytics/filters/*` | Live queries on the catalog |
+
+Both are cached in Redis for 6 hours, and nothing clears that cache when data changes ([GAP-06](../known-gaps.md#gap-06)).
+
+**Refresh.** [ViewRefreshConsumer](../../backend/services/analytics-service/src/main/java/com/bioinformatics/analyticsservice/materializeviews/service/ViewRefreshConsumer.java) receives `protein.events.imported`, ignores job IDs already processed in the last 24 hours, and refreshes the views one by one. Each view gets 3 attempts, and each result goes to `analytics.materialized_view_refresh_log`. If a view still fails, the failure is logged and the event is acknowledged anyway, so Kafka does not redeliver it ([GAP-09](../known-gaps.md#gap-09)).
+
+## Why are the numbers stale?
+
+Check in this order:
+
+1. **Import:** did the job reach `COMPLETED`?
+2. **Refresh:** look up the job in the log.
+
+   ```sql
+   SELECT * FROM analytics.materialized_view_refresh_log WHERE job_identifier = '<job id>';
+   ```
+
+   No rows means the event was not published or not consumed: check the import and analytics logs. A failed row names the view.
+3. **Cache:** if every view succeeded, the API is probably still serving cached results. They expire after 6 hours. Import clears only the caches it knows itself, and does so before the views are refreshed.
+
+## Code map
+
+| Package | Contents |
+|---|---|
+| `controller` | Dashboard and filtered endpoints |
+| `providers/postgres` | Queries behind both |
+| `materializeviews` | Kafka consumer, refresh, deduplication, alerts |
+| `models` | Response types |
+
+## Where to change and test
+
+| Change | Entry point | Test |
+|---|---|---|
+| Dashboard metric | New [migration](../../backend/services/analytics-service/src/main/resources/db/migration/) for the view, then [AnalyticsController](../../backend/services/analytics-service/src/main/java/com/bioinformatics/analyticsservice/controller/AnalyticsController.java) | [AnalyticsControllerIntegrationTest](../../backend/services/analytics-service/src/test/java/com/bioinformatics/analyticsservice/controller/AnalyticsControllerIntegrationTest.java) |
+| Filtered or compare metric | [PostgresFilteredAnalyticsService](../../backend/services/analytics-service/src/main/java/com/bioinformatics/analyticsservice/providers/postgres/service/PostgresFilteredAnalyticsService.java) | [FilteredAnalyticsControllerIntegrationTest](../../backend/services/analytics-service/src/test/java/com/bioinformatics/analyticsservice/controller/FilteredAnalyticsControllerIntegrationTest.java) |
+| Refresh | [MaterializedViewRefreshService](../../backend/services/analytics-service/src/main/java/com/bioinformatics/analyticsservice/materializeviews/service/MaterializedViewRefreshService.java) | [ViewRefreshConsumerTest](../../backend/services/analytics-service/src/test/java/com/bioinformatics/analyticsservice/materializeviews/service/ViewRefreshConsumerTest.java), [ViewRefreshTransportTest](../../backend/services/analytics-service/src/test/java/com/bioinformatics/analyticsservice/materializeviews/service/ViewRefreshTransportTest.java) |
