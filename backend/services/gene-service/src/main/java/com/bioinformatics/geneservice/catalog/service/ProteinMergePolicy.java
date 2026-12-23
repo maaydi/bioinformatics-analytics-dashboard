@@ -1,9 +1,13 @@
 package com.bioinformatics.geneservice.catalog.service;
 
-import com.bioinformatics.gene.model.v1.*;
+import com.bioinformatics.gene.model.v1.HostOrganismUpsert;
+import com.bioinformatics.gene.model.v1.ProteinEntryUpsert;
 import com.bioinformatics.geneservice.catalog.entity.*;
+import org.springframework.stereotype.Component;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.stream.Collectors;
 
 /**
@@ -23,7 +27,7 @@ import java.util.stream.Collectors;
  *
  * <p>This class performs no I/O and is fully unit-testable.
  */
-@org.springframework.stereotype.Component
+@Component
 public final class ProteinMergePolicy {
 
     // ── public API ────────────────────────────────────────────────────────────
@@ -37,9 +41,9 @@ public final class ProteinMergePolicy {
      */
     public MergeResult merge(ProteinEntry existing, ProteinEntryUpsert incoming) {
         if (existing == null) {
-            ProteinEntry created = new ProteinEntry();
+            var created = new ProteinEntry();
             mergeScalars(created, incoming);
-            ChildrenResult children = mergeChildren(created, incoming);
+            var children = mergeChildren(created, incoming);
             return MergeResult.created(created, children.newKeywords(), children.newGoTerms());
         }
 
@@ -48,8 +52,8 @@ public final class ProteinMergePolicy {
             return MergeResult.stale(existing);
         }
 
-        boolean changed = mergeScalars(existing, incoming);
-        ChildrenResult children = mergeChildren(existing, incoming);
+        var changed = mergeScalars(existing, incoming);
+        var children = mergeChildren(existing, incoming);
         changed |= children.changed();
         return changed
                 ? MergeResult.updated(existing, children.newKeywords(), children.newGoTerms())
@@ -64,7 +68,7 @@ public final class ProteinMergePolicy {
      * @return {@code true} if at least one scalar field changed
      */
     public boolean mergeScalars(ProteinEntry target, ProteinEntryUpsert incoming) {
-        boolean changed = false;
+        var changed = false;
 
         changed |= overwrite(target::getAccession, target::setAccession, incoming.accession());
         changed |= overwrite(target::getEntryName, target::setEntryName, incoming.entryName());
@@ -103,9 +107,9 @@ public final class ProteinMergePolicy {
      * @return a result carrying the changed flag and any new shared entities (keywords, go terms)
      */
     public ChildrenResult mergeChildren(ProteinEntry target, ProteinEntryUpsert incoming) {
-        List<Keyword> newKeywords = new ArrayList<>();
-        List<GoTerm> newGoTerms = new ArrayList<>();
-        boolean changed = false;
+        var newKeywords = new ArrayList<Keyword>();
+        var newGoTerms = new ArrayList<GoTerm>();
+        var changed = false;
 
         changed |= mergeKeywords(target, incoming, newKeywords);
         changed |= mergeGoTerms(target, incoming, newGoTerms);
@@ -125,21 +129,21 @@ public final class ProteinMergePolicy {
      * Natural key: name. New names become new {@link Keyword} entities.
      */
     private boolean mergeKeywords(ProteinEntry target, ProteinEntryUpsert incoming, List<Keyword> newKeywords) {
-        List<String> incomingNames = incoming.keywords();
+        var incomingNames = incoming.keywords();
         if (incomingNames == null || incomingNames.isEmpty()) {
             return false;
         }
 
-        Set<String> existingNames = target.getKeywords().stream()
+        var existingNames = target.getKeywords().stream()
                 .map(Keyword::getName)
                 .collect(Collectors.toSet());
 
-        boolean changed = false;
-        for (String name : incomingNames) {
+        var changed = false;
+        for (var name : incomingNames) {
             if (existingNames.contains(name)) {
                 continue; // already linked
             }
-            Keyword kw = new Keyword();
+            var kw = new Keyword();
             kw.setName(name);
             target.getKeywords().add(kw);
             newKeywords.add(kw);
@@ -154,23 +158,21 @@ public final class ProteinMergePolicy {
      * Matched ⇒ merge aspect/description; unmatched ⇒ new {@link GoTerm}.
      */
     private boolean mergeGoTerms(ProteinEntry target, ProteinEntryUpsert incoming, List<GoTerm> newGoTerms) {
-        Set<GoTermUpsert> incomingTerms = incoming.goTerms();
+        var incomingTerms = incoming.goTerms();
         if (incomingTerms == null || incomingTerms.isEmpty()) {
             return false;
         }
 
-        Map<String, GoTerm> existingByGoId = target.getGoTerms().stream()
+        var existingByGoId = target.getGoTerms().stream()
                 .collect(Collectors.toMap(GoTerm::getGoId, t -> t, (a, _) -> a));
 
-        boolean changed = false;
-        for (GoTermUpsert up : incomingTerms) {
-            GoTerm existing = existingByGoId.get(up.goId());
+        var changed = false;
+        for (var up : incomingTerms) {
+            var existing = existingByGoId.get(up.goId());
             if (existing != null) {
-                boolean c = overwrite(existing::getAspect, existing::setAspect, up.aspect());
-                c |= overwrite(existing::getDescription, existing::setDescription, up.description());
-                changed |= c;
+                changed |= mergeGoTermFields(existing, up.aspect(), up.description());
             } else {
-                GoTerm gt = new GoTerm();
+                var gt = new GoTerm();
                 gt.setGoId(up.goId());
                 gt.setAspect(up.aspect());
                 gt.setDescription(up.description());
@@ -182,31 +184,37 @@ public final class ProteinMergePolicy {
         return changed;
     }
 
+    static boolean mergeGoTermFields(GoTerm target, Character aspect, String description) {
+        var changed = overwrite(target::getAspect, target::setAspect, aspect);
+        changed |= overwrite(target::getDescription, target::setDescription, description);
+        return changed;
+    }
+
     /**
      * Features: natural key is (featureType, startPos, endPos, note).
      */
     private boolean mergeFeatures(ProteinEntry target, ProteinEntryUpsert incoming) {
-        Set<ProteinFeatureUpsert> incomingFeatures = incoming.features();
+        var incomingFeatures = incoming.features();
         if (incomingFeatures == null || incomingFeatures.isEmpty()) {
             return false;
         }
 
-        Map<FeatureKey, ProteinFeature> existingByKey = target.getFeatures().stream()
+        var existingByKey = target.getFeatures().stream()
                 .collect(Collectors.toMap(
                         f -> new FeatureKey(f.getFeatureType(), f.getStartPos(), f.getEndPos(), f.getNote()),
                         f -> f, (a, _) -> a));
 
-        boolean changed = false;
-        for (ProteinFeatureUpsert up : incomingFeatures) {
-            FeatureKey key = new FeatureKey(up.featureType(), up.startPos(), up.endPos(), up.note());
-            ProteinFeature existing = existingByKey.get(key);
+        var changed = false;
+        for (var up : incomingFeatures) {
+            var key = new FeatureKey(up.featureType(), up.startPos(), up.endPos(), up.note());
+            var existing = existingByKey.get(key);
             if (existing != null) {
-                boolean c = overwrite(existing::getNote, existing::setNote, up.note());
+                var c = overwrite(existing::getNote, existing::setNote, up.note());
                 c |= overwrite(existing::getFeatureId, existing::setFeatureId, up.featureId());
                 c |= overwrite(existing::getEvidence, existing::setEvidence, up.evidence());
                 changed |= c;
             } else {
-                ProteinFeature pf = new ProteinFeature();
+                var pf = new ProteinFeature();
                 pf.setProtein(target);
                 pf.setFeatureType(up.featureType());
                 pf.setStartPos(up.startPos());
@@ -225,26 +233,26 @@ public final class ProteinMergePolicy {
      * Cross-references: natural key is (source, identifier).
      */
     private boolean mergeCrossReferences(ProteinEntry target, ProteinEntryUpsert incoming) {
-        Set<CrossReferenceUpsert> incomingXrefs = incoming.crossReferences();
+        var incomingXrefs = incoming.crossReferences();
         if (incomingXrefs == null || incomingXrefs.isEmpty()) {
             return false;
         }
 
-        Map<XrefKey, CrossReference> existingByKey = target.getCrossReferences().stream()
+        var existingByKey = target.getCrossReferences().stream()
                 .collect(Collectors.toMap(
                         x -> new XrefKey(x.getSource(), x.getIdentifier()),
                         x -> x, (a, _) -> a));
 
-        boolean changed = false;
-        for (CrossReferenceUpsert up : incomingXrefs) {
-            XrefKey key = new XrefKey(up.source(), up.identifier());
-            CrossReference existing = existingByKey.get(key);
+        var changed = false;
+        for (var up : incomingXrefs) {
+            var key = new XrefKey(up.source(), up.identifier());
+            var existing = existingByKey.get(key);
             if (existing != null) {
-                boolean c = overwrite(existing::getSecondaryId, existing::setSecondaryId, up.secondaryId());
+                var c = overwrite(existing::getSecondaryId, existing::setSecondaryId, up.secondaryId());
                 c |= overwrite(existing::getTertiaryInfo, existing::setTertiaryInfo, up.tertiaryInfo());
                 changed |= c;
             } else {
-                CrossReference xr = new CrossReference();
+                var xr = new CrossReference();
                 xr.setProtein(target);
                 xr.setSource(up.source());
                 xr.setIdentifier(up.identifier());
@@ -261,21 +269,21 @@ public final class ProteinMergePolicy {
      * Host organisms: natural key is {@code taxid}.
      */
     private boolean mergeHostOrganisms(ProteinEntry target, ProteinEntryUpsert incoming) {
-        Set<HostOrganismUpsert> incomingHosts = incoming.hostOrganisms();
+        var incomingHosts = incoming.hostOrganisms();
         if (incomingHosts == null || incomingHosts.isEmpty()) {
             return false;
         }
 
-        Map<Integer, HostOrganism> existingByTaxid = target.getHostOrganisms().stream()
+        var existingByTaxid = target.getHostOrganisms().stream()
                 .collect(Collectors.toMap(HostOrganism::getTaxid, h -> h, (a, _) -> a));
 
-        boolean changed = false;
+        var changed = false;
         for (HostOrganismUpsert up : incomingHosts) {
-            HostOrganism existing = existingByTaxid.get(up.taxid());
+            var existing = existingByTaxid.get(up.taxid());
             if (existing != null) {
                 changed |= overwrite(existing::getName, existing::setName, up.name());
             } else {
-                HostOrganism ho = new HostOrganism();
+                var ho = new HostOrganism();
                 ho.setProtein(target);
                 ho.setTaxid(up.taxid());
                 ho.setName(up.name());
@@ -290,24 +298,24 @@ public final class ProteinMergePolicy {
      * Comments: natural key is (commentType, text).
      */
     private boolean mergeComments(ProteinEntry target, ProteinEntryUpsert incoming) {
-        Set<ProteinCommentUpsert> incomingComments = incoming.comments();
+        var incomingComments = incoming.comments();
         if (incomingComments == null || incomingComments.isEmpty()) {
             return false;
         }
 
-        Map<CommentKey, ProteinComment> existingByKey = target.getComments().stream()
+        var existingByKey = target.getComments().stream()
                 .collect(Collectors.toMap(
                         c -> new CommentKey(c.getCommentType(), c.getText()),
                         c -> c, (a, _) -> a));
 
-        boolean changed = false;
-        for (ProteinCommentUpsert up : incomingComments) {
-            CommentKey key = new CommentKey(up.commentType(), up.text());
-            ProteinComment existing = existingByKey.get(key);
+        var changed = false;
+        for (var up : incomingComments) {
+            var key = new CommentKey(up.commentType(), up.text());
+            var existing = existingByKey.get(key);
             if (existing != null) {
                 changed |= overwrite(existing::getText, existing::setText, up.text());
             } else {
-                ProteinComment pc = new ProteinComment();
+                var pc = new ProteinComment();
                 pc.setProtein(target);
                 pc.setCommentType(up.commentType());
                 pc.setText(up.text());
@@ -322,22 +330,22 @@ public final class ProteinMergePolicy {
      * Publications: natural key is pubmedId, else doi, else (authors+title+journal).
      */
     private boolean mergePublications(ProteinEntry target, ProteinEntryUpsert incoming) {
-        Set<ProteinPublicationUpsert> incomingPubs = incoming.publications();
+        var incomingPubs = incoming.publications();
         if (incomingPubs == null || incomingPubs.isEmpty()) {
             return false;
         }
 
-        Map<PublicationKey, ProteinPublication> existingByKey = target.getPublications().stream()
+        var existingByKey = target.getPublications().stream()
                 .collect(Collectors.toMap(
                         p -> publicationKey(p.getPubmedId(), p.getDoi(), p.getAuthors(), p.getTitle(), p.getJournal()),
                         p -> p, (a, _) -> a));
 
-        boolean changed = false;
-        for (ProteinPublicationUpsert up : incomingPubs) {
-            PublicationKey key = publicationKey(up.pubmedId(), up.doi(), up.authors(), up.title(), up.journal());
-            ProteinPublication existing = existingByKey.get(key);
+        var changed = false;
+        for (var up : incomingPubs) {
+            var key = publicationKey(up.pubmedId(), up.doi(), up.authors(), up.title(), up.journal());
+            var existing = existingByKey.get(key);
             if (existing != null) {
-                boolean c = overwrite(existing::getRefNumber, existing::setRefNumber, up.refNumber());
+                var c = overwrite(existing::getRefNumber, existing::setRefNumber, up.refNumber());
                 c |= overwrite(existing::getPubmedId, existing::setPubmedId, up.pubmedId());
                 c |= overwrite(existing::getDoi, existing::setDoi, up.doi());
                 c |= overwrite(existing::getAuthors, existing::setAuthors, up.authors());
@@ -345,7 +353,7 @@ public final class ProteinMergePolicy {
                 c |= overwrite(existing::getJournal, existing::setJournal, up.journal());
                 changed |= c;
             } else {
-                ProteinPublication pp = new ProteinPublication();
+                var pp = new ProteinPublication();
                 pp.setProtein(target);
                 pp.setRefNumber(up.refNumber());
                 pp.setPubmedId(up.pubmedId());
@@ -365,9 +373,9 @@ public final class ProteinMergePolicy {
     /**
      * @return {@code true} if the incoming value is present and differs from the stored one
      */
-    private <T> boolean overwrite(java.util.function.Supplier<T> getter,
-                                  java.util.function.Consumer<T> setter,
-                                  T incoming) {
+    private static <T> boolean overwrite(java.util.function.Supplier<T> getter,
+                                         java.util.function.Consumer<T> setter,
+                                         T incoming) {
         if (incoming == null) {
             return false; // absent ⇒ keep stored value
         }

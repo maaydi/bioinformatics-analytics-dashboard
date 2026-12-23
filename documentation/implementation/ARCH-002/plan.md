@@ -618,7 +618,7 @@ and golden files still match (AC-13, AC-14).
   aggregate_version, event_type, topic, message_key, payload `JSONB`, correlation_id, occurred_at, published_at,
   attempts, last_error) with a partial index on unpublished rows.
 - [x] 4.4 `ProteinMergeService` implementing §3.2, backed by a pure `ProteinMergePolicy` (no I/O) that is fully
-  unit-testable.
+  unit-testable. Resolve shared keywords and GO terms by catalog-wide natural key before inserting new rows.
 - [ ] 4.5 `ProteinIngestionService`: chunk transaction = lock ordered by accession → merge → batch write → outbox rows
   (JDBC batch) → counters.
 - [ ] 4.6 Thin internal controllers per §3.3; Bean Validation per `validation-rules.md`; max chunk size; errors in the

@@ -6,12 +6,15 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * Spring Data JPA repository for {@link Keyword}.
  */
 public interface KeywordRepository
         extends JpaRepository<Keyword, Integer> {
+
+    List<Keyword> findAllByNameIn(Set<String> names);
 
     @Query(value = """
             SELECT DISTINCT name FROM keyword WHERE LOWER(name) LIKE LOWER(CONCAT('%', :query, '%')) LIMIT 10

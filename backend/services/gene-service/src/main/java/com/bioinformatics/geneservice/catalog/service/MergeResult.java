@@ -20,8 +20,8 @@ import java.util.List;
  *
  * @param action      the merge outcome
  * @param mergedEntry the resulting entity (new or existing)
- * @param newKeywords keywords that must be created (by name) and linked
- * @param newGoTerms  GO terms that must be created (by goId) and linked
+ * @param newKeywords keyword links to resolve by name (only newly inserted rows after persistence)
+ * @param newGoTerms  GO term links to resolve by GO ID (only newly inserted rows after persistence)
  */
 public record MergeResult(
         MergeAction action,

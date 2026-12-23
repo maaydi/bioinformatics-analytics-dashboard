@@ -1,6 +1,8 @@
 package com.bioinformatics.geneservice.catalog.service;
 
 import com.bioinformatics.gene.model.v1.ProteinEntryUpsert;
+import com.bioinformatics.geneservice.catalog.entity.GoTerm;
+import com.bioinformatics.geneservice.catalog.entity.Keyword;
 import com.bioinformatics.geneservice.catalog.entity.ProteinEntry;
 import com.bioinformatics.geneservice.catalog.repository.*;
 import lombok.RequiredArgsConstructor;
@@ -8,8 +10,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Spring service that orchestrates the §3.2 merge workflow:
@@ -72,21 +78,68 @@ public class ProteinMergeService {
         entry.setRevision(entry.getRevision() + 1);
         entry.setLastIngestionId(ingestionId);
 
-        persist(result);
+        result = persist(result);
         log.debug("Merge complete: accession={} action={} revision={}", accession, result.action(), entry.getRevision());
         return result;
     }
 
-    private void persist(MergeResult result) {
+    private MergeResult persist(MergeResult result) {
         var entry = result.mergedEntry();
+        // Repository lookups may flush the managed entry; don't leave transient shared links attached.
         if (!result.newKeywords().isEmpty()) {
-            keywordRepository.saveAll(result.newKeywords());
+            entry.getKeywords().removeAll(result.newKeywords());
         }
         if (!result.newGoTerms().isEmpty()) {
-            goTermRepository.saveAll(result.newGoTerms());
+            entry.getGoTerms().removeAll(result.newGoTerms());
         }
+        var newKeywords = linkKeywords(entry, result.newKeywords());
+        var newGoTerms = linkGoTerms(entry, result.newGoTerms());
         proteinEntryRepository.save(entry);
         persistTransientChildren(entry);
+        return new MergeResult(result.action(), entry, newKeywords, newGoTerms);
+    }
+
+    private List<Keyword> linkKeywords(ProteinEntry entry, List<Keyword> candidates) {
+        if (candidates.isEmpty()) {
+            return List.of();
+        }
+        var names = candidates.stream().map(Keyword::getName).collect(Collectors.toSet());
+        var existing = keywordRepository.findAllByNameIn(names).stream()
+                .collect(Collectors.toMap(Keyword::getName, Function.identity()));
+
+        var newKeywords = candidates.stream().filter(keyword -> !existing.containsKey(keyword.getName())).toList();
+        if (!newKeywords.isEmpty()) {
+            keywordRepository.saveAll(newKeywords);
+        }
+        for (var candidate : candidates) {
+            entry.getKeywords().add(existing.getOrDefault(candidate.getName(), candidate));
+        }
+        return newKeywords;
+    }
+
+    private List<GoTerm> linkGoTerms(ProteinEntry entry, List<GoTerm> candidates) {
+        if (candidates.isEmpty()) {
+            return List.of();
+        }
+        var goIds = candidates.stream().map(GoTerm::getGoId).collect(Collectors.toSet());
+        var existing = goTermRepository.findAllByGoIdIn(goIds).stream()
+                .collect(Collectors.toMap(GoTerm::getGoId, Function.identity()));
+
+        var newGoTerms = new ArrayList<GoTerm>();
+        for (var candidate : candidates) {
+            var stored = existing.get(candidate.getGoId());
+            if (stored == null) {
+                newGoTerms.add(candidate);
+            } else {
+                ProteinMergePolicy.mergeGoTermFields(stored, candidate.getAspect(), candidate.getDescription());
+                entry.getGoTerms().add(stored);
+            }
+        }
+        if (!newGoTerms.isEmpty()) {
+            goTermRepository.saveAll(newGoTerms);
+            entry.getGoTerms().addAll(newGoTerms);
+        }
+        return List.copyOf(newGoTerms);
     }
 
     private void persistTransientChildren(ProteinEntry entry) {
