@@ -1,8 +1,12 @@
 package com.bioinformatics.geneservice.gene;
 
+import com.bioinformatics.gene.model.v1.GoTermDto;
 import com.bioinformatics.gene.model.v1.PageResponse;
+import com.bioinformatics.gene.model.v1.ProteinDetailDto;
 import com.bioinformatics.gene.model.v1.ProteinSummaryDto;
+import com.bioinformatics.geneservice.catalog.entity.GoTerm;
 import com.bioinformatics.geneservice.catalog.entity.ProteinEntry;
+import com.bioinformatics.geneservice.catalog.repository.GoTermRepository;
 import com.bioinformatics.geneservice.catalog.repository.ProteinEntryRepository;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -19,6 +23,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
@@ -47,6 +52,10 @@ class GeneControllerIntegrationTest {
     RestTestClient restClient;
     @Autowired
     ProteinEntryRepository proteinEntryRepository;
+    @Autowired
+    GoTermRepository goTermRepository;
+    @Autowired
+    JdbcTemplate jdbc;
 
     @TestConfiguration
     static class CacheTestConfig {
@@ -60,8 +69,45 @@ class GeneControllerIntegrationTest {
     @BeforeEach
     void setUp() {
         proteinEntryRepository.deleteAll();
+        goTermRepository.deleteAll();
     }
 
+
+    @Test
+    void getGene_returnsTheEvidenceCodeOfEachGoTerm() {
+        var kinase = goTermRepository.save(GoTerm.builder().goId("GO:0004672").aspect('F')
+                .description("protein kinase activity").build());
+        var binding = goTermRepository.save(GoTerm.builder().goId("GO:0005524").aspect('F')
+                .description("ATP binding").build());
+        var entry = ProteinEntry.builder()
+                .accession("ACC9")
+                .entryName("entry9")
+                .reviewed(true)
+                .organismName("Org")
+                .taxid(9606)
+                .length(100)
+                .evidenceLevel((short) 1)
+                .createdAt(Instant.now())
+                .updatedAt(Instant.now())
+                .goTerms(new java.util.HashSet<>(List.of(kinase, binding)))
+                .build();
+        proteinEntryRepository.save(entry);
+        jdbc.update("UPDATE public.protein_go_term SET evidence_code = 'IDA' WHERE go_term_id = ?", kinase.getId());
+
+        restClient.get()
+                .uri("/api/genes/ACC9")
+                .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt())
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(ProteinDetailDto.class)
+                .consumeWith(result -> {
+                    var goTerms = result.getResponseBody().goTerms();
+                    assertThat(goTerms).extracting(GoTermDto::goId, GoTermDto::evidenceCode)
+                            .containsExactlyInAnyOrder(
+                                    org.assertj.core.groups.Tuple.tuple("GO:0004672", "IDA"),
+                                    org.assertj.core.groups.Tuple.tuple("GO:0005524", null));
+                });
+    }
 
     @Test
     void getGenes_returnsPageResponse() {

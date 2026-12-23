@@ -81,6 +81,9 @@ public class ProteinEntryService {
             p.setCrossReferences(new HashSet<>(crossRefs));
             p.setComments(new HashSet<>(comments));
             p.setPublications(new HashSet<>(publications));
+            p.setGoEvidenceCodes(proteinEntryRepository.findGoEvidence(p.getId()).stream()
+                    .collect(Collectors.toMap(ProteinEntryRepository.GoEvidence::getGoId,
+                            ProteinEntryRepository.GoEvidence::getEvidenceCode, (first, second) -> first)));
             log.debug("Loaded additional details for accession={} with crossRefs={}, comments={}, publications={}",
                     accession, crossRefs.size(), comments.size(), publications.size());
         });

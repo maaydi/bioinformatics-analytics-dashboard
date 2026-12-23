@@ -8,8 +8,10 @@ import org.hibernate.type.SqlTypes;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static com.bioinformatics.shared.models.db.DbSchema.GENES_SCHEMA;
@@ -165,6 +167,15 @@ public class ProteinEntry {
     @OneToMany(mappedBy = "protein", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private Set<HostOrganism> hostOrganisms = new HashSet<>();
+
+    /**
+     * GO evidence code (for example {@code IEA}) by GO id. It belongs to the link between this protein and
+     * the term, not to the term, so it is transient here and the import writer stores it in
+     * {@code protein_go_term.evidence_code}.
+     */
+    @Transient
+    @Builder.Default
+    private Map<String, String> goEvidenceCodes = new HashMap<>();
 
     /**
      * Cross-references are intentionally transient because they are loaded in a dedicated repository

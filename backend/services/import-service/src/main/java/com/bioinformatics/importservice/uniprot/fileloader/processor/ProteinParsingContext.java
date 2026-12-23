@@ -5,8 +5,11 @@ import com.bioinformatics.common.gene.entity.*;
 import lombok.Data;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -24,6 +27,10 @@ public class ProteinParsingContext {
     private final List<ProteinComment.ProteinCommentBuilder> commBuilders = new ArrayList<>();
     private final Set<CrossReference> crossRefs = new HashSet<>();
     private final List<String> keywordLines = new ArrayList<>();
+    /** GO terms of the entry by GO id, so that a term repeated in the file is kept once. */
+    private final Map<String, GoTerm> goTerms = new LinkedHashMap<>();
+    /** GO evidence code (for example {@code IEA}) by GO id. */
+    private final Map<String, String> goEvidenceCodes = new HashMap<>();
     private final List<ProteinFeature.ProteinFeatureBuilder> featureBuilders = new ArrayList<>();
 
     private boolean inSequence = false;
@@ -52,6 +59,8 @@ public class ProteinParsingContext {
         if (!synonyms.isEmpty()) {
             entryBuilder.geneNameSynonyms(synonyms.toArray(new String[0]));
         }
+        entryBuilder.goTerms(new HashSet<>(goTerms.values()));
+        entryBuilder.goEvidenceCodes(new HashMap<>(goEvidenceCodes));
         entryBuilder.hostOrganisms(hostOrganisms);
         entryBuilder.features(
                 featureBuilders

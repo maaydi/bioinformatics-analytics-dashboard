@@ -82,5 +82,21 @@ class GoTermResolverTest {
                 .containsExactlyInAnyOrder("GO:0008150", "GO:0003674", "GO:0005575");
         verify(goTermRepository).saveAll(any());
     }
-}
 
+    @Test
+    void resolveGoTermsSavesAGoIdOnlyOnceWhenItIsRepeated() {
+        var first = GoTerm.builder().goId("GO:0003674").aspect('F').description("molecular_function").build();
+        var again = GoTerm.builder().goId("GO:0003674").aspect('F').description("molecular_function").build();
+        when(goTermRepository.saveAll(any())).thenAnswer(invocation -> {
+            Iterable<GoTerm> terms = invocation.getArgument(0);
+            var saved = new java.util.ArrayList<GoTerm>();
+            terms.forEach(t -> saved.add(GoTerm.builder().id(9).goId(t.getGoId()).aspect('F').description("x").build()));
+            return saved;
+        });
+
+        var result = resolver.resolveGoTerms(Set.of(first, again));
+
+        assertThat(result).extracting(GoTerm::getGoId).containsExactly("GO:0003674");
+        verify(goTermRepository).saveAll(argThat(terms -> ((java.util.Collection<?>) terms).size() == 1));
+    }
+}

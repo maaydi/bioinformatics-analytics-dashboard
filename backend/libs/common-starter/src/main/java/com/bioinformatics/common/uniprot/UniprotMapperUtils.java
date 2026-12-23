@@ -44,6 +44,33 @@ public class UniprotMapperUtils {
         return orfNames.length == 0 ? null : orfNames;
     }
 
+    /** Longest GO evidence code that {@code protein_go_term.evidence_code} can hold. */
+    private static final int MAX_GO_EVIDENCE_CODE_LENGTH = 10;
+
+    /**
+     * Returns the GO evidence code from a value such as {@code IEA:InterPro}, which is the part before the
+     * source. Returns {@code null} when there is no code, or when it does not fit the database column.
+     */
+    public static String goEvidenceCode(String value) {
+        if (value == null) return null;
+        var colon = value.indexOf(':');
+        var code = (colon >= 0 ? value.substring(0, colon) : value).trim();
+        return code.isEmpty() || code.length() > MAX_GO_EVIDENCE_CODE_LENGTH ? null : code;
+    }
+
+    /**
+     * Returns the GO evidence code of a {@code GO} cross-reference, from its {@code GoEvidenceType} property.
+     */
+    public static String goEvidenceCodeOf(UniProtKBCrossReference ref) {
+        if (ref.properties() == null) return null;
+        return ref.properties().stream()
+                .filter(prop -> "GoEvidenceType".equals(prop.key()))
+                .map(prop -> goEvidenceCode(prop.value()))
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
+    }
+
     public static CrossReferenceData extractCrossReferenceData(UniProtKBCrossReference ref) {
         char aspect = '?';
         var description = "";

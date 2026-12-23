@@ -23,7 +23,9 @@ public record GoTermDto(
         @ExportField(name = "aspect", displayName = "GO Aspect", description = "Branch of Gene Ontology: P (Biological Process), F (Molecular Function), or C (Cellular Component)")
         Character aspect,
         @ExportField(name = "description", displayName = "GO Description", description = "Human-readable description of the Gene Ontology term")
-        String description
+        String description,
+        @ExportIgnore
+        String evidenceCode
 ) implements ExportFormatSerializable {
     @Override
     public Map<String, Object> row() {

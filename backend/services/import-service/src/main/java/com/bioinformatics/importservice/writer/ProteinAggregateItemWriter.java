@@ -8,8 +8,10 @@ import com.bioinformatics.common.gene.repository.CrossReferenceRepository;
 import com.bioinformatics.common.gene.repository.ProteinCommentRepository;
 import com.bioinformatics.common.gene.repository.ProteinEntryRepository;
 import com.bioinformatics.common.gene.repository.ProteinPublicationRepository;
+import com.bioinformatics.shared.models.db.DbSchema;
 import jakarta.persistence.EntityManager;
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.Session;
 import org.springframework.batch.infrastructure.item.Chunk;
 import org.springframework.batch.infrastructure.item.ItemWriter;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -17,6 +19,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Batch ItemWriter that persists a {@link ProteinEntry} and its children
@@ -106,6 +109,7 @@ public class ProteinAggregateItemWriter implements ItemWriter<ProteinEntry> {
         }
 
         entityManager.flush();
+        storeGoEvidenceCodes(items);
         entityManager.clear();
 
         log.debug("Wrote chunk: {} protein entries, {} cross-refs, {} comments, {} publications",
@@ -123,5 +127,37 @@ public class ProteinAggregateItemWriter implements ItemWriter<ProteinEntry> {
         entry.getCrossReferences().forEach(c -> c.setId(null));
         entry.getComments().forEach(c -> c.setId(null));
         entry.getPublications().forEach(p -> p.setId(null));
+    }
+
+    /**
+     * Sets {@code protein_go_term.evidence_code} on the links that JPA just inserted. The code belongs to the
+     * link between a protein and a GO term, which the entity maps as a plain many-to-many.
+     */
+    private void storeGoEvidenceCodes(List<? extends ProteinEntry> items) {
+        var updates = new ArrayList<Object[]>();
+        for (var entry : items) {
+            for (var term : entry.getGoTerms()) {
+                var code = entry.getGoEvidenceCodes().get(term.getGoId());
+                if (code != null) {
+                    updates.add(new Object[]{code, entry.getId(), term.getId()});
+                }
+            }
+        }
+        if (updates.isEmpty()) {
+            return;
+        }
+        entityManager.unwrap(Session.class).doWork(connection -> {
+            var sql = "UPDATE " + DbSchema.GENES_SCHEMA
+                    + ".protein_go_term SET evidence_code = ? WHERE protein_id = ? AND go_term_id = ?";
+            try (var statement = connection.prepareStatement(sql)) {
+                for (var update : updates) {
+                    statement.setString(1, (String) update[0]);
+                    statement.setLong(2, (Long) update[1]);
+                    statement.setInt(3, (Integer) update[2]);
+                    statement.addBatch();
+                }
+                statement.executeBatch();
+            }
+        });
     }
 }

@@ -52,6 +52,25 @@ public interface ProteinEntryRepository
             """)
     Optional<ProteinEntry> findAdditionalDetails(@Param("accession") String accession);
 
+    /**
+     * The evidence code of each GO term of a protein. The code lives on the {@code protein_go_term} link,
+     * which the entity maps as a plain many-to-many without the column.
+     */
+    @Query(value = """
+            SELECT g.go_id AS goId, l.evidence_code AS evidenceCode
+            FROM protein_go_term l
+            JOIN go_term g ON g.id = l.go_term_id
+            WHERE l.protein_id = :proteinId AND l.evidence_code IS NOT NULL
+            """, nativeQuery = true)
+    List<GoEvidence> findGoEvidence(@Param("proteinId") Long proteinId);
+
+    /** One row of {@link #findGoEvidence}. */
+    interface GoEvidence {
+        String getGoId();
+
+        String getEvidenceCode();
+    }
+
     @Query("""
                 SELECT p.accession FROM ProteinEntry p
             """)

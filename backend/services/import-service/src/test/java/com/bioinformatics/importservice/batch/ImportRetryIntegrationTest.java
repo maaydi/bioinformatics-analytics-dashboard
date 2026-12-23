@@ -73,7 +73,10 @@ class ImportRetryIntegrationTest {
 
     @BeforeEach
     void emptyCatalog() {
-        jdbc.execute("TRUNCATE public.protein_entry, public.keyword CASCADE");
+        // Hibernate generates this schema from the entities and maps the join table without the column that
+        // gene-service's migration V1 creates for it.
+        jdbc.execute("ALTER TABLE public.protein_go_term ADD COLUMN IF NOT EXISTS evidence_code VARCHAR(10)");
+        jdbc.execute("TRUNCATE public.protein_entry, public.keyword, public.go_term CASCADE");
     }
 
     @Test
@@ -127,6 +130,32 @@ class ImportRetryIntegrationTest {
         assertThat(jdbc.queryForList("SELECT name FROM public.keyword ORDER BY name", String.class))
                 .containsExactly("ATP-binding", "Kinase", "Transferase");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM public.protein_keyword", Integer.class)).isEqualTo(5);
+    }
+
+    @Test
+    void goLinesAreStoredAsGoTermsWithTheirEvidenceCode() throws Exception {
+        var first = RECORD.replace("KW   %s.", """
+                KW   Kinase.
+                DR   GO; GO:0005524; F:ATP binding; IEA:InterPro.
+                DR   GO; GO:0004672; F:protein kinase activity; IDA:UniProtKB.
+                DR   Pfam; PF00069; Pkinase; 1.""".replace("                ", ""));
+        var second = RECORD.replace("KW   %s.", """
+                KW   Kinase.
+                DR   GO; GO:0005524; F:ATP binding; IDA:UniProtKB.""".replace("                ", ""));
+        var file = Files.writeString(uploads.resolve("go.dat"), first.formatted("P10011") + second.formatted("P10012"));
+
+        assertThat(runImport(file)).isEqualTo(BatchStatus.COMPLETED);
+
+        assertThat(jdbc.queryForList("SELECT go_id || ' ' || aspect || ' ' || description FROM public.go_term ORDER BY go_id",
+                String.class)).containsExactly("GO:0004672 F protein kinase activity", "GO:0005524 F ATP binding");
+        assertThat(jdbc.queryForList("""
+                SELECT p.accession || ' ' || g.go_id || ' ' || l.evidence_code
+                FROM public.protein_go_term l
+                JOIN public.protein_entry p ON p.id = l.protein_id
+                JOIN public.go_term g ON g.id = l.go_term_id
+                """, String.class)).containsExactlyInAnyOrder(
+                "P10011 GO:0005524 IEA", "P10011 GO:0004672 IDA", "P10012 GO:0005524 IDA");
+        assertThat(jdbc.queryForList("SELECT source FROM public.cross_reference", String.class)).containsExactly("Pfam");
     }
 
     @Test

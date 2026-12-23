@@ -75,7 +75,7 @@ class ExportItemProcessorTest {
         var dto = ProteinDetailDto.builder()
                 .crossReferences(Set.of(new CrossReferenceDto(0L, "RefSeq", "NP_001", null, null)))
                 .hostOrganisms(Set.of(new HostOrganismDto(0L, 9606, "Homo sapiens")))
-                .goTerms(Set.of(new GoTermDto(0, "GO:0008150", 'P', null)))
+                .goTerms(Set.of(new GoTermDto(0, "GO:0008150", 'P', null, null)))
                 .evidenceLevel((short) 1)
                 .build();
 

@@ -11,7 +11,6 @@ Defects and unfinished work found in the current code, ready to be planned. This
 
 | ID | Area | Gap | Priority | Evidence | Ticket |
 |---|---|---|---|---|---|
-| [GAP-14](#gap-14) | Import | GO terms from `.dat` files are stored as cross-references | P1 | run | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-05](#gap-05) | Import | TSV files are accepted but never imported | P2 | run | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-15](#gap-15) | Import, frontend | The import strategy is always "overwrite", but existing proteins are never overwritten | P2 | code | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-06](#gap-06) | Analytics, gene | Cached results stay stale for up to 6 hours after an import | P2 | code | [FIX-001](implementation/FIX-001/overview.md) |
@@ -25,7 +24,7 @@ Defects and unfinished work found in the current code, ready to be planned. This
 **Planning notes**
 
 - All current gaps are planned in [FIX-001](implementation/FIX-001/plan.md), with the order of work and the [open decisions](implementation/FIX-001/analyse.md).
-- Fix GAP-14 before the first import on the new database. The next deployment starts empty, so no cleanup of old rows is planned. Data imported before these fixes must be imported again.
+- Data imported before the phase 1 fixes of [FIX-001](implementation/FIX-001/plan.md) (2026-12-23) can have wrong accessions, keywords, and GO terms, and must be imported again. No cleanup of old rows is planned.
 - [ARCH-002](implementation/ARCH-002/plan.md) will rework import writes (P5) and analytics refresh (P6), which overlaps with GAP-06 and GAP-09.
 
 **Workflow.** When you plan a gap, create its [ticket folder](constitution.md#ticket-workflow) and put the ticket ID in the table. When it is fixed, remove the entry here and update the affected pages. Do not reuse IDs.
@@ -109,17 +108,6 @@ Defects and unfinished work found in the current code, ready to be planned. This
 - **Problem:** comments cite old sections of `overview.md`, `domain-model.md`, and `validation-rules.md`. The [overview page](overview.md) maps its old numbers; the other two pages do not.
 - **Start at:** search the code for `overview.md`, `domain-model.md`, and `validation-rules.md`.
 - **Done when:** comments link to the current page without a section number. Leave applied SQL migrations alone, because editing them changes their Flyway checksum.
-
-<a name="gap-14"></a>
-
-### GAP-14: GO terms from .dat files are not stored as GO terms
-
-- **Problem:** the `DR   GO; ...` lines are saved as `cross_reference` rows, one per protein and term. `go_term` and `protein_go_term` stay empty for file imports. Remote imports fill them correctly. In both cases, `protein_go_term.evidence_code` is never set.
-- **Impact:** the same GO term is repeated for every protein that has it, GO filters do not find proteins imported from a file, and the result depends on how a protein was imported.
-- **Start at:** [CrossReferencesProcessor](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/uniprot/fileloader/processor/handler/CrossReferencesProcessor.java), [GoTermResolver](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/resolver/GoTermResolver.java)
-- **Done when:**
-  - file and remote imports of the same protein produce the same GO terms, and no GO cross-references;
-  - `evidence_code` is stored for both, and shown in the "Evidence Code" column of the protein page. That column exists today but is always empty, because the gene API does not return the value.
 
 <a name="gap-15"></a>
 

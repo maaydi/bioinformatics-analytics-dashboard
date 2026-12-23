@@ -1,6 +1,7 @@
 package com.bioinformatics.importservice.batch.processor;
 
 import com.bioinformatics.common.gene.entity.ProteinEntry;
+import com.bioinformatics.importservice.resolver.GoTermResolver;
 import com.bioinformatics.importservice.resolver.KeywordResolver;
 import com.bioinformatics.importservice.uniprot.fileloader.processor.LineProcessorRegistry;
 import com.bioinformatics.importservice.uniprot.fileloader.processor.ProteinEntryItemProcessor;
@@ -23,6 +24,9 @@ class ProteinEntryItemProcessorTest {
 
     @Mock
     private KeywordResolver keywordResolver;
+
+    @Mock
+    private GoTermResolver goTermResolver;
 
     @Mock
     private LineProcessorRegistry registry;

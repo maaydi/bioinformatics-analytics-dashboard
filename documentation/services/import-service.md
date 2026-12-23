@@ -10,7 +10,7 @@
 
 | Input | How it is read | State |
 |---|---|---|
-| `.dat` upload | UniProt flat file. A record runs from `ID` to `//`, with one handler per two-letter tag (`AC`, `GN`, `FT`...) | Works, but has a data defect: GO terms ([GAP-14](../known-gaps.md#gap-14)) |
+| `.dat` upload | UniProt flat file. A record runs from `ID` to `//`, with one handler per two-letter tag (`AC`, `GN`, `FT`...) | Works |
 | `.tsv` upload | First line skipped, then each row goes to the same tag parser | **Not usable**, see [GAP-05](../known-gaps.md#gap-05) |
 | Saved filter (remote) | Filter fetched from gene-service, then matching entries read from the UniProt API | Works |
 
@@ -24,6 +24,7 @@
 **Good to know**
 
 - **Existing proteins are skipped, not updated.** Importing a newer UniProt release does not refresh proteins already in the catalog.
+- **GO terms are the same for file and remote imports.** A `DR   GO;` line becomes a row in `go_term` and a link in `protein_go_term`, with the evidence code (for example `IEA`) in `protein_go_term.evidence_code`. It is not stored as a cross-reference. The gene API returns the code as `evidenceCode`, and the protein page shows it.
 - **Known accessions, keywords, and GO terms live in memory.** They are reloaded from the database when a job starts, so a failed import can simply be started again.
 - File imports tolerate 1,000 malformed records (`APP_BATCH_SKIP_LIMIT`), then fail. An entry rejected by the database is skipped too and counts toward the same limit. Each write runs in its own transaction, so a rejected entry does not stop the others. The remote step skips nothing.
 - `strategy` only affects the stored file name: `overwrite` keeps the original name, any other value adds a unique prefix. It does not change catalog behavior, and the UI always sends `OVERWRITE` ([GAP-15](../known-gaps.md#gap-15)).

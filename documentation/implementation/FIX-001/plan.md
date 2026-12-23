@@ -4,7 +4,7 @@
 
 **Status:** `in-progress`. Work in phase order. Each phase can be reviewed and released on its own.
 
-Finish phase 1 before the first import on the new database. There is no cleanup of older rows ([Q2](analyse.md)).
+Phase 1 must be finished before the first import on the new database, and it is (2026-12-23). There is no cleanup of older rows ([Q2](analyse.md)).
 
 ## Phase 1: Import data
 
@@ -12,7 +12,7 @@ Finish phase 1 before the first import on the new database. There is no cleanup 
 |---|---|---|---|---|---|
 | 1.1 | Use only the first accession of the first `AC` line | GAP-01 | AC-1 | | `done` |
 | 1.2 | Join the `KW` lines, remove evidence tags, trim names | GAP-13 | AC-2 | | `done` |
-| 1.3 | Turn `DR   GO;` lines into GO terms, not cross-references. Store the evidence code for file and remote imports, and return it in the gene API | GAP-14 | AC-3, AC-17 | | `not-started` |
+| 1.3 | Turn `DR   GO;` lines into GO terms, not cross-references. Store the evidence code for file and remote imports, and return it in the gene API | GAP-14 | AC-3, AC-17 | | `done` |
 | 1.4 | Reload the lookups when a job starts. Save new keywords and GO terms in their own transaction | GAP-04 | AC-5 | | `done` |
 | 1.5 | Gene-service migration for existing duplicates | GAP-13, GAP-14 | AC-4 | | `dropped` (Q2) |
 | 1.6 | Correct proteins stored under a wrong accession | GAP-01 | AC-1 | | `dropped` (Q2) |
@@ -64,6 +64,8 @@ Add one row per finished task.
 | 2026-12-23 | 1.1 | `mvn -f backend\pom.xml -pl services/import-service -am test` | 123 import-service tests pass |
 | 2026-12-23 | 1.2 | `KeywordsProcessorTest` (6 new cases) and `ImportRetryIntegrationTest` (entry with a keyword tag wrapped over two lines) before and after the fix | all 7 failed before (names kept their tags, wrapped tags became extra keywords), pass after |
 | 2026-12-23 | 1.2 | `mvn -f backend\pom.xml -pl services/import-service -am test` | 130 import-service tests pass |
+| 2026-12-23 | 1.3 | `CrossReferencesProcessorTest` (4), `GoTermResolverTest` (1), `UniProtEntryMapperGoTermTest` (3), `ImportRetryIntegrationTest` (real job: 2 proteins sharing a GO term, different evidence codes), `GeneControllerIntegrationTest` (detail returns `evidenceCode`) before and after the change | all failed or did not compile before, pass after |
+| 2026-12-23 | 1.3 | `mvn -f backend\pom.xml -pl libs/common-starter,libs/gene-model-lib,services/gene-service,services/export-service,services/import-service -am test` | all pass: common-starter 193, import-service 136, gene-service 341 |
 
 **Coverage:** not measured yet. It must be 80% or more to close the ticket.
 
@@ -73,3 +75,6 @@ Add one row per finished task.
 - **New gap.** GAP-16 was found while testing 1.4 and added as task 1.7.
 - **1.7 had two causes.** (1) After a rollback, Spring Batch writes the same objects again, and they still held the IDs of the rolled-back attempt, so Hibernate merged them as existing rows. `ProteinAggregateItemWriter` now clears those IDs. (2) Spring Batch writes all items of a rolled-back chunk in one transaction, and PostgreSQL aborts it at the first rejected entry. The writer now writes each call in its own transaction.
 - **Not covered by 1.7.** Only `ConstraintViolationException` and `StaleObjectStateException` are skippable. Other database errors (for example text with a NUL byte, `DataException`) still fail the job.
+- **1.3 and the test schema.** The import-service tests build their schema from the entities, so the generated `protein_go_term` has no `evidence_code`. The integration test adds the column. The real table has it since gene-service migration V1, and the gene-service test runs on that migration.
+- **Not covered by 1.3.** The gene-service merge endpoint (`ProteinEntryUpsert`, `GoTermUpsert`, ARCH-002 P4) does not carry the evidence code, and import-service does not use it yet. Add the code there when ARCH-002 P5 moves imports onto it.
+- **Wrong GO lines are skipped.** A `DR   GO;` line without a GO id or a `P`, `F`, or `C` aspect is a malformed record: the entry is skipped and counted, like other malformed entries.

@@ -1,6 +1,7 @@
 package com.bioinformatics.importservice.uniprot.fileloader.processor;
 
 import com.bioinformatics.common.gene.entity.ProteinEntry;
+import com.bioinformatics.importservice.resolver.GoTermResolver;
 import com.bioinformatics.importservice.resolver.KeywordResolver;
 import lombok.AllArgsConstructor;
 import org.jspecify.annotations.NonNull;
@@ -21,6 +22,7 @@ public class ProteinEntryItemProcessor implements ItemProcessor<String, ProteinE
      */
 
     private final KeywordResolver keywordResolver;
+    private final GoTermResolver goTermResolver;
     private final LineProcessorRegistry registry;
 
     @Override
@@ -37,7 +39,10 @@ public class ProteinEntryItemProcessor implements ItemProcessor<String, ProteinE
         }
         // Resolve keywords using the injected bean, keeping context strictly data
         var resolvedKeywords = keywordResolver.resolveKeywords(context.getKeywords());
-        return context.build(resolvedKeywords);
+        var entry = context.build(resolvedKeywords);
+        // Replace the GO term stubs with persisted ones, like the remote import does
+        entry.setGoTerms(goTermResolver.resolveGoTerms(entry.getGoTerms()));
+        return entry;
 
 
     }

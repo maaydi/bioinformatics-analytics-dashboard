@@ -8,6 +8,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
@@ -43,22 +44,26 @@ public class GoTermResolver {
                 .forEach(goTerm -> goTermCache.put(goTerm.getGoId(), goTerm));
     }
 
+    /**
+     * Returns the persisted term for each GO id, saving the ones that are new. A GO id that is repeated in
+     * the input is kept once, because {@code go_id} is unique.
+     */
     @Locked.Write
     public Set<GoTerm> resolveGoTerms(final Set<GoTerm> goTermSet) {
         var result = new HashSet<GoTerm>();
-        var newTerms = new HashSet<GoTerm>();
+        var newTerms = new HashMap<String, GoTerm>();
         for (var go : goTermSet) {
             var g = goTermCache.get(go.getGoId());
             if (Objects.nonNull(g)) {
                 result.add(g);
             } else {
-                newTerms.add(go);
+                newTerms.putIfAbsent(go.getGoId(), go);
             }
         }
         if (newTerms.isEmpty()) {
             return result;
         }
-        var saved = newTransaction.execute(_ -> goTermRepository.saveAll(newTerms));
+        var saved = newTransaction.execute(_ -> goTermRepository.saveAll(newTerms.values()));
         saved.forEach(e -> goTermCache.put(e.getGoId(), e));
         result.addAll(saved);
 

@@ -181,6 +181,7 @@ public class UniProtProteinDtoMapper {
                 .goId(ref.id())
                 .aspect(data.aspect())
                 .description(data.description())
+                .evidenceCode(goEvidenceCodeOf(ref))
                 .build();
     }
 

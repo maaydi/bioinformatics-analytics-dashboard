@@ -46,6 +46,7 @@ public class UniProtEntryMapper {
         entry.setKeywords(mapKeywords(source.keywords()));
         entry.setFeatures(mapFeatures(source.features(), entry));
         entry.setGoTerms(mapGoTerms(source.uniProtKBCrossReferences()));
+        entry.setGoEvidenceCodes(mapGoEvidenceCodes(source.uniProtKBCrossReferences()));
         entry.setCrossReferences(mapCrossReferences(source.uniProtKBCrossReferences(), entry));
         entry.setComments(mapComments(source.comments(), entry));
         entry.setPublications(mapPublications(source.references(), entry));
@@ -173,6 +174,18 @@ public class UniProtEntryMapper {
                 .filter(r -> GO_DATABASE.equals(r.database()))
                 .map(this::toGoTerm)
                 .collect(Collectors.toCollection(HashSet::new));
+    }
+
+    private Map<String, String> mapGoEvidenceCodes(List<UniProtKBCrossReference> crossRefs) {
+        var codes = new HashMap<String, String>();
+        if (crossRefs == null) return codes;
+        crossRefs.stream()
+                .filter(r -> GO_DATABASE.equals(r.database()))
+                .forEach(r -> {
+                    var code = goEvidenceCodeOf(r);
+                    if (code != null) codes.put(r.id(), code);
+                });
+        return codes;
     }
 
     /**
