@@ -17,8 +17,16 @@ public class AccessionNumberProcessor implements LineProcessor {
         return "AC";
     }
 
+    /**
+     * Reads the primary accession: the first accession of the first {@code AC} line. An entry can have
+     * several {@code AC} lines, and everything after that first accession is a secondary accession.
+     */
     @Override
     public void process(String line, ProteinParsingContext context) {
+        if (context.isAccessionRead()) {
+            return;
+        }
+        context.setAccessionRead(true);
         var acc = line.split(";")[0].trim();
         if (accessionResolver.alreadyExists(acc)) {
             context.setSkipEntry(true);

@@ -101,6 +101,18 @@ class ImportRetryIntegrationTest {
     }
 
     @Test
+    void anEntryWithSeveralAcLinesIsStoredUnderItsFirstAccessionOnly() throws Exception {
+        // The secondary accessions of the first entry include A10008, the primary accession of the second entry.
+        var first = RECORD.replace("AC   %s;", "AC   %s; Q10008;\nAC   A10008; B10008;").formatted("P10008", "Kinase");
+        var file = Files.writeString(uploads.resolve("several-ac.dat"), first + record("A10008", "Ligase"));
+
+        assertThat(runImport(file)).isEqualTo(BatchStatus.COMPLETED);
+
+        assertThat(jdbc.queryForList("SELECT accession FROM public.protein_entry", String.class))
+                .containsExactlyInAnyOrder("P10008", "A10008");
+    }
+
+    @Test
     void importSkipsProteinsAddedByAnotherInstance() throws Exception {
         insertProtein(999999L, "P10003");
 

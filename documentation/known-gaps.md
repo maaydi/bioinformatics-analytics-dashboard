@@ -11,7 +11,6 @@ Defects and unfinished work found in the current code, ready to be planned. This
 
 | ID | Area | Gap | Priority | Evidence | Ticket |
 |---|---|---|---|---|---|
-| [GAP-01](#gap-01) | Import | Entries with several `AC` lines get the wrong accession | P1 | run | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-13](#gap-13) | Import | One keyword is stored many times, once per evidence tag | P1 | run | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-14](#gap-14) | Import | GO terms from `.dat` files are stored as cross-references | P1 | run | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-05](#gap-05) | Import | TSV files are accepted but never imported | P2 | run | [FIX-001](implementation/FIX-001/overview.md) |
@@ -27,21 +26,12 @@ Defects and unfinished work found in the current code, ready to be planned. This
 **Planning notes**
 
 - All current gaps are planned in [FIX-001](implementation/FIX-001/plan.md), with the order of work and the [open decisions](implementation/FIX-001/analyse.md).
-- Fix GAP-01, GAP-13, and GAP-14 before the first import on the new database. The next deployment starts empty, so no cleanup of old rows is planned. Data imported before these fixes must be imported again.
+- Fix GAP-13 and GAP-14 before the first import on the new database. The next deployment starts empty, so no cleanup of old rows is planned. Data imported before these fixes must be imported again.
 - [ARCH-002](implementation/ARCH-002/plan.md) will rework import writes (P5) and analytics refresh (P6), which overlaps with GAP-06 and GAP-09.
 
 **Workflow.** When you plan a gap, create its [ticket folder](constitution.md#ticket-workflow) and put the ticket ID in the table. When it is fixed, remove the entry here and update the affected pages. Do not reuse IDs.
 
 ## Details
-
-<a name="gap-01"></a>
-
-### GAP-01: Wrong accession for entries with several AC lines
-
-- **Problem:** the handler runs once per `AC` line and overwrites the accession each time. The entry is stored under the first accession of its last `AC` line, not its primary accession.
-- **Impact:** wrong catalog key, so lookup by the primary accession fails and duplicate detection is unreliable. Rows already imported may be affected.
-- **Start at:** [AccessionNumberProcessor](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/uniprot/fileloader/processor/handler/AccessionNumberProcessor.java)
-- **Done when:** only the first accession of the first `AC` line is used, and a test covers a record with two `AC` lines.
 
 <a name="gap-05"></a>
 

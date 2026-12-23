@@ -28,6 +28,8 @@ public class ProteinParsingContext {
 
     private boolean inSequence = false;
     private boolean skipEntry = false;
+    /** Set once the primary accession (first accession of the first {@code AC} line) has been read. */
+    private boolean accessionRead = false;
 
 
     public ProteinEntry build(List<Keyword> resolvedKeywords) {
