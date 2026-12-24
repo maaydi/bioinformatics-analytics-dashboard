@@ -10,7 +10,9 @@ public record ApplicationProperties(@DefaultValue ViewRefresh viewRefresh) {
             int maxAttempts,
             long perViewTimeoutMs,
             long retryBackoffMs,
-            long sequenceSlaMs
+            long sequenceSlaMs,
+            // Wait before a failed refresh is delivered again. Keep it well below max.poll.interval.ms (5 minutes).
+            @DefaultValue("60000") long redeliveryIntervalMs
     ) {
 
         public ViewRefresh {
@@ -35,6 +37,12 @@ public record ApplicationProperties(@DefaultValue ViewRefresh viewRefresh) {
             if (sequenceSlaMs < 1) {
                 throw new IllegalStateException(
                         "app.view-refresh.sequence-sla-ms must be >= 1"
+                );
+            }
+
+            if (redeliveryIntervalMs < 1) {
+                throw new IllegalStateException(
+                        "app.view-refresh.redelivery-interval-ms must be >= 1"
                 );
             }
         }

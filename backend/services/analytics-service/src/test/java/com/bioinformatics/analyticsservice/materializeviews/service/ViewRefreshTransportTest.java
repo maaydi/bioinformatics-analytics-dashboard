@@ -1,5 +1,7 @@
 package com.bioinformatics.analyticsservice.materializeviews.service;
 
+import com.bioinformatics.analyticsservice.config.ApplicationProperties;
+import com.bioinformatics.analyticsservice.config.ViewRefreshKafkaConfig;
 import com.bioinformatics.common.config.kafka.KafkaConsumerConfig;
 import com.bioinformatics.common.config.kafka.KafkaProducerConfig;
 import com.bioinformatics.common.correlation.CorrelationContext;
@@ -23,6 +25,7 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import java.time.Instant;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static com.bioinformatics.shared.models.kafka.KafkaTopics.PROTEIN_EVENTS_IMPORTED;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -65,6 +68,25 @@ class ViewRefreshTransportTest {
         assertThat(observer.record.headers().lastHeader(CorrelationContext.HEADER)).isNotNull();
     }
 
+    @Test
+    void failedRefreshIsDeliveredAgainUntilItSucceeds() throws Exception {
+        // More failures than the 10 attempts of Spring Kafka's default error handler.
+        var attempts = new AtomicInteger();
+        doAnswer(invocation -> {
+            verify(idempotency, never()).markProcessed("job-retry");
+            if (attempts.incrementAndGet() <= 12) {
+                throw new IllegalStateException("view failed");
+            }
+            return null;
+        }).when(service).refreshAllDashboardViews("job-retry");
+
+        kafka.send(PROTEIN_EVENTS_IMPORTED, "job-retry",
+                new ViewRefreshRequestedEvent("job-retry", "test", Instant.now(), "c-1")).get(10, TimeUnit.SECONDS);
+
+        verify(idempotency, timeout(20000)).markProcessed("job-retry");
+        assertThat(attempts).hasValue(13);
+    }
+
     static class RecordObserver {
         final CountDownLatch received = new CountDownLatch(1);
         ConsumerRecord<String, ViewRefreshRequestedEvent> record;
@@ -83,8 +105,14 @@ class ViewRefreshTransportTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     @EnableKafka
-    @Import({KafkaProducerConfig.class, KafkaConsumerConfig.class, ViewRefreshConsumer.class})
+    @Import({KafkaProducerConfig.class, KafkaConsumerConfig.class, ViewRefreshConsumer.class,
+            ViewRefreshKafkaConfig.class})
     static class Config {
+        @Bean
+        ApplicationProperties applicationProperties() {
+            return new ApplicationProperties(new ApplicationProperties.ViewRefresh(3, 1000, 0, 10_000, 50));
+        }
+
         @Bean
         MaterializedViewRefreshService refreshService() {
             return mock(MaterializedViewRefreshService.class);

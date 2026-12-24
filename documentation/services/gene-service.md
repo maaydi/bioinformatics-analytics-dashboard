@@ -18,7 +18,7 @@ Every read goes through a dispatcher that picks a provider from the `X-Data-Prov
 An unknown value returns `500`. A new search field needs support in both providers.
 
 - **Autocomplete:** one class per field and provider. Returns up to 10 values.
-- **Caching:** list, search, and detail results stay in Redis for 6 hours (`geneList`, `geneSearch`, `geneDetail`, and the `*-kb` variants). An import does not clear them ([GAP-06](../known-gaps.md#gap-06)).
+- **Caching:** list, search, and detail results stay in Redis for 6 hours (`geneList`, `geneSearch`, `geneDetail`, and the `*-kb` variants). After an import, [CatalogCacheEvictionConsumer](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/service/CatalogCacheEvictionConsumer.java) receives `protein.events.imported` and clears the first three. The `*-kb` caches hold UniProt results and are kept.
 - **Internal API:** saved-filter lookup for import, row count for export. See [service-to-service calls](../architecture/security.md#service-to-service-calls).
 
 ## Code map

@@ -9,7 +9,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,7 +19,7 @@ import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Service for refreshing materialized views asynchronously.
+ * Service for refreshing materialized views.
  *
  * <p>Responsibilities:
  * <ul>
@@ -40,7 +39,7 @@ import java.util.concurrent.TimeUnit;
  *   <li>mv_keyword_frequency (concurrent, 400ms typical)
  * </ol>
  *
- * <p>Called by import/export services after data ingestion.
+ * <p>Called by {@link ViewRefreshConsumer} after an import.
  */
 @Service
 @Slf4j
@@ -59,9 +58,10 @@ public class MaterializedViewRefreshService {
             new ViewToRefresh("mv_keyword_frequency", true)
     );
     private final ViewRefreshAlertService alertService;
+    private final AnalyticsCacheEvictor cacheEvictor;
 
     /**
-     * Refreshes all materialized views asynchronously.
+     * Refreshes all materialized views in the calling thread, then clears the analytics caches.
      *
      * <p>Workflow:
      * <ol>
@@ -69,11 +69,12 @@ public class MaterializedViewRefreshService {
      *   <li>Log results to ViewRefreshLog table
      *   <li>Calculate total sequence duration
      *   <li>Alert on failures or SLA breaches
+     *   <li>Clear the caches, also after a failure: the other views and the live queries have new data
      * </ol>
      *
      * @param jobId import/export job identifier for audit trail
+     * @throws IllegalStateException if a view could not be refreshed, so that the event is not acknowledged
      */
-    @Async
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void refreshAllDashboardViews(String jobId) {
         log.info("[VIEW_REFRESH] Starting materialized views refresh sequence - jobId={}", jobId);
@@ -106,6 +107,13 @@ public class MaterializedViewRefreshService {
 
         log.info("[VIEW_REFRESH] Refresh all views completed - jobId={}, duration={}ms, failedCount={}, slaCompliance={}",
                 jobId, duration, failedViews.size(), duration <= sequenceSlaMs ? "YES" : "NO");
+
+        cacheEvictor.evictAll();
+
+        if (!failedViews.isEmpty()) {
+            throw new IllegalStateException("Views not refreshed for job %s: %s".formatted(jobId,
+                    failedViews.stream().map(RefreshResult::viewName).toList()));
+        }
     }
 
     /**

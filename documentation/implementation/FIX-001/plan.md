@@ -36,8 +36,8 @@ Phase 1 must be finished before the first import on the new database, and it is 
 
 | Task | What | Gap | AC | Needs | Status |
 |---|---|---|---|---|---|
-| 3.1 | Clear analytics caches after the refresh, and gene caches after an import | GAP-06 | AC-10 | | `not-started` |
-| 3.2 | Do not acknowledge a failed refresh. Remove the unused `@Async` | GAP-09 | AC-11 | | `not-started` |
+| 3.1 | Clear analytics caches after the refresh, and gene caches after an import | GAP-06 | AC-10 | | `done` |
+| 3.2 | Do not acknowledge a failed refresh. Remove the unused `@Async` | GAP-09 | AC-11 | | `done` |
 | 3.3 | Return the expected status for each request in GAP-08 | GAP-08 | AC-12 | 2.1 | `not-started` |
 
 **Tests:** cached data before and after an import event; a refresh that fails and then succeeds; one controller test per row of GAP-08.
@@ -77,6 +77,8 @@ Add one row per finished task.
 | 2026-12-23 | 2.5 | `ImportUploadCleanupTest` (age limit, other files, running import, missing folder) | pass |
 | 2026-12-23 | 2.3, 2.5 | `mvn -f backend\pom.xml -pl services/import-service,services/export-service -am test` | all pass: common-starter 193, import-service 140, export-service 63 |
 | 2026-12-23 | 2.3, 2.5 | `ng test --watch=false`, `ng build` | 782 tests pass, build succeeds |
+| 2026-12-24 | 3.1 | `CatalogCacheEvictionConsumerTest` (real event on embedded Kafka, production cache managers on Redis), `AnalyticsCacheEvictorTest`, `MaterializedViewRefreshServiceTest` (caches cleared after the last view) | pass. Two of them also check that every `@Cacheable` name of the local providers is in the list to clear |
+| 2026-12-24 | 3.2 | `ViewRefreshTransportTest` (embedded Kafka: 12 failed refreshes, then a success) | passes: 13 deliveries, marked as processed only after the last. Fails without the new error handler, because the default one gives up after 10 attempts |
 
 **Coverage:** not measured yet. It must be 80% or more to close the ticket.
 
@@ -93,3 +95,7 @@ Add one row per finished task.
 - **Extra fix in 2.5.** At startup, `JobRecoveryRunner` looked at every execution of the last import. One that had failed and then been restarted successfully was marked `FAILED` at the next startup. It now looks only at the latest execution.
 - **Status code for `.tsv`.** The API refuses it with `500` until GAP-08 (task 3.3) is fixed. The import page refuses it before the upload.
 - **Wrong GO lines are skipped.** A `DR   GO;` line without a GO id or a `P`, `F`, or `C` aspect is a malformed record: the entry is skipped and counted, like other malformed entries.
+- **3.1 also clears the caches after a failed refresh.** The views that succeeded and the live queries have new data, so waiting for the failing view would hide it.
+- **Not covered by 3.1.** Reads use the replica. A request that reads a lagging replica just after the caches are cleared can cache old data again, for up to 6 hours.
+- **3.2 retries without a limit,** every 60 seconds (`APP_VIEW_REFRESH_REDELIVERY_INTERVAL_MS`). A view that can never be refreshed blocks later import events of the same partition. They lose nothing, because every event refreshes the same views.
+- **Missed in phase 2.** `FreshDatabaseMigrationTest` in gene-service still expected one import-service migration and failed since V2 was added (task 2.1). Fixed on 2026-12-24.

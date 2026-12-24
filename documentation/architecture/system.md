@@ -56,8 +56,8 @@ A change to the `public` catalog schema therefore affects gene, import, export, 
 
 1. An admin uploads a file or picks a saved filter. Import answers `202` and runs a Spring Batch job.
 2. The job writes proteins to `public`, then publishes `ViewRefreshRequestedEvent` to `protein.events.imported`.
-3. Analytics consumes the event and refreshes six materialized views.
-4. Dashboard responses are cached in Redis for 6 hours, so new numbers can appear late. See [stale numbers](../services/analytics-service.md#why-are-the-numbers-stale).
+3. Analytics consumes the event and refreshes six materialized views. A failed refresh is retried.
+4. Analytics and gene-service clear their cached results, so the new data shows up. If it does not, see [stale numbers](../services/analytics-service.md#why-are-the-numbers-stale).
 
 **Export.** The user creates a pipeline (`201`). A batch job asks gene-service for the row count, reads rows from PostgreSQL or UniProt, and builds the file. The UI polls the status, then downloads.
 

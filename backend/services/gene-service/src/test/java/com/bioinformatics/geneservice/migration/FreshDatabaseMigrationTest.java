@@ -67,7 +67,7 @@ class FreshDatabaseMigrationTest {
                 """, Long.class)).isZero();
 
         migrate("auth-service", "auth", 2, "2", "db", "migration");
-        migrate("import-service", "import_batch", "db", "migration");
+        migrate("import-service", "import_batch", 2, "2", "db", "migration");
         migrate("analytics-service", "analytics", "db", "migration");
         migrate("export-service", "export_data", "db", "migration");
         migrate("audit-service", "audit_log", "migration");

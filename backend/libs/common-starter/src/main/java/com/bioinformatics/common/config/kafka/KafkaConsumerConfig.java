@@ -5,6 +5,7 @@ import com.bioinformatics.common.correlation.CorrelationRecordInterceptor;
 import lombok.RequiredArgsConstructor;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.common.serialization.StringDeserializer;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -15,6 +16,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
+import org.springframework.kafka.listener.CommonErrorHandler;
 import org.springframework.kafka.listener.ContainerProperties;
 import org.springframework.kafka.support.serializer.ErrorHandlingDeserializer;
 import org.springframework.kafka.support.serializer.JacksonJsonDeserializer;
@@ -36,6 +38,7 @@ public class KafkaConsumerConfig {
     @ConditionalOnMissingBean(name = "kafkaListenerContainerFactory")
     public ConcurrentKafkaListenerContainerFactory<String, Object> kafkaListenerContainerFactory(
             ConsumerFactory<String, Object> consumerFactory,
+            ObjectProvider<CommonErrorHandler> errorHandler,
             @Value("${common.correlation.enabled:true}") boolean correlationEnabled,
             @Value("${spring.kafka.listener.auto-startup:true}") boolean autoStartup) {
         var factory = new ConcurrentKafkaListenerContainerFactory<String, Object>();
@@ -45,6 +48,7 @@ public class KafkaConsumerConfig {
         factory.setAutoStartup(autoStartup);
         var ack = ContainerProperties.AckMode.valueOf(commonProperties.kafka().consumer().ackMode().toUpperCase());
         factory.getContainerProperties().setAckMode(ack);
+        errorHandler.ifAvailable(factory::setCommonErrorHandler);
         if (correlationEnabled) {
             factory.setRecordInterceptor(new CorrelationRecordInterceptor());
         }

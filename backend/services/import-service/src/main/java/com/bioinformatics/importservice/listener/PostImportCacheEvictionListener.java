@@ -11,10 +11,9 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 /**
- * Job lifecycle listener that clears all caches after successful import completion.
+ * Job lifecycle listener that clears the caches of this service after successful import completion.
  *
- * <p>Ensures downstream consumers (analytics views, search results, protein lookups)
- * fetch fresh data on next query, preventing stale cached results.
+ * <p>Gene-service and analytics-service clear their own caches when they receive the import event.
  *
  * <p>Only executes on COMPLETED status; skips on FAILED to preserve current cache state
  * for debugging failed imports.

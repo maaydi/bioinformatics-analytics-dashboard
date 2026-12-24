@@ -5,6 +5,7 @@ import com.bioinformatics.analyticsservice.materializeviews.dto.RefreshResult;
 import com.bioinformatics.analyticsservice.materializeviews.dto.ViewToRefresh;
 import com.bioinformatics.analyticsservice.materializeviews.entity.ViewRefreshLog;
 import com.bioinformatics.analyticsservice.materializeviews.repository.ViewRefreshLogRepository;
+import com.bioinformatics.analyticsservice.materializeviews.service.AnalyticsCacheEvictor;
 import com.bioinformatics.analyticsservice.materializeviews.service.MaterializedViewRefreshService;
 import com.bioinformatics.analyticsservice.materializeviews.service.ViewRefreshAlertService;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
+import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -31,7 +33,7 @@ class MaterializedViewRefreshServiceTest {
 
     @Spy
     private final ApplicationProperties appProperties = new ApplicationProperties(
-            new ApplicationProperties.ViewRefresh(3, 1000, 0, 10_000)
+            new ApplicationProperties.ViewRefresh(3, 1000, 0, 10_000, 60_000)
     );
     @Mock
     private JdbcTemplate jdbcTemplate;
@@ -39,6 +41,8 @@ class MaterializedViewRefreshServiceTest {
     private ViewRefreshLogRepository logRepository;
     @Mock
     private ViewRefreshAlertService alertService;
+    @Mock
+    private AnalyticsCacheEvictor cacheEvictor;
     @InjectMocks
     private MaterializedViewRefreshService service;
 
@@ -129,10 +133,30 @@ class MaterializedViewRefreshServiceTest {
             return results.get(index.getAndIncrement());
         }).when(spiedService).executeAndLogRefresh(eq("job-seq"), any(ViewToRefresh.class));
 
-        spiedService.refreshAllDashboardViews("job-seq");
+        assertThatThrownBy(() -> spiedService.refreshAllDashboardViews("job-seq"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("[mv_length_histogram, mv_evidence_distribution]");
 
         verify(alertService).alertRefreshSequenceFailure(eq("job-seq"), eq(List.of("mv_length_histogram", "mv_evidence_distribution")), anyLong());
         verify(alertService).alertRefreshSequenceSlaBreach(eq("job-seq"), anyLong(), eq(1L));
+    }
+
+    @Test
+    void refreshAllDashboardViews_clearsTheCachesAfterTheLastView() {
+        service.refreshAllDashboardViews("job-5");
+
+        var inOrder = inOrder(jdbcTemplate, cacheEvictor);
+        inOrder.verify(jdbcTemplate, times(6)).execute(anyConnectionCallback());
+        inOrder.verify(cacheEvictor).evictAll();
+    }
+
+    @Test
+    void refreshAllDashboardViews_whenAViewFails_clearsTheCachesAndThrows() {
+        doThrow(new RuntimeException("timeout")).when(jdbcTemplate).execute(anyConnectionCallback());
+
+        assertThatThrownBy(() -> service.refreshAllDashboardViews("job-6")).isInstanceOf(IllegalStateException.class);
+
+        verify(cacheEvictor).evictAll();
     }
 
     @SuppressWarnings("unchecked")

@@ -12,32 +12,21 @@ Defects and unfinished work found in the current code, ready to be planned. This
 | ID | Area | Gap | Priority | Evidence | Ticket |
 |---|---|---|---|---|---|
 | [GAP-18](#gap-18) | Import | A completed import can show less than 100% | P3 | code | Not planned |
-| [GAP-06](#gap-06) | Analytics, gene | Cached results stay stale for up to 6 hours after an import | P2 | code | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-07](#gap-07) | Gene, frontend | CSV export endpoint is a stub | P3 | code | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-08](#gap-08) | Several | Client mistakes return `500` instead of `4xx` | P2 | mixed | [FIX-001](implementation/FIX-001/overview.md) |
-| [GAP-09](#gap-09) | Analytics | A failed view refresh is never retried | P2 | code | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-10](#gap-10) | Export | One setting controls both cleanup age and frequency | P3 | code | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-11](#gap-11) | Tooling | Helper scripts and config guide are outdated | P3 | code | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-12](#gap-12) | All | Code comments cite documentation sections that moved | P3 | code | [FIX-001](implementation/FIX-001/overview.md) |
 
 **Planning notes**
 
-- GAP-06 to GAP-12 are planned in [FIX-001](implementation/FIX-001/plan.md), with the order of work and the [open decisions](implementation/FIX-001/analyse.md).
+- GAP-07, GAP-08, and GAP-10 to GAP-12 are planned in [FIX-001](implementation/FIX-001/plan.md), with the order of work and the [open decisions](implementation/FIX-001/analyse.md).
 - Data imported before the phase 1 fixes of [FIX-001](implementation/FIX-001/plan.md) (2026-12-23) can have wrong accessions, keywords, and GO terms, and must be imported again. No cleanup of old rows is planned.
-- [ARCH-002](implementation/ARCH-002/plan.md) will rework import writes (P5) and analytics refresh (P6), which overlaps with GAP-06 and GAP-09.
+- [ARCH-002](implementation/ARCH-002/plan.md) will rework import writes (P5) and analytics refresh (P6), and will replace the consumers that refresh the views and clear the caches.
 
 **Workflow.** When you plan a gap, create its [ticket folder](constitution.md#ticket-workflow) and put the ticket ID in the table. When it is fixed, remove the entry here and update the affected pages. Do not reuse IDs.
 
 ## Details
-
-<a name="gap-06"></a>
-
-### GAP-06: Stale caches after an import
-
-- **Problem:** analytics and gene results are cached in Redis for 6 hours. The import job clears only the caches registered in its own service, and does so before the views are refreshed.
-- **Impact:** dashboards, search, and protein detail can show old data after a successful import.
-- **Start at:** [PostImportCacheEvictionListener](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/listener/PostImportCacheEvictionListener.java), [ViewRefreshConsumer](../backend/services/analytics-service/src/main/java/com/bioinformatics/analyticsservice/materializeviews/service/ViewRefreshConsumer.java)
-- **Done when:** analytics clears its caches after the views are refreshed, gene clears its local-catalog caches after an import, and a test covers both.
 
 <a name="gap-07"></a>
 
@@ -64,15 +53,6 @@ Defects and unfinished work found in the current code, ready to be planned. This
 - **Impact:** the UI cannot show a useful message, and client mistakes look like server failures in monitoring.
 - **Start at:** [GlobalExceptionHandler](../backend/libs/common-starter/src/main/java/com/bioinformatics/common/exception/GlobalExceptionHandler.java), [FileTypeValidator](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/validator/FileTypeValidator.java)
 - **Done when:** each row returns the expected status and has a controller test.
-
-<a name="gap-09"></a>
-
-### GAP-09: Failed view refreshes are not retried
-
-- **Problem:** after 3 failed attempts, the error is logged, the job is marked as processed, and the event is acknowledged. The refresh method is also marked `@Async`, but async is not enabled in analytics, so it blocks the Kafka listener thread.
-- **Impact:** one view can stay outdated until the next import.
-- **Start at:** [MaterializedViewRefreshService](../backend/services/analytics-service/src/main/java/com/bioinformatics/analyticsservice/materializeviews/service/MaterializedViewRefreshService.java)
-- **Done when:** a failed refresh is retried or can be triggered again, and the unused `@Async` is removed. Do not simply enable async: the event would then be acknowledged before the refresh ends.
 
 <a name="gap-10"></a>
 
