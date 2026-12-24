@@ -51,6 +51,14 @@ Phase 1 must be finished before the first import on the new database, and it is 
 | 4.3 | Fix or delete the old scripts, update the config guide | GAP-11 | AC-15 | Q8 | `done` |
 | 4.4 | Update code comments that cite moved sections | GAP-12 | AC-16 | | `done` |
 
+## Phase 5: Found while testing
+
+| Task | What | Gap | AC | Needs | Status |
+|---|---|---|---|---|---|
+| 5.1 | Read the pages of a catalog export in ID order | GAP-20 | AC-20 | | `done` |
+
+**Tests:** a real export job during which a protein is updated between two pages.
+
 ## Verification
 
 Add one row per finished task.
@@ -88,6 +96,8 @@ Add one row per finished task.
 | 2026-12-24 | 4.4 | Search the Java and TypeScript code for old sections of `overview.md`, `domain-model.md`, and `validation-rules.md` | none left; only comments changed |
 | 2026-12-24 | 4.2, 4.4 | `mvn -f backend\pom.xml test`; `npm test` and `npm run build:prod` in `frontend/` | all pass: gene-model 3, common-starter 193, discovery 1, config 1, gateway 18, audit 120, auth 126, analytics 81, import 145, export 72, gene 344, frontend 781; the production build succeeds |
 | 2026-12-24 | Coverage | `ExportJobIntegrationTest`: the real export job on PostgreSQL (4 formats, both providers, no data, a failing API, delete while running). `mvn -f backend/pom.xml -pl services/export-service -am test` | 80 export-service tests pass, line coverage from 72% to 91% |
+| 2026-12-24 | 5.1 | `ExportJobIntegrationTest` (a protein is updated after the first page) before and after the fix | failed before (`P00001` twice, `P00003` missing), passes after |
+| 2026-12-24 | 5.1 | `mvn -f backend/pom.xml -pl services/export-service -am test` | all pass: export-service 81, common-starter 193, gene-model 3 |
 
 **Coverage** (lines, JaCoCo, 2026-12-24): analytics 93%, audit 99%, auth 96%, export 91%, import 92%. Gene-service has 52% and is not part of this ticket, see deviations. The libraries and the frontend are not measured.
 
@@ -119,4 +129,7 @@ Add one row per finished task.
 - **4.2 failed removals.** When files could not be deleted, the record was removed anyway and the files stayed forever. The record is now kept and tried again at the next run.
 - **4.4 import job comment.** The comment on `UniProtImportJobConfig` also said that the writer overwrites entries and refreshes the views. It now describes what the step does.
 - **Coverage of gene-service (decided 2026-12-24)** moves to [ARCH-002](../ARCH-002/plan.md), which is still changing that service and has the same 80% target for it.
-- **New gaps from the export job test.** GAP-20 to GAP-22. They are not planned yet.
+- **New gaps from the export job test.** GAP-20 to GAP-22. GAP-20 became task 5.1, the others are not planned yet.
+- **5.1 order.** The export always uses the ID order. The sort field of the filter is still ignored, as before.
+- **5.1 new gap.** GAP-23, found while testing the filters: the feature and GO aspect filters can drop proteins for another reason. Not planned yet.
+- **5.1 unstable test.** `deletingARunningExportStopsItsJob` sometimes failed, because it checked the pipeline before the job listener had ended it. It now waits for both.

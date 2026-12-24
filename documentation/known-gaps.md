@@ -13,9 +13,9 @@ Defects and unfinished work found in the current code, ready to be planned. This
 |---|---|---|---|---|---|
 | [GAP-18](#gap-18) | Import | A completed import can show less than 100% | P3 | code | Not planned |
 | [GAP-19](#gap-19) | Several | More client mistakes return `500` instead of `4xx` | P3 | mixed | Not planned |
-| [GAP-20](#gap-20) | Export | A large catalog export can repeat or miss proteins | P1 | code | Not planned |
 | [GAP-21](#gap-21) | Export | An export can start before it is saved | P2 | code | Not planned |
 | [GAP-22](#gap-22) | Export | A failed export does not show the real reason | P3 | run | Not planned |
+| [GAP-23](#gap-23) | Export, search | A feature or GO aspect filter can drop most of an export | P1 | run | Not planned |
 
 **Planning notes**
 
@@ -54,15 +54,6 @@ Found while fixing GAP-08, which covered six other requests.
 - **Start at:** [GlobalExceptionHandler](../backend/libs/common-starter/src/main/java/com/bioinformatics/common/exception/GlobalExceptionHandler.java), [SavedFilterControllerTest](../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/savedfilter/controller/SavedFilterControllerTest.java)
 - **Done when:** each row returns the expected status and has a controller test.
 
-<a name="gap-20"></a>
-
-### GAP-20: Catalog exports read pages without an order
-
-- **Problem:** the export reads the local catalog page by page (500 rows), but asks for no sort order. PostgreSQL does not promise the same order for each page. The sort field of the filter is ignored too.
-- **Impact:** an export of more than one page can contain a protein twice and miss another one, while the row count looks right. An import that runs at the same time makes it more likely.
-- **Start at:** [UniProtPostgresItemReader](../backend/libs/common-starter/src/main/java/com/bioinformatics/common/batch/reader/UniProtPostgresItemReader.java)
-- **Done when:** pages are read in a fixed, unique order, such as by ID, and a test covers it.
-
 <a name="gap-21"></a>
 
 ### GAP-21: An export can start before it is saved
@@ -80,3 +71,12 @@ Found while fixing GAP-08, which covered six other requests.
 - **Impact:** users cannot tell a temporary UniProt problem from a bad request.
 - **Start at:** `extractFailureMessage` in [ExportJobLifecycleListener](../backend/services/export-service/src/main/java/com/bioinformatics/exportservice/listener/ExportJobLifecycleListener.java)
 - **Done when:** the message names the cause, without internal details such as SQL.
+
+<a name="gap-23"></a>
+
+### GAP-23: Feature and GO aspect filters count a protein several times
+
+- **Problem:** `featureType` and `goAspect` join another table without `distinct`, so a protein with two matching features gives two rows. Hibernate removes the copies from a page, and the page is then shorter than asked. Spring Data takes a short page for the last one.
+- **Impact:** the export stops reading at the first short page, without an error. Reproduced with the export reader on PostgreSQL for `featureType`: 3 matching proteins with 2 features each, read in pages of 2, give 1 protein. `goAspect` was not run. The row count can be too high. The gene search uses the same filters, so it probably has wrong pages and totals too (from the code, not run).
+- **Start at:** `featureType` and `goAspect` in both copies of `GeneSpecification`: [common-starter](../backend/libs/common-starter/src/main/java/com/bioinformatics/common/gene/specification/GeneSpecification.java) for the export, [gene-service](../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/specification/GeneSpecification.java) for the search and the count
+- **Done when:** both filters return and count each protein once, and tests with several matching features per protein cover the export and the search.

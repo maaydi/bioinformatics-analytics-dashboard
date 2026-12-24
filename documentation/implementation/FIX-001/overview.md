@@ -41,6 +41,7 @@ GAP-02 (saved filter ownership) and GAP-03 (test accounts) were fixed before thi
 | AC-10 | GAP-06 | Dashboards, search, and protein detail show new data after an import, without waiting for the cache to expire |
 | AC-11 | GAP-09 | A failed view refresh is retried or can be triggered again, and is never recorded as processed |
 | AC-12 | GAP-08 | Each request listed in GAP-08 returns its expected `4xx` status, or a documented default |
+| AC-20 | GAP-20 | A protein that is updated during a catalog export does not make the export repeat or miss proteins |
 
 ### Cleanup
 

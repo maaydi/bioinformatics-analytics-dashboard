@@ -13,6 +13,7 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 import java.util.List;
 
@@ -50,7 +51,7 @@ class UniProtPostgresItemReaderTest {
     void openWithoutCheckpoint_readsPageZeroAndCheckpointsNextPage() {
         // Arrange
         var entry = new ProteinEntry();
-        var firstPage = PageRequest.of(0, PAGE_SIZE);
+        var firstPage = pageById(0);
         when(proteinEntryService.findAll(any(), eq(firstPage)))
                 .thenReturn(new PageImpl<>(List.of(entry), firstPage, 1));
 
@@ -72,8 +73,8 @@ class UniProtPostgresItemReaderTest {
         var first = new ProteinEntry();
         var second = new ProteinEntry();
         var third = new ProteinEntry();
-        var firstPage = PageRequest.of(0, PAGE_SIZE);
-        var secondPage = PageRequest.of(1, PAGE_SIZE);
+        var firstPage = pageById(0);
+        var secondPage = pageById(1);
         when(proteinEntryService.findAll(any(), eq(firstPage)))
                 .thenReturn(new PageImpl<>(List.of(first, second), firstPage, 3));
         when(proteinEntryService.findAll(any(), eq(secondPage)))
@@ -98,7 +99,7 @@ class UniProtPostgresItemReaderTest {
     @Test
     void read_emptyFirstPageExhaustsReaderWithoutRefetching() {
         // Arrange
-        var firstPage = PageRequest.of(0, PAGE_SIZE);
+        var firstPage = pageById(0);
         when(proteinEntryService.findAll(any(), eq(firstPage))).thenReturn(Page.empty(firstPage));
         reader.open(new ExecutionContext());
 
@@ -117,7 +118,7 @@ class UniProtPostgresItemReaderTest {
         context.putInt(PAGE_NUMBER, 4);
         context.putInt(PAGE_COUNT_KEY, 7);
         var entry = new ProteinEntry();
-        var savedPage = PageRequest.of(4, PAGE_SIZE);
+        var savedPage = pageById(4);
         when(proteinEntryService.findAll(any(), eq(savedPage)))
                 .thenReturn(new PageImpl<>(List.of(entry), savedPage, 9));
 
@@ -139,7 +140,7 @@ class UniProtPostgresItemReaderTest {
         // Arrange
         var context = new ExecutionContext();
         context.putInt(PAGE_NUMBER, 4);
-        var savedPage = PageRequest.of(4, PAGE_SIZE);
+        var savedPage = pageById(4);
         when(proteinEntryService.findAll(any(), eq(savedPage))).thenReturn(Page.empty(savedPage));
 
         // Act
@@ -159,7 +160,7 @@ class UniProtPostgresItemReaderTest {
         var context = new ExecutionContext();
         context.putInt(PAGE_NUMBER, 4);
         context.putInt(PAGE_COUNT_KEY, 7);
-        var savedPage = PageRequest.of(4, PAGE_SIZE);
+        var savedPage = pageById(4);
         var failure = new DataAccessResourceFailureException("Database unavailable");
         var entry = new ProteinEntry();
         when(proteinEntryService.findAll(any(), eq(savedPage)))
@@ -180,7 +181,7 @@ class UniProtPostgresItemReaderTest {
     void reopenWithoutCheckpoint_resetsPageCountAndExhaustion() {
         // Arrange
         var entry = new ProteinEntry();
-        var firstPage = PageRequest.of(0, PAGE_SIZE);
+        var firstPage = pageById(0);
         when(proteinEntryService.findAll(any(), eq(firstPage)))
                 .thenReturn(new PageImpl<>(List.of(entry), firstPage, 1));
         reader.open(new ExecutionContext());
@@ -206,8 +207,8 @@ class UniProtPostgresItemReaderTest {
         var first = new ProteinEntry();
         var buffered = new ProteinEntry();
         var resumed = new ProteinEntry();
-        var firstPage = PageRequest.of(0, PAGE_SIZE);
-        var savedPage = PageRequest.of(3, PAGE_SIZE);
+        var firstPage = pageById(0);
+        var savedPage = pageById(3);
         when(proteinEntryService.findAll(any(), eq(firstPage)))
                 .thenReturn(new PageImpl<>(List.of(first, buffered), firstPage, 2));
         when(proteinEntryService.findAll(any(), eq(savedPage)))
@@ -229,6 +230,10 @@ class UniProtPostgresItemReaderTest {
         verify(proteinEntryService).findAll(any(), eq(firstPage));
         verify(proteinEntryService).findAll(any(), eq(savedPage));
         verifyNoMoreInteractions(proteinEntryService);
+    }
+
+    private static PageRequest pageById(int page) {
+        return PageRequest.of(page, PAGE_SIZE, Sort.by("id"));
     }
 
     private void assertCheckpoint(int nextPage, int pageCount) {

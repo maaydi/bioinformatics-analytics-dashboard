@@ -10,7 +10,7 @@
 
 1. `POST /pipelines` saves the filter, fields, format, and provider (`X-Data-Provider`), starts a batch job, and answers `201`.
 2. The job asks gene-service for the row count. Zero rows fails the job. More than 100,000 rows only logs a warning.
-3. Rows are read from the local catalog or the UniProt API and written as segments.
+3. Rows are read from the local catalog or the UniProt API and written as segments. Catalog rows are in ID order; the sort field of the filter is not used.
 4. The segments are assembled into one file, and the pipeline becomes `COMPLETED`.
 
 Statuses: `QUEUED`, `RUNNING`, `COMPLETED`, `FAILED`, `CANCELLED`.

@@ -2,6 +2,7 @@ package com.bioinformatics.exportservice.batch;
 
 import com.bioinformatics.common.gene.entity.ProteinEntry;
 import com.bioinformatics.common.gene.repository.ProteinEntryRepository;
+import com.bioinformatics.common.gene.service.ProteinEntryService;
 import com.bioinformatics.common.providers.uniprotkb.service.UniProtApiClient;
 import com.bioinformatics.common.uniprot.UniProtApiPage;
 import com.bioinformatics.common.uniprot.dto.UniProtEntry;
@@ -27,9 +28,13 @@ import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -47,6 +52,7 @@ import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 
 /** Runs the real export job on PostgreSQL, in chunks of 2. Only gene-service and the UniProt API are stubbed. */
@@ -69,6 +75,10 @@ class ExportJobIntegrationTest {
     private ProteinEntryRepository proteins;
     @Autowired
     private JobRepository jobRepository;
+    @Autowired
+    private JdbcTemplate jdbc;
+    @MockitoSpyBean
+    private ProteinEntryService proteinService;
     @MockitoBean
     private GeneServiceClient geneService;
     @MockitoBean
@@ -112,6 +122,27 @@ class ExportJobIntegrationTest {
         assertThat(status.progressPercent()).isEqualTo(100);
         assertThat(status.chunksProcessed()).isEqualTo(3);
         assertThat(status.chunksTotal()).isEqualTo(3);
+    }
+
+    @Test
+    void exportsEachProteinOnceWhenTheCatalogChangesBetweenPages() throws Exception {
+        proteins.saveAll(IntStream.rangeClosed(1, 5).mapToObj(i -> protein("P0000" + i, true)).toList());
+        when(geneService.countRequestRecords(any(), eq(POSTGRES_DATA_PROVIDER))).thenReturn(5L);
+        doAnswer(call -> {
+            var page = call.callRealMethod();
+            // PostgreSQL stores an updated row in a new place, so an unordered read now returns it last.
+            if (call.getArgument(1, Pageable.class).getPageNumber() == 0) {
+                jdbc.update("UPDATE protein_entry SET organism_name = 'Human' WHERE accession = 'P00001'");
+            }
+            return page;
+        }).when(proteinService).findAll(any(Specification.class), any(Pageable.class));
+
+        var finished = export(DefaultExportFormat.CSV, POSTGRES_DATA_PROVIDER);
+
+        assertThat(finished.getStatus()).isEqualTo(ExportStatus.COMPLETED);
+        assertThat(rows(Path.of(finished.getFilePath()), DefaultExportFormat.CSV))
+                .extracting(row -> row.split("\\|")[0])
+                .containsExactly("P00001", "P00002", "P00003", "P00004", "P00005");
     }
 
     @Test
@@ -179,11 +210,13 @@ class ExportJobIntegrationTest {
         deleted.countDown();
 
         var executionId = pipelines.findById(id).orElseThrow().getJobExecutionId();
-        await().atMost(LIMIT).untilAsserted(() ->
-                assertThat(jobRepository.getJobExecution(executionId).getStatus()).isEqualTo(BatchStatus.STOPPED));
+        // The job can be STOPPED just before its listener ends the pipeline.
+        await().atMost(LIMIT).untilAsserted(() -> {
+            assertThat(jobRepository.getJobExecution(executionId).getStatus()).isEqualTo(BatchStatus.STOPPED);
+            assertThat(pipelines.findById(id).orElseThrow().isTerminal()).isTrue();
+        });
         var pipeline = pipelines.findById(id).orElseThrow();
         assertThat(pipeline.isDeleted()).isTrue();
-        assertThat(pipeline.isTerminal()).isTrue();
         assertThat(pipeline.isCompleted()).isFalse();
     }
 

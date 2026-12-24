@@ -9,6 +9,7 @@ import org.jspecify.annotations.NonNull;
 import org.springframework.batch.infrastructure.item.ExecutionContext;
 import org.springframework.batch.infrastructure.item.ItemStreamReader;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -19,12 +20,16 @@ import java.util.Deque;
  *
  * <p>The reader lazily fetches page-sized database chunks and persists the current page number in the
  * execution context so an interrupted job can resume without re-reading earlier results.
+ *
+ * <p>Pages are always ordered by ID, and the sort field of the request is ignored. Without a unique order,
+ * PostgreSQL can return the same row on two pages and leave out another one.
  */
 @Slf4j
 public class UniProtPostgresItemReader implements ItemStreamReader<ProteinEntry> {
 
     private static final String PAGE_NUMBER = "uniProtPostgresItemReader.pageNumber";
     private static final String PAGE_COUNT_KEY = "uniProtPostgresItemReader.pageCount";
+    private static final Sort PAGE_ORDER = Sort.by("id");
 
     private final ProteinEntryService proteinEntryService;
     private final GeneSearchRequest request;
@@ -108,7 +113,7 @@ public class UniProtPostgresItemReader implements ItemStreamReader<ProteinEntry>
 
     private void loadNextPage() {
         log.debug("Fetching UniProt Postgres page {} (size {})", activePage, requestPageSize);
-        var page = PageRequest.of(activePage, requestPageSize);
+        var page = PageRequest.of(activePage, requestPageSize, PAGE_ORDER);
         var spec = GeneSpecification.fromRequest(request);
         var genes = proteinEntryService.findAll(spec, page);
         var entries = genes.getContent();
