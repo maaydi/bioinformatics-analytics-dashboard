@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,7 +32,7 @@ class ExportFileStorageServiceTest {
     private static ApplicationProperties.Export exportConfig(Path tempDir) {
         return new ApplicationProperties.Export(10000, tempDir.toString(),
                 new ApplicationProperties.ThreadPoolSettings(1, 5, 10, "Test-Storage"),
-                new ApplicationProperties.Batch(100), new ApplicationProperties.Cleanup(1L), "com.bioinformatics.exportservice");
+                new ApplicationProperties.Batch(100), new ApplicationProperties.Cleanup(1L, Duration.ofDays(1)), "com.bioinformatics.exportservice");
     }
 
     DefaultExportFileStorageService createService() {

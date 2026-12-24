@@ -77,4 +77,5 @@ app:
     batch:
       chunk-size: ${APP_EXPORT_BATCH_CHUNK_SIZE:500}
     cleanup:
-      retention-days: ${APP_EXPORT_CLEANUP_RETENTION_DAYS:30}
+      retention-days: ${APP_EXPORT_CLEANUP_RETENTION_DAYS:30} # how long files and records of deleted exports are kept
+      interval: ${APP_EXPORT_CLEANUP_INTERVAL:1d} # how often expired ones are removed

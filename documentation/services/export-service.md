@@ -19,7 +19,7 @@ Statuses: `QUEUED`, `RUNNING`, `COMPLETED`, `FAILED`, `CANCELLED`.
 
 - Only the owner can see or change a pipeline. Others, including admins, get `403`. A deleted pipeline returns `410`.
 - Retry works only on a finished pipeline (`409` otherwise). It creates a **new** pipeline with a new ID.
-- Delete stops a running job and hides the pipeline at once. A cleanup job removes its files and records later.
+- Delete stops a running job and hides the pipeline at once. Its files and records are removed after 30 days (`APP_EXPORT_CLEANUP_RETENTION_DAYS`). The check runs at startup and then once a day (`APP_EXPORT_CLEANUP_INTERVAL`). A pipeline that cannot be removed is tried again at the next check.
 - `/download` returns metadata as JSON; `/download-file` streams the file.
 
 ## Code map
@@ -38,4 +38,5 @@ Statuses: `QUEUED`, `RUNNING`, `COMPLETED`, `FAILED`, `CANCELLED`.
 | Endpoint or download | [ExportPipelineController](../../backend/services/export-service/src/main/java/com/bioinformatics/exportservice/controller/ExportPipelineController.java) | [ExportPipelineControllerIntegrationTest](../../backend/services/export-service/src/test/java/com/bioinformatics/exportservice/controller/ExportPipelineControllerIntegrationTest.java) |
 | Lifecycle | [ExportPipelineService](../../backend/services/export-service/src/main/java/com/bioinformatics/exportservice/service/ExportPipelineService.java) | [ExportPipelineServiceTest](../../backend/services/export-service/src/test/java/com/bioinformatics/exportservice/service/ExportPipelineServiceTest.java), [ExportPipelineLifeCycleServiceTest](../../backend/services/export-service/src/test/java/com/bioinformatics/exportservice/service/ExportPipelineLifeCycleServiceTest.java) |
 | Job steps | [Batch package](../../backend/services/export-service/src/main/java/com/bioinformatics/exportservice/batch/) | [ValidateAndEstimateTaskletTest](../../backend/services/export-service/src/test/java/com/bioinformatics/exportservice/batch/ValidateAndEstimateTaskletTest.java) |
+| Cleanup | [ExportCleanupJob](../../backend/services/export-service/src/main/java/com/bioinformatics/exportservice/service/ExportCleanupJob.java) | [ExportCleanupJobTest](../../backend/services/export-service/src/test/java/com/bioinformatics/exportservice/service/ExportCleanupJobTest.java) |
 | File format | [Writers](../../backend/services/export-service/src/main/java/com/bioinformatics/exportservice/writer/), [assemblers](../../backend/services/export-service/src/main/java/com/bioinformatics/exportservice/assembler/) | [ExportWritersTest](../../backend/services/export-service/src/test/java/com/bioinformatics/exportservice/writer/ExportWritersTest.java), [SegmentAssemblersTest](../../backend/services/export-service/src/test/java/com/bioinformatics/exportservice/assembler/SegmentAssemblersTest.java) |

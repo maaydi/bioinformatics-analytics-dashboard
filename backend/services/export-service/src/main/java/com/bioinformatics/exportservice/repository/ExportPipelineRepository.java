@@ -88,13 +88,8 @@ public interface ExportPipelineRepository extends JpaRepository<ExportPipeline, 
     );
 
     /**
-     * Find all deleted pipelines where deletedAt between two instants
-     *
-     * @param deletedAtAfter  Start date
-     * @param deletedAtBefore end date
-     * @return pipeline list of target pipelines
-     *
+     * Finds all pipelines that were deleted before the given time.
      */
-    List<ExportPipeline> findAllByDeletedAtBetween(Instant deletedAtAfter, Instant deletedAtBefore);
+    List<ExportPipeline> findAllByDeletedAtBefore(Instant time);
 }
 

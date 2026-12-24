@@ -3,8 +3,8 @@ package com.bioinformatics.exportservice.repository;
 import com.bioinformatics.exportservice.entity.ExportJobExecution;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 import java.util.Optional;
 
 /**
@@ -27,7 +27,8 @@ public interface ExportJobExecutionRepository extends JpaRepository<ExportJobExe
      */
     Optional<ExportJobExecution> findByPipelineId(@Param("pipelineId") Long pipelineId);
 
-    void deleteByPipelineIdIn(List<Long> pipelineIds);
+    @Transactional
+    void deleteByPipelineId(Long pipelineId);
 
 }
 

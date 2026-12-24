@@ -47,7 +47,7 @@ Phase 1 must be finished before the first import on the new database, and it is 
 | Task | What | Gap | AC | Needs | Status |
 |---|---|---|---|---|---|
 | 4.1 | Remove the CSV export stub and its Angular method | GAP-07 | AC-13 | Q7 | `done` |
-| 4.2 | Give export cleanup its own schedule setting, and catch missed deletions | GAP-10 | AC-14 | | `not-started` |
+| 4.2 | Give export cleanup its own schedule setting, and catch missed deletions | GAP-10 | AC-14 | | `done` |
 | 4.3 | Fix or delete the old scripts, update the config guide | GAP-11 | AC-15 | Q8 | `done` |
 | 4.4 | Update code comments that cite moved sections | GAP-12 | AC-16 | | `not-started` |
 
@@ -83,6 +83,8 @@ Add one row per finished task.
 | 2026-12-24 | 3.1, 3.2, 3.3 | `mvn -f backend\pom.xml test` (all modules) | common-starter 193, gateway 18, audit 120, auth 126, analytics 81, import 145, export 68 pass. gene-service had one failure, see deviations; 344 pass after its fix |
 | 2026-12-24 | 4.1 | `mvn -f backend\pom.xml -pl services/gene-service -am test`; `npm test` and `npm run build:prod` in `frontend/` | gene-service 344, common-starter 193, frontend 781 pass; the production build succeeds |
 | 2026-12-24 | 4.3 | `bash -n` on `build-all.sh`; variable names in the config guide compared with `.env.example` | no syntax error, names match. `build-all.sh` was not run |
+| 2026-12-24 | 4.2 | `ExportCleanupJobTest` (4 cases on PostgreSQL with real files) before and after the fix | all 4 failed before, pass after |
+| 2026-12-24 | 4.2 | `mvn -f backend\pom.xml -pl services/export-service -am test` | 72 export-service tests pass |
 
 **Coverage** (lines, JaCoCo, 2026-12-24): analytics 93%, audit 99%, auth 96%, import 92%, **export 71%, gene 52%**. The last two are below the 80% needed to close the ticket. The libraries and the frontend are not measured.
 
@@ -110,3 +112,5 @@ Add one row per finished task.
 - **4.1 keeps the audit action `DATA_EXPORT_CSV`.** Nothing writes it any more, but audit-service reads stored actions by name, so old rows need it.
 - **4.1 and the old URL.** `POST /api/genes/export-csv` still returns `500`, like every unknown URL. This is now a row of GAP-19.
 - **4.3 and OPS-002.** That ticket required `run-all-docker.sh` to stay. Its overview now points to the start order in local development.
+- **4.2 retention.** Files and records are now removed 30 days after the deletion, as the code comments already said. Before, they were removed at the next run, 0 to 30 days after it. `APP_EXPORT_CLEANUP_RETENTION_DAYS` keeps its name, and its default in the code is now 30 instead of 1, like the configuration.
+- **4.2 failed removals.** When files could not be deleted, the record was removed anyway and the files stayed forever. The record is now kept and tried again at the next run.
