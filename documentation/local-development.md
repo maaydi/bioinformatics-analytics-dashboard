@@ -94,6 +94,6 @@ Backend integration tests use containers, so keep Docker running. CI is defined 
 
 `POSTGRES_PORT` and `SERVER_PORT_FRONTEND` change only the host port. Leave `SERVER_PORT_API_GATEWAY` at `8080`: it also changes the port inside the container, where nginx and the health check expect 8080. To publish the gateway elsewhere, use a local Compose override with `ports: !override ["127.0.0.1:18080:8080"]`, include it in every Compose command, and update the target in the [dev proxy](../frontend/proxy.conf.json).
 
-### Helper scripts
+### Build script
 
-In [`devops/scripts/`](../devops/scripts/), only `build-all.sh` is up to date. The others predate the current service list: `run-all-docker.sh` leaves out audit-service and starts analytics before gene, `build-module.sh` does not know audit-service, `start-dev.sh` starts only gene-service, and `db-migrate.sh` points to a folder that does not exist. Use the commands above instead ([GAP-11](known-gaps.md#gap-11)).
+[`build-all.sh`](../devops/scripts/build-all.sh) builds the backend, the frontend, and the Docker images. Then start the stack as described [above](#3-start).

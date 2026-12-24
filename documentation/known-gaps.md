@@ -14,12 +14,11 @@ Defects and unfinished work found in the current code, ready to be planned. This
 | [GAP-18](#gap-18) | Import | A completed import can show less than 100% | P3 | code | Not planned |
 | [GAP-19](#gap-19) | Several | More client mistakes return `500` instead of `4xx` | P3 | mixed | Not planned |
 | [GAP-10](#gap-10) | Export | One setting controls both cleanup age and frequency | P3 | code | [FIX-001](implementation/FIX-001/overview.md) |
-| [GAP-11](#gap-11) | Tooling | Helper scripts and config guide are outdated | P3 | code | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-12](#gap-12) | All | Code comments cite documentation sections that moved | P3 | code | [FIX-001](implementation/FIX-001/overview.md) |
 
 **Planning notes**
 
-- GAP-10 to GAP-12 are planned in [FIX-001](implementation/FIX-001/plan.md), with the order of work and the [open decisions](implementation/FIX-001/analyse.md).
+- GAP-10 and GAP-12 are planned in [FIX-001](implementation/FIX-001/plan.md), with the order of work and the [open decisions](implementation/FIX-001/analyse.md).
 - Data imported before the phase 1 fixes of [FIX-001](implementation/FIX-001/plan.md) (2026-12-23) can have wrong accessions, keywords, and GO terms, and must be imported again. No cleanup of old rows is planned.
 - [ARCH-002](implementation/ARCH-002/plan.md) will rework import writes (P5) and analytics refresh (P6), and will replace the consumers that refresh the views and clear the caches.
 
@@ -35,14 +34,6 @@ Defects and unfinished work found in the current code, ready to be planned. This
 - **Impact:** files of deleted exports can stay on disk for up to about 30 days, and changing one behavior changes the other.
 - **Start at:** [ExportCleanupJob](../backend/services/export-service/src/main/java/com/bioinformatics/exportservice/service/ExportCleanupJob.java)
 - **Done when:** the schedule has its own setting, and cleanup also catches deletions missed while the service was down.
-
-<a name="gap-11"></a>
-
-### GAP-11: Outdated scripts and config guide
-
-- **Scripts** in [`devops/scripts/`](../devops/scripts/): `run-all-docker.sh` leaves out audit-service and starts analytics before gene, `build-module.sh` does not know audit-service, `start-dev.sh` starts only gene-service, and `db-migrate.sh` points to a folder that does not exist.
-- **Guide:** [backend-config/README.md](../backend-config/README.md) lists some old variable names.
-- **Done when:** each script is fixed or deleted, and the guide matches `.env.example`.
 
 <a name="gap-12"></a>
 

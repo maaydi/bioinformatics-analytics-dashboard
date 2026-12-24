@@ -48,7 +48,7 @@ Phase 1 must be finished before the first import on the new database, and it is 
 |---|---|---|---|---|---|
 | 4.1 | Remove the CSV export stub and its Angular method | GAP-07 | AC-13 | Q7 | `done` |
 | 4.2 | Give export cleanup its own schedule setting, and catch missed deletions | GAP-10 | AC-14 | | `not-started` |
-| 4.3 | Fix or delete the old scripts, update the config guide | GAP-11 | AC-15 | Q8 | `not-started` |
+| 4.3 | Fix or delete the old scripts, update the config guide | GAP-11 | AC-15 | Q8 | `done` |
 | 4.4 | Update code comments that cite moved sections | GAP-12 | AC-16 | | `not-started` |
 
 ## Verification
@@ -82,6 +82,7 @@ Add one row per finished task.
 | 2026-12-24 | 3.3 | One controller test per row of GAP-08 before and after the fix. `SavedFilterServiceTest` (`404` from gene-service) after the fix | the requests all returned `500` before, all pass after |
 | 2026-12-24 | 3.1, 3.2, 3.3 | `mvn -f backend\pom.xml test` (all modules) | common-starter 193, gateway 18, audit 120, auth 126, analytics 81, import 145, export 68 pass. gene-service had one failure, see deviations; 344 pass after its fix |
 | 2026-12-24 | 4.1 | `mvn -f backend\pom.xml -pl services/gene-service -am test`; `npm test` and `npm run build:prod` in `frontend/` | gene-service 344, common-starter 193, frontend 781 pass; the production build succeeds |
+| 2026-12-24 | 4.3 | `bash -n` on `build-all.sh`; variable names in the config guide compared with `.env.example` | no syntax error, names match. `build-all.sh` was not run |
 
 **Coverage** (lines, JaCoCo, 2026-12-24): analytics 93%, audit 99%, auth 96%, import 92%, **export 71%, gene 52%**. The last two are below the 80% needed to close the ticket. The libraries and the frontend are not measured.
 
@@ -108,3 +109,4 @@ Add one row per finished task.
 - **Missed in phase 2.** `FreshDatabaseMigrationTest` in gene-service still expected one import-service migration and failed since V2 was added (task 2.1). Fixed on 2026-12-24.
 - **4.1 keeps the audit action `DATA_EXPORT_CSV`.** Nothing writes it any more, but audit-service reads stored actions by name, so old rows need it.
 - **4.1 and the old URL.** `POST /api/genes/export-csv` still returns `500`, like every unknown URL. This is now a row of GAP-19.
+- **4.3 and OPS-002.** That ticket required `run-all-docker.sh` to stay. Its overview now points to the start order in local development.

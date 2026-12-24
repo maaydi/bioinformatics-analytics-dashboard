@@ -13,7 +13,7 @@ Each question blocks only the tasks named in its row. The recommendation is a pr
 | Q5 | Fix the in-memory lookups now, or wait for ARCH-002 P5? (GAP-04) | | | **Fix now** (2026-12-23). Done, see task 1.4 |
 | Q6 | Audit search without `page` or `size`: `400` or defaults? (GAP-08) | | | **Defaults** (2026-12-23), like the other list endpoints |
 | Q7 | Remove the CSV export stub or implement it? (GAP-07) | **Remove it.** Export pipelines already produce CSV | 4.1 | Decided 2026-12-24: remove |
-| Q8 | Fix or delete the old scripts? (GAP-11) | **Delete** those that [local development](../../local-development.md) already replaces | 4.3 | Open |
+| Q8 | Fix or delete the old scripts? (GAP-11) | **Delete** those that [local development](../../local-development.md) already replaces | 4.3 | Decided 2026-12-24: delete |
 
 ## Already decided
 

@@ -21,7 +21,7 @@ git push origin main
 ### Fresh database baselines (all services)
 
 This release targets fresh databases only. Every existing service starts from a V1
-baseline (gene and auth also have a V2); do not reuse an old schema or Flyway history, run Flyway repair/baseline,
+baseline (gene, auth, and import also have a V2); do not reuse an old schema or Flyway history, run Flyway repair/baseline,
 or replay the removed upgrade scripts. Provision an empty database explicitly.
 This change does not delete running databases or Docker volumes.
 
@@ -308,24 +308,14 @@ handling is deliberately configured. Scaling replicas does not create a shared
 servlet budget. The gateway's separate Redis-backed route limits retain their
 existing Redis Secret wiring and behavior.
 
-### `.env` additions
+### `.env` values for Gitea and Config Server
 
-Add these to your existing `.env` file:
+Copy [`.env.example`](../.env.example) to `.env`; it lists every variable. For the setup above, fill in:
 
-```bash
-# ── Gitea ────────────────────────────────────────────────────────────────────
-GITEA_DB_PASSWORD=gitea_secure_password
-GITEA_HTTP_PORT=3000
-GITEA_SSH_PORT=222
-
-# Gitea config-repo access (create this user/token in Gitea UI first)
-GITEA_CONFIG_USER=config-user
-GITEA_CONFIG_PASSWORD=your-gitea-token-or-password
-
-# ── Config Server ────────────────────────────────────────────────────────────
-CONFIG_SERVER_PORT=8888
-CONFIG_ENCRYPT_KEY=ChangeMeInProduction-32CharKey!!
-
-# ── Backend Profile ──────────────────────────────────────────────────────────
-SPRING_PROFILES_ACTIVE=dev
-```
+| Variable | Value |
+|---|---|
+| `GITEA_DB_PASSWORD` | A password of your choice, set before the first start of `gitea-db` |
+| `SPRING_CLOUD_CONFIG_SERVER_GIT_URI` | Keep the example value. Config Server runs in a container, so `localhost` does not work |
+| `SPRING_CLOUD_CONFIG_SERVER_GIT_USERNAME` | The Gitea user from step 5 |
+| `SPRING_CLOUD_CONFIG_SERVER_GIT_PASSWORD` | The access token from step 5 |
+| `ENCRYPT_KEY` | A random key of at least 32 characters |

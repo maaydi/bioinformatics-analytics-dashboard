@@ -3,7 +3,7 @@
 ## Description
 
 The platform (ARCH-001 microservices + infrastructure) is currently orchestrated with `docker-compose.yml` and started
-sequentially by `devops/scripts/run-all-docker.sh`. This ticket migrates the local runtime to **Kubernetes**, targeting
+sequentially by `devops/scripts/run-all-docker.sh` (deleted in FIX-001). This ticket migrates the local runtime to **Kubernetes**, targeting
 a
 single-node **Minikube** cluster, while keeping Docker Compose as a working fallback.
 
@@ -80,7 +80,7 @@ before moving to the next (Kubernetes equivalent of compose `depends_on: conditi
 - [ ] The script pauses after Gitea is up so that the operator can initialise `config-repo` (one-time step documented in
   `backend-config/README.md`), unless `--yes` is passed.
 - [ ] `devops/scripts/undeploy-minikube.sh` removes the stack in reverse order.
-- [ ] `docker-compose.yml` and `run-all-docker.sh` remain untouched and functional.
+- [ ] `docker-compose.yml` remains untouched and functional.
 - [x] Live Minikube deployment and smoke-test results are recorded in `plan.md`; authenticated workflows, real imports/exports,
   and load testing remain untested.
 
@@ -95,7 +95,7 @@ before moving to the next (Kubernetes equivalent of compose `depends_on: conditi
 ## References
 
 - `docker-compose.yml` — source of truth for the migrated topology
-- `devops/scripts/run-all-docker.sh` — existing startup order
+- [Local development](../../local-development.md#3-start) — existing startup order
 - `backend-config/README.md` — Gitea `config-repo` one-time setup
 - `documentation/implementation/ARCH-001/` — microservices topology
 - `documentation/implementation/OPS-001/` — health/readiness endpoints reused by Kubernetes probes
