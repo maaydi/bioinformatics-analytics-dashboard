@@ -101,6 +101,10 @@ Add one row per finished task.
 | 2026-12-24 | 5.1 | `mvn -f backend/pom.xml -pl services/export-service -am test` | all pass: export-service 81, common-starter 193, gene-model 3 |
 | 2026-12-24 | 5.2 | `ExportJobIntegrationTest`, `PostgresGeneSearchIntegrationTest`, `AnalyticsViewProteinRepositoryImplTest` (feature, GO aspect, and keyword filters) before and after the fix | 7 of 9 new cases failed before: exports gave 1 of 3 proteins, search pages gave 1 of 2, analytics counted 3 instead of 2. All pass after |
 | 2026-12-24 | 5.2 | `mvn -f backend/pom.xml -pl services/export-service,services/analytics-service,services/gene-service -am test` | all pass: gene-model 3, common-starter 193, analytics 84, export 84, gene 347 |
+| 2026-12-24 | Closing | Compose stack built from `59d8cb77`, with a new database and the files of `backend-config/`. A `.dat` file with 300 human kinases imported through nginx | all services healthy. 300 proteins stored; dashboard, gene list, and filtered analytics cached at 0 show the new numbers about 1 second after the import. A second import skips all 300. A `.tsv` returns `422` |
+| 2026-12-24 | 5.2 | Same stack: totals of the search, its pages, the count, the filtered dashboard, and the export, compared with the file | equal for `DOMAIN` (256), `HELIX` (227), GO aspect `P` (296), and two keywords (300). `MOD_RES` gives 0 instead of 258, because the import loses it: GAP-25 |
+| 2026-12-24 | 1.3 | Live UniProt response for `P04637`, then a remote import of it | `GoEvidenceType` is present on all 116 GO references, and 116 evidence codes are stored |
+| 2026-12-24 | Closing | Edge, driven by Playwright: login, import of 50 mouse proteins, dashboard, gene list, protein page, analytics, exports | works, without console or HTTP errors. The dashboard goes from 301 to 351 proteins. The export wizard was not used; exports were created through the API |
 
 **Coverage** (lines, JaCoCo, 2026-12-24): analytics 93%, audit 99%, auth 96%, export 91%, import 92%. Gene-service has 52% and is not part of this ticket, see deviations. The libraries and the frontend are not measured.
 
@@ -139,3 +143,4 @@ Add one row per finished task.
 - **5.2 `EXISTS` instead of `distinct`.** The gap proposed `distinct`. That repairs the export and the search, but not the filtered analytics, which count and average in SQL. The filters now use an `EXISTS` subquery, as the cross-reference filter already did.
 - **5.2 filtered analytics and keywords.** GAP-23 did not mention them. The filtered analytics use the same filters and counted proteins twice too. The keyword filter had `distinct`, so only its analytics were wrong.
 - **5.2 new gap.** GAP-24, found by reading the search code: a sort on a field that is not unique has no fixed order between pages. Not planned yet.
+- **New gaps from the closing checks.** GAP-25 and GAP-26: file imports lose features and store some values differently from remote imports. Not planned yet. An export without `X-Data-Provider` returns `500`; this is a new row of GAP-19.
