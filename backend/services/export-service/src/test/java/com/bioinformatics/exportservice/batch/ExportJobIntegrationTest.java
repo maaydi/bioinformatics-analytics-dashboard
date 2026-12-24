@@ -1,6 +1,9 @@
 package com.bioinformatics.exportservice.batch;
 
+import com.bioinformatics.common.gene.entity.GoTerm;
+import com.bioinformatics.common.gene.entity.Keyword;
 import com.bioinformatics.common.gene.entity.ProteinEntry;
+import com.bioinformatics.common.gene.entity.ProteinFeature;
 import com.bioinformatics.common.gene.repository.ProteinEntryRepository;
 import com.bioinformatics.common.gene.service.ProteinEntryService;
 import com.bioinformatics.common.providers.uniprotkb.service.UniProtApiClient;
@@ -17,6 +20,7 @@ import com.bioinformatics.exportservice.service.ExportPipelineService;
 import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.shared.models.security.UserPrincipal;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.persistence.EntityManager;
 import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +40,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -44,6 +51,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static com.bioinformatics.shared.models.security.Constants.API_DATA_PROVIDER;
 import static com.bioinformatics.shared.models.security.Constants.POSTGRES_DATA_PROVIDER;
@@ -77,6 +85,10 @@ class ExportJobIntegrationTest {
     private JobRepository jobRepository;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private EntityManager entityManager;
+    @Autowired
+    private PlatformTransactionManager transactions;
     @MockitoSpyBean
     private ProteinEntryService proteinService;
     @MockitoBean
@@ -143,6 +155,27 @@ class ExportJobIntegrationTest {
         assertThat(rows(Path.of(finished.getFilePath()), DefaultExportFormat.CSV))
                 .extracting(row -> row.split("\\|")[0])
                 .containsExactly("P00001", "P00002", "P00003", "P00004", "P00005");
+    }
+
+    @ParameterizedTest
+    @MethodSource("filtersWithSeveralMatchesPerProtein")
+    void exportsAProteinThatMatchesTheFilterSeveralTimesOnce(GeneSearchRequest filter) throws Exception {
+        saveThreeProteinsWithTwoFeaturesTermsAndKeywords();
+        when(geneService.countRequestRecords(any(), eq(POSTGRES_DATA_PROVIDER))).thenReturn(3L);
+
+        var finished = export(request(DefaultExportFormat.CSV, filter), POSTGRES_DATA_PROVIDER);
+
+        assertThat(finished.getStatus()).isEqualTo(ExportStatus.COMPLETED);
+        assertThat(rows(Path.of(finished.getFilePath()), DefaultExportFormat.CSV))
+                .extracting(row -> row.split("\\|")[0])
+                .containsExactly("P00001", "P00002", "P00003");
+    }
+
+    static Stream<GeneSearchRequest> filtersWithSeveralMatchesPerProtein() {
+        return Stream.of(
+                GeneSearchRequest.builder().featureType("DOMAIN").page(0).size(10).build(),
+                GeneSearchRequest.builder().goAspect("P").page(0).size(10).build(),
+                GeneSearchRequest.builder().keywords(List.of("kinase", "binding")).page(0).size(10).build());
     }
 
     @Test
@@ -221,7 +254,11 @@ class ExportJobIntegrationTest {
     }
 
     private ExportPipeline export(DefaultExportFormat format, String provider) {
-        var id = service.createPipeline(request(format), user(provider)).id();
+        return export(request(format), provider);
+    }
+
+    private ExportPipeline export(ExportPipelineCreateRequest request, String provider) {
+        var id = service.createPipeline(request, user(provider)).id();
         return await().atMost(LIMIT).until(() -> pipelines.findById(id).orElseThrow(),
                 pipeline -> pipeline.isTerminal() && jobEnded(pipeline));
     }
@@ -232,12 +269,35 @@ class ExportJobIntegrationTest {
     }
 
     private static ExportPipelineCreateRequest request(DefaultExportFormat format) {
-        return new ExportPipelineCreateRequest("export", null,
-                GeneSearchRequest.builder().reviewed(true).page(0).size(10).build(), format, FIELDS);
+        return request(format, GeneSearchRequest.builder().reviewed(true).page(0).size(10).build());
+    }
+
+    private static ExportPipelineCreateRequest request(DefaultExportFormat format, GeneSearchRequest filter) {
+        return new ExportPipelineCreateRequest("export", null, filter, format, FIELDS);
     }
 
     private static UserPrincipal user(String provider) {
         return new UserPrincipal("job_user", List.of("ROLE_USER"), provider);
+    }
+
+    private void saveThreeProteinsWithTwoFeaturesTermsAndKeywords() {
+        new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            entityManager.createQuery("DELETE FROM GoTerm").executeUpdate();
+            entityManager.createQuery("DELETE FROM Keyword").executeUpdate();
+            var terms = Stream.of("GO:0000001", "GO:0000002")
+                    .map(id -> GoTerm.builder().goId(id).aspect('P').description(id).build()).toList();
+            var keywords = Stream.of("Kinase", "ATP-binding").map(name -> Keyword.builder().name(name).build()).toList();
+            terms.forEach(entityManager::persist);
+            keywords.forEach(entityManager::persist);
+            IntStream.rangeClosed(1, 3).forEach(i -> {
+                var protein = protein("P0000" + i, true);
+                protein.getGoTerms().addAll(terms);
+                protein.getKeywords().addAll(keywords);
+                IntStream.of(10, 50).forEach(start -> protein.getFeatures().add(
+                        ProteinFeature.builder().protein(protein).featureType("DOMAIN").startPos(start).build()));
+                entityManager.persist(protein);
+            });
+        });
     }
 
     private static ProteinEntry protein(String accession, boolean reviewed) {

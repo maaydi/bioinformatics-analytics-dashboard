@@ -1,10 +1,19 @@
 package com.bioinformatics.analyticsservice.repository;
 
+import com.bioinformatics.analyticsservice.models.EvidenceDistributionDto;
+import com.bioinformatics.analyticsservice.models.KeywordFrequencyDto;
 import com.bioinformatics.analyticsservice.providers.postgres.repository.AnalyticsProteinRepository;
 import com.bioinformatics.common.config.LegacyCatalogAutoConfiguration;
+import com.bioinformatics.common.gene.entity.GoTerm;
+import com.bioinformatics.common.gene.entity.Keyword;
 import com.bioinformatics.common.gene.entity.ProteinEntry;
+import com.bioinformatics.common.gene.entity.ProteinFeature;
+import com.bioinformatics.common.gene.specification.GeneSpecification;
+import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
@@ -14,8 +23,11 @@ import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 
 @DataJpaTest
@@ -101,6 +113,53 @@ class AnalyticsViewProteinRepositoryImplTest {
         assertThat(subset.evidenceDistribution()).isEmpty();
     }
 
+    @ParameterizedTest
+    @MethodSource("filtersWithSeveralMatchesPerProtein")
+    void filteredAnalytics_countAProteinThatMatchesSeveralTimesOnce(GeneSearchRequest filter) {
+        var terms = Stream.of("GO:0000001", "GO:0000002")
+                .map(id -> GoTerm.builder().goId(id).aspect('P').description(id).build()).toList();
+        var keywords = Stream.of("Kinase", "ATP-binding").map(name -> Keyword.builder().name(name).build()).toList();
+        terms.forEach(entityManager::persist);
+        keywords.forEach(entityManager::persist);
+        // The second protein matches each filter twice. Counting it twice also moves the average length.
+        var one = createTestProtein("P1", "E1", false, 100, 1000, (short) 1);
+        var two = createTestProtein("P2", "E2", true, 400, 4000, (short) 1);
+        addMatches(one, terms.subList(0, 1), keywords.subList(0, 1));
+        addMatches(two, terms, keywords);
+        entityManager.persist(one);
+        entityManager.persist(two);
+        entityManager.persist(createTestProtein("P3", "E3", true, 900, 9000, (short) 1));
+        entityManager.flush();
+        var spec = GeneSpecification.fromRequest(filter);
+
+        var kpis = repository.getDashboardKpis(spec);
+        var evidence = repository.getEvidenceLevels(spec);
+        var frequency = repository.getKeywordFrequency(10, spec);
+        var subset = repository.getAnalyticsSubset(spec);
+
+        assertThat(kpis.totalProteins()).isEqualTo(2);
+        assertThat(kpis.reviewedCount()).isEqualTo(1);
+        assertThat(kpis.avgLength()).isEqualTo(250);
+        assertThat(evidence).extracting(EvidenceDistributionDto::count).containsExactly(2L);
+        assertThat(frequency).extracting(KeywordFrequencyDto::keyword, KeywordFrequencyDto::count)
+                .containsExactly(tuple("Kinase", 2L), tuple("ATP-binding", 1L));
+        assertThat(subset.count()).isEqualTo(2);
+    }
+
+    static Stream<GeneSearchRequest> filtersWithSeveralMatchesPerProtein() {
+        return Stream.of(
+                GeneSearchRequest.builder().featureType("DOMAIN").build(),
+                GeneSearchRequest.builder().goAspect("P").build(),
+                GeneSearchRequest.builder().keywords(List.of("kinase", "binding")).build());
+    }
+
+    /** Gives the protein these terms and keywords, and one DOMAIN feature per term. */
+    private static void addMatches(ProteinEntry protein, List<GoTerm> terms, List<Keyword> keywords) {
+        protein.getGoTerms().addAll(terms);
+        protein.getKeywords().addAll(keywords);
+        terms.forEach(term -> protein.getFeatures().add(
+                ProteinFeature.builder().protein(protein).featureType("DOMAIN").note(term.getGoId()).build()));
+    }
 
     /**
      * Helper to create a valid ProteinEntry satisfying non-nullable constraints.

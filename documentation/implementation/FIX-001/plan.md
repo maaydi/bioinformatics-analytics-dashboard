@@ -56,8 +56,9 @@ Phase 1 must be finished before the first import on the new database, and it is 
 | Task | What | Gap | AC | Needs | Status |
 |---|---|---|---|---|---|
 | 5.1 | Read the pages of a catalog export in ID order | GAP-20 | AC-20 | | `done` |
+| 5.2 | Filter on features, GO aspect, and keywords without joining rows | GAP-23 | AC-21 | | `done` |
 
-**Tests:** a real export job during which a protein is updated between two pages.
+**Tests:** a real export job during which a protein is updated between two pages. Exports, searches, and filtered analytics on PostgreSQL with several matches per protein.
 
 ## Verification
 
@@ -98,6 +99,8 @@ Add one row per finished task.
 | 2026-12-24 | Coverage | `ExportJobIntegrationTest`: the real export job on PostgreSQL (4 formats, both providers, no data, a failing API, delete while running). `mvn -f backend/pom.xml -pl services/export-service -am test` | 80 export-service tests pass, line coverage from 72% to 91% |
 | 2026-12-24 | 5.1 | `ExportJobIntegrationTest` (a protein is updated after the first page) before and after the fix | failed before (`P00001` twice, `P00003` missing), passes after |
 | 2026-12-24 | 5.1 | `mvn -f backend/pom.xml -pl services/export-service -am test` | all pass: export-service 81, common-starter 193, gene-model 3 |
+| 2026-12-24 | 5.2 | `ExportJobIntegrationTest`, `PostgresGeneSearchIntegrationTest`, `AnalyticsViewProteinRepositoryImplTest` (feature, GO aspect, and keyword filters) before and after the fix | 7 of 9 new cases failed before: exports gave 1 of 3 proteins, search pages gave 1 of 2, analytics counted 3 instead of 2. All pass after |
+| 2026-12-24 | 5.2 | `mvn -f backend/pom.xml -pl services/export-service,services/analytics-service,services/gene-service -am test` | all pass: gene-model 3, common-starter 193, analytics 84, export 84, gene 347 |
 
 **Coverage** (lines, JaCoCo, 2026-12-24): analytics 93%, audit 99%, auth 96%, export 91%, import 92%. Gene-service has 52% and is not part of this ticket, see deviations. The libraries and the frontend are not measured.
 
@@ -129,7 +132,10 @@ Add one row per finished task.
 - **4.2 failed removals.** When files could not be deleted, the record was removed anyway and the files stayed forever. The record is now kept and tried again at the next run.
 - **4.4 import job comment.** The comment on `UniProtImportJobConfig` also said that the writer overwrites entries and refreshes the views. It now describes what the step does.
 - **Coverage of gene-service (decided 2026-12-24)** moves to [ARCH-002](../ARCH-002/plan.md), which is still changing that service and has the same 80% target for it.
-- **New gaps from the export job test.** GAP-20 to GAP-22. GAP-20 became task 5.1, the others are not planned yet.
+- **New gaps from the export job test.** GAP-20 to GAP-22. GAP-20 became task 5.1. GAP-21 and GAP-22 are not planned yet.
 - **5.1 order.** The export always uses the ID order. The sort field of the filter is still ignored, as before.
-- **5.1 new gap.** GAP-23, found while testing the filters: the feature and GO aspect filters can drop proteins for another reason. Not planned yet.
+- **5.1 new gap.** GAP-23, found while testing the filters: the feature and GO aspect filters can drop proteins for another reason. It became task 5.2.
 - **5.1 unstable test.** `deletingARunningExportStopsItsJob` sometimes failed, because it checked the pipeline before the job listener had ended it. It now waits for both.
+- **5.2 `EXISTS` instead of `distinct`.** The gap proposed `distinct`. That repairs the export and the search, but not the filtered analytics, which count and average in SQL. The filters now use an `EXISTS` subquery, as the cross-reference filter already did.
+- **5.2 filtered analytics and keywords.** GAP-23 did not mention them. The filtered analytics use the same filters and counted proteins twice too. The keyword filter had `distinct`, so only its analytics were wrong.
+- **5.2 new gap.** GAP-24, found by reading the search code: a sort on a field that is not unique has no fixed order between pages. Not planned yet.

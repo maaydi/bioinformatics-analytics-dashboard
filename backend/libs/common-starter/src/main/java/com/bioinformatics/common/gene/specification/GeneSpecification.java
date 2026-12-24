@@ -3,11 +3,16 @@ package com.bioinformatics.common.gene.specification;
 import com.bioinformatics.common.gene.entity.CrossReference;
 import com.bioinformatics.common.gene.entity.ProteinEntry;
 import com.bioinformatics.gene.model.v1.GeneSearchRequest;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Predicate;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.util.StringUtils;
 
 import java.util.Objects;
+import java.util.function.BiFunction;
 import java.util.stream.Stream;
 
 /**
@@ -133,23 +138,21 @@ public final class GeneSpecification {
     public static Specification<ProteinEntry> hasGoTermId(String goId) {
         if (!StringUtils.hasText(goId)) return null;
         return (root, cq, cb) -> {
-            var join = root.join("goTerms", jakarta.persistence.criteria.JoinType.INNER);
+            var join = root.join("goTerms", JoinType.INNER);
             return cb.equal(join.get("goId"), goId);
         };
     }
 
     public static Specification<ProteinEntry> keywords(java.util.List<String> keywords) {
         if (keywords == null || keywords.isEmpty()) return null;
-        return (root, query, cb) -> {
-            query.distinct(true);
-            var join = root.join("keywords", jakarta.persistence.criteria.JoinType.INNER);
+        return hasAny("keywords", (keyword, cb) -> {
             var preds = keywords.stream()
                     .filter(StringUtils::hasText)
-                    .map(k -> cb.like(cb.lower(join.get("name")), "%" + k.toLowerCase() + "%"))
-                    .toArray(jakarta.persistence.criteria.Predicate[]::new);
+                    .map(k -> cb.like(cb.lower(keyword.get("name")), "%" + k.toLowerCase() + "%"))
+                    .toArray(Predicate[]::new);
             if (preds.length == 0) return cb.conjunction();
             return cb.or(preds);
-        };
+        });
     }
 
     public static Specification<ProteinEntry> lineage(String lineageValue) {
@@ -162,18 +165,12 @@ public final class GeneSpecification {
 
     public static Specification<ProteinEntry> goAspect(String aspect) {
         if (!StringUtils.hasText(aspect)) return null;
-        return (root, cq, cb) -> {
-            var join = root.join("goTerms", jakarta.persistence.criteria.JoinType.INNER);
-            return cb.equal(join.get("aspect"), aspect.charAt(0));
-        };
+        return hasAny("goTerms", (term, cb) -> cb.equal(term.get("aspect"), aspect.charAt(0)));
     }
 
     public static Specification<ProteinEntry> featureType(String type) {
         if (!StringUtils.hasText(type)) return null;
-        return (root, cq, cb) -> {
-            var join = root.join("features", jakarta.persistence.criteria.JoinType.INNER);
-            return cb.equal(join.get("featureType"), type);
-        };
+        return hasAny("features", (feature, cb) -> cb.equal(feature.get("featureType"), type));
     }
 
     public static Specification<ProteinEntry> crossRefSource(String source) {
@@ -190,6 +187,22 @@ public final class GeneSpecification {
                     cb.equal(crossRefRoot.get("source"), source)
             );
 
+            return cb.exists(subquery);
+        };
+    }
+
+    /**
+     * Matches proteins with at least one matching element in the collection.
+     *
+     * <p>A join would return a protein once per match. That gives short pages and wrong counts and averages, and
+     * {@code distinct} does not remove the copies inside an aggregate.
+     */
+    private static Specification<ProteinEntry> hasAny(
+            String collection, BiFunction<Join<Object, Object>, CriteriaBuilder, Predicate> condition) {
+        return (root, query, cb) -> {
+            var subquery = query.subquery(Integer.class);
+            Join<Object, Object> element = subquery.correlate(root).join(collection, JoinType.INNER);
+            subquery.select(cb.literal(1)).where(condition.apply(element, cb));
             return cb.exists(subquery);
         };
     }

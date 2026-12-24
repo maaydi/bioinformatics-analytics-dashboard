@@ -213,14 +213,13 @@ class GeneSpecificationTest {
     void keywords_ValidValue() {
         Specification<ProteinEntry> spec = GeneSpecification.keywords(List.of("Kinase", "ATP"));
         assertNotNull(spec);
-        Mockito.when(root.join("keywords", JoinType.INNER)).thenReturn(join);
+        var exists = mockExists("keywords");
         Mockito.when(join.get("name")).thenReturn((Path) path);
         Mockito.when(cb.lower((Expression<String>) (Expression) path)).thenReturn(expression);
         Mockito.when(cb.like(expression, "%kinase%")).thenReturn(predicate);
         Mockito.when(cb.like(expression, "%atp%")).thenReturn(predicate);
         Mockito.when(cb.or(ArgumentMatchers.any(Predicate[].class))).thenReturn(predicate);
-        assertEquals(predicate, spec.toPredicate(root, query, cb));
-        Mockito.verify(query).distinct(true);
+        assertEquals(exists, spec.toPredicate(root, query, cb));
     }
 
     @Test
@@ -244,20 +243,36 @@ class GeneSpecificationTest {
     void goAspect_ValidValue() {
         Specification<ProteinEntry> spec = GeneSpecification.goAspect("F");
         assertNotNull(spec);
-        Mockito.when(root.join("goTerms", JoinType.INNER)).thenReturn(join);
+        var exists = mockExists("goTerms");
         Mockito.when(join.get("aspect")).thenReturn((Path) path);
         Mockito.when(cb.equal(path, 'F')).thenReturn(predicate);
-        assertEquals(predicate, spec.toPredicate(root, query, cb));
+        assertEquals(exists, spec.toPredicate(root, query, cb));
     }
 
     @Test
     void featureType_ValidValue() {
         Specification<ProteinEntry> spec = GeneSpecification.featureType("CHAIN");
         assertNotNull(spec);
-        Mockito.when(root.join("features", JoinType.INNER)).thenReturn(join);
+        var exists = mockExists("features");
         Mockito.when(join.get("featureType")).thenReturn((Path) path);
         Mockito.when(cb.equal(path, "CHAIN")).thenReturn(predicate);
-        assertEquals(predicate, spec.toPredicate(root, query, cb));
+        assertEquals(exists, spec.toPredicate(root, query, cb));
+    }
+
+    /** Expects an EXISTS subquery on the collection, with {@code predicate} as its condition. */
+    private Predicate mockExists(String collection) {
+        Subquery<Integer> subquery = Mockito.mock(Subquery.class);
+        Root<ProteinEntry> protein = Mockito.mock(Root.class);
+        Expression<Integer> one = Mockito.mock(Expression.class);
+        Predicate exists = Mockito.mock(Predicate.class);
+        Mockito.when(query.subquery(Integer.class)).thenReturn(subquery);
+        Mockito.when(subquery.correlate(root)).thenReturn(protein);
+        Mockito.when(protein.join(collection, JoinType.INNER)).thenReturn(join);
+        Mockito.when(cb.literal(1)).thenReturn(one);
+        Mockito.when(subquery.select(one)).thenReturn(subquery);
+        Mockito.when(subquery.where(predicate)).thenReturn(subquery);
+        Mockito.when(cb.exists(subquery)).thenReturn(exists);
+        return exists;
     }
 
     @Test

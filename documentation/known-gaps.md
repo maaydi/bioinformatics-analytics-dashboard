@@ -15,7 +15,7 @@ Defects and unfinished work found in the current code, ready to be planned. This
 | [GAP-19](#gap-19) | Several | More client mistakes return `500` instead of `4xx` | P3 | mixed | Not planned |
 | [GAP-21](#gap-21) | Export | An export can start before it is saved | P2 | code | Not planned |
 | [GAP-22](#gap-22) | Export | A failed export does not show the real reason | P3 | run | Not planned |
-| [GAP-23](#gap-23) | Export, search | A feature or GO aspect filter can drop most of an export | P1 | run | Not planned |
+| [GAP-24](#gap-24) | Search | Sorted searches can repeat or miss proteins between pages | P2 | code | Not planned |
 
 **Planning notes**
 
@@ -72,11 +72,11 @@ Found while fixing GAP-08, which covered six other requests.
 - **Start at:** `extractFailureMessage` in [ExportJobLifecycleListener](../backend/services/export-service/src/main/java/com/bioinformatics/exportservice/listener/ExportJobLifecycleListener.java)
 - **Done when:** the message names the cause, without internal details such as SQL.
 
-<a name="gap-23"></a>
+<a name="gap-24"></a>
 
-### GAP-23: Feature and GO aspect filters count a protein several times
+### GAP-24: Sorted searches can repeat or miss proteins between pages
 
-- **Problem:** `featureType` and `goAspect` join another table without `distinct`, so a protein with two matching features gives two rows. Hibernate removes the copies from a page, and the page is then shorter than asked. Spring Data takes a short page for the last one.
-- **Impact:** the export stops reading at the first short page, without an error. Reproduced with the export reader on PostgreSQL for `featureType`: 3 matching proteins with 2 features each, read in pages of 2, give 1 protein. `goAspect` was not run. The row count can be too high. The gene search uses the same filters, so it probably has wrong pages and totals too (from the code, not run).
-- **Start at:** `featureType` and `goAspect` in both copies of `GeneSpecification`: [common-starter](../backend/libs/common-starter/src/main/java/com/bioinformatics/common/gene/specification/GeneSpecification.java) for the export, [gene-service](../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/specification/GeneSpecification.java) for the search and the count
-- **Done when:** both filters return and count each protein once, and tests with several matching features per protein cover the export and the search.
+- **Problem:** the gene list and the gene search sort only by the chosen field. Many proteins share the same organism or length, and PostgreSQL does not promise an order among them, so each page can order them differently.
+- **Impact:** with a sort other than ID or accession, a user who goes through the pages can see a protein twice and miss another one. The totals are right.
+- **Start at:** `getRequestPage` in [SearchRequestUtils](../backend/libs/common-starter/src/main/java/com/bioinformatics/common/models/SearchRequestUtils.java) and `listGenes` in [PostgresGeneService](../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/providers/postgres/gene/service/PostgresGeneService.java)
+- **Done when:** the ID is added as the last sort field, and a test reads several pages of proteins with the same value.
