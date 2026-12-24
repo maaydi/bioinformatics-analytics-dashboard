@@ -87,8 +87,9 @@ Add one row per finished task.
 | 2026-12-24 | 4.2 | `mvn -f backend\pom.xml -pl services/export-service -am test` | 72 export-service tests pass |
 | 2026-12-24 | 4.4 | Search the Java and TypeScript code for old sections of `overview.md`, `domain-model.md`, and `validation-rules.md` | none left; only comments changed |
 | 2026-12-24 | 4.2, 4.4 | `mvn -f backend\pom.xml test`; `npm test` and `npm run build:prod` in `frontend/` | all pass: gene-model 3, common-starter 193, discovery 1, config 1, gateway 18, audit 120, auth 126, analytics 81, import 145, export 72, gene 344, frontend 781; the production build succeeds |
+| 2026-12-24 | Coverage | `ExportJobIntegrationTest`: the real export job on PostgreSQL (4 formats, both providers, no data, a failing API, delete while running). `mvn -f backend/pom.xml -pl services/export-service -am test` | 80 export-service tests pass, line coverage from 72% to 91% |
 
-**Coverage** (lines, JaCoCo, 2026-12-24): analytics 93%, audit 99%, auth 96%, import 92%, **export 72%, gene 52%**. The last two are below the 80% needed to close the ticket. The libraries and the frontend are not measured.
+**Coverage** (lines, JaCoCo, 2026-12-24): analytics 93%, audit 99%, auth 96%, export 91%, import 92%. Gene-service has 52% and is not part of this ticket, see deviations. The libraries and the frontend are not measured.
 
 **Deviations:**
 
@@ -117,3 +118,5 @@ Add one row per finished task.
 - **4.2 retention.** Files and records are now removed 30 days after the deletion, as the code comments already said. Before, they were removed at the next run, 0 to 30 days after it. `APP_EXPORT_CLEANUP_RETENTION_DAYS` keeps its name, and its default in the code is now 30 instead of 1, like the configuration.
 - **4.2 failed removals.** When files could not be deleted, the record was removed anyway and the files stayed forever. The record is now kept and tried again at the next run.
 - **4.4 import job comment.** The comment on `UniProtImportJobConfig` also said that the writer overwrites entries and refreshes the views. It now describes what the step does.
+- **Coverage of gene-service (decided 2026-12-24)** moves to [ARCH-002](../ARCH-002/plan.md), which is still changing that service and has the same 80% target for it.
+- **New gaps from the export job test.** GAP-20 to GAP-22. They are not planned yet.

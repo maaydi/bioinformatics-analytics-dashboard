@@ -369,7 +369,7 @@ the required acceptance gate.
 | Component                                  | Target            | Current                        | Status / remaining work                                                            |
 |--------------------------------------------|-------------------|--------------------------------|------------------------------------------------------------------------------------|
 | `gene-model-lib` (shared contracts)        | ≥ 80 %            | Not measured                   | P2 implemented; module-specific JaCoCo not configured                              |
-| `gene-service` (catalog, outbox)           | ≥ 80 %            | Not measured                   | P1 groundwork complete; catalog/outbox work pending                                |
+| `gene-service` (whole service)  | ≥ 80 %            | 52.3 % lines (2026-12-24)      | Moved here from FIX-001. Most of the gap is the UniProt provider; catalog/outbox work pending |
 | `import-service` (writer, ACL)             | ≥ 80 %            | Not measured                   | Not started                                                                        |
 | `analytics-service` (API-backed refresh)   | ≥ 80 %            | Not measured                   | Not started                                                                        |
 | `api-gateway` (trust filters)              | ≥ 80 %            | Not measured                   | Not started                                                                        |

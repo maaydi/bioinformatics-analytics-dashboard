@@ -54,7 +54,7 @@ GAP-02 (saved filter ownership) and GAP-03 (test accounts) were fixed before thi
 ### Every fix
 
 - Unit tests cover the new code. Changed routes also have integration tests for success and failure.
-- Coverage stays at 80% or more.
+- Coverage is 80% or more in each changed service. Exception: gene-service, whose coverage is part of [ARCH-002](../ARCH-002/plan.md).
 - The gap is removed from [known gaps](../../known-gaps.md) and the affected pages are updated in the same change.
 
 ## Out of scope
