@@ -13,7 +13,7 @@ import static com.bioinformatics.shared.models.db.DbSchema.GENES_SCHEMA;
  * <p>Tracks each ingestion batch: source, counters, and lifecycle status.
  * The ID is the external ingestion identifier (import job ID), stored as text.
  *
- * @see <a href="{@docRoot}/documentation/domain-model.md">Domain Model §ARCH-002</a>
+ * @see <a href="{@docRoot}/documentation/domain-model.md">Domain model</a>
  */
 @Entity
 @Table(schema = GENES_SCHEMA, name = "protein_ingestion")

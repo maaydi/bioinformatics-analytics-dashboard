@@ -5,7 +5,7 @@ import {authGuard} from '@core/guards/auth.guard';
 /**
  * Application routes.
  *
- * UI module layout: documentation/overview.md §4
+ * Routes and access: documentation/services/frontend.md
  *
  * Route → Feature component mapping:
  *   /login              → AuthLoginComponent           (public)

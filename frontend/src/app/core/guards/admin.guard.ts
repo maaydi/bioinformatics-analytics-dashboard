@@ -6,7 +6,7 @@ import { AuthService } from '../services/auth.service';
  * Route guard for ADMIN-only routes (/admin/import).
  * Redirects to / if the user lacks ROLE_ADMIN.
  *
- * Authorization matrix: documentation/overview.md §13
+ * Authorization matrix: documentation/architecture/security.md
  */
 export const adminGuard: CanActivateFn = () => {
   const auth   = inject(AuthService);

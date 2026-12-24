@@ -13,25 +13,15 @@ Defects and unfinished work found in the current code, ready to be planned. This
 |---|---|---|---|---|---|
 | [GAP-18](#gap-18) | Import | A completed import can show less than 100% | P3 | code | Not planned |
 | [GAP-19](#gap-19) | Several | More client mistakes return `500` instead of `4xx` | P3 | mixed | Not planned |
-| [GAP-12](#gap-12) | All | Code comments cite documentation sections that moved | P3 | code | [FIX-001](implementation/FIX-001/overview.md) |
 
 **Planning notes**
 
-- GAP-12 is planned in [FIX-001](implementation/FIX-001/plan.md), with the order of work and the [open decisions](implementation/FIX-001/analyse.md).
 - Data imported before the phase 1 fixes of [FIX-001](implementation/FIX-001/plan.md) (2026-12-23) can have wrong accessions, keywords, and GO terms, and must be imported again. No cleanup of old rows is planned.
 - [ARCH-002](implementation/ARCH-002/plan.md) will rework import writes (P5) and analytics refresh (P6), and will replace the consumers that refresh the views and clear the caches.
 
 **Workflow.** When you plan a gap, create its [ticket folder](constitution.md#ticket-workflow) and put the ticket ID in the table. When it is fixed, remove the entry here and update the affected pages. Do not reuse IDs.
 
 ## Details
-
-<a name="gap-12"></a>
-
-### GAP-12: Code comments cite moved documentation sections
-
-- **Problem:** comments cite old sections of `overview.md`, `domain-model.md`, and `validation-rules.md`. The [overview page](overview.md) maps its old numbers; the other two pages do not.
-- **Start at:** search the code for `overview.md`, `domain-model.md`, and `validation-rules.md`.
-- **Done when:** comments link to the current page without a section number. Leave applied SQL migrations alone, because editing them changes their Flyway checksum.
 
 <a name="gap-18"></a>
 

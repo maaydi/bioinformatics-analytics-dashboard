@@ -25,27 +25,10 @@ import org.springframework.core.io.FileSystemResource;
 import org.springframework.transaction.PlatformTransactionManager;
 
 /**
- * Spring Batch configuration for the UniProt import pipeline.
+ * Spring Batch step that imports a UniProt {@code .dat} file: reads one record at a time, maps it to an entity, and
+ * saves the new entries in chunks. Accessions that are already in the catalog are skipped.
  *
- * <p>
- * Pipeline overview (documentation/overview.md §14):
- * <ol>
- * <li><b>Reader</b> — reads records from a .dat file in chunks of
- * {@code BATCH_CHUNK_SIZE}</li>
- * <li><b>Processor</b> — validates each record (validation-rules.md §1 + §3),
- * maps to entity</li>
- * <li><b>Writer</b> — upserts to {@code protein_entry} with Overwrite
- * strategy</li>
- * <li><b>Post-step</b> — refreshes all materialized views</li>
- * </ol>
- *
- * <p>
- * Transaction boundary: one database transaction per chunk (chunk-size = 250).
- * A chunk failure rolls back only that chunk (overview.md §14.3).
- *
- * <p>
- * Concurrency: only one job may run at a time; enforced by
- * {@code ImportService}.
+ * <p>How a job runs, including skipped and rejected entries: documentation/services/import-service.md.
  */
 @Configuration
 @Profile("!test")

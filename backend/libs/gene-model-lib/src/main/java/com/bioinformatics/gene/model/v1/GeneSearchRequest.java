@@ -11,7 +11,7 @@ import java.util.Objects;
 /**
  * Request body for {@code POST /api/genes/search} and {@code POST /api/genes/count}.
  *
- * <p>All field-level validation rules are defined in documentation/validation-rules.md §2.
+ * <p>All field-level validation rules are defined in documentation/validation-rules.md.
  * Validation annotations here must match those rules exactly.
  *
  * @param globalSearch       free-text query applied across supported gene fields

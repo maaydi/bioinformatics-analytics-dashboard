@@ -9,7 +9,7 @@ import static com.bioinformatics.shared.models.db.DbSchema.GENES_SCHEMA;
  * JPA entity for {@code go_term} table.
  * Gene Ontology terms parsed from DR GO lines.
  *
- * @see <a href="{@docRoot}/documentation/domain-model.md">Domain Model §4</a>
+ * @see <a href="{@docRoot}/documentation/domain-model.md">Domain model</a>
  * @deprecated Use {@link com.bioinformatics.geneservice.catalog.entity.GoTerm} instead.
  */
 @Deprecated(forRemoval = true)

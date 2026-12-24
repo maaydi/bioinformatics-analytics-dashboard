@@ -35,7 +35,7 @@ import {formatDate} from '@shared/utils/date-formatter';
  *
  * Route: /genes/:id  (id bound via input() with withComponentInputBinding)
  * Data source: GET /api/genes/{id} → ProteinDetail
- * NFR: ≤ 1 s load time (§12.1)
+ * Performance target: documentation/overview.md
  *
  */
 @Component({

@@ -18,7 +18,7 @@ import static com.bioinformatics.shared.models.db.DbSchema.GENES_SCHEMA;
  *
  * <p>At-least-once delivery: consumers deduplicate by event ID in the payload.
  *
- * @see <a href="{@docRoot}/documentation/domain-model.md">Domain Model §ARCH-002</a>
+ * @see <a href="{@docRoot}/documentation/domain-model.md">Domain model</a>
  */
 @Entity
 @Table(schema = GENES_SCHEMA, name = "catalog_outbox")

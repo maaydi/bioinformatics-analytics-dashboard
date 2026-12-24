@@ -1,6 +1,6 @@
 # Project overview moved
 
-Start at the [developer index](README.md). This page remains because code comments and tickets refer to its old section numbers:
+Start at the [developer index](README.md). This page remains because tickets refer to its old section numbers:
 
 | Old section | Now in |
 |---|---|

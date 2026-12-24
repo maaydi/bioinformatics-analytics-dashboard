@@ -8,7 +8,7 @@ import static com.bioinformatics.shared.models.db.DbSchema.GENES_SCHEMA;
 /**
  * JPA entity for {@code host_organism} table.
  *
- * @see <a href="{@docRoot}/documentation/domain-model.md">Domain Model §4</a>
+ * @see <a href="{@docRoot}/documentation/domain-model.md">Domain model</a>
  * @deprecated Use {@link com.bioinformatics.geneservice.catalog.entity.HostOrganism} instead.
  */
 @Deprecated(forRemoval = true)

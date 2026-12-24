@@ -24,7 +24,7 @@ import {NotificationService} from '@shared/directive/notification.service';
  * - Token decoding for role checks
  *
  * @see documentation/api-contract.md §5 — Authentication Endpoints
- * @see documentation/validation-rules.md §4 — Authentication Rules
+ * @see documentation/validation-rules.md — Authentication Rules
  */
 @Injectable({providedIn: 'root'})
 export class AuthService {

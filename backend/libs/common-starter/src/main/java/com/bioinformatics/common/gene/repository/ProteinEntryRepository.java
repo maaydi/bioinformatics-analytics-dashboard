@@ -18,7 +18,7 @@ import java.util.Optional;
  * <p>All queries must avoid N+1.  Use {@code @EntityGraph} or JOIN FETCH for
  * detail-page queries that need to load related collections.
  *
- * @see <a href="{@docRoot}/documentation/overview.md">Smart Query Strategy</a>
+ * @see <a href="{@docRoot}/documentation/domain-model.md">Domain model</a>
  * @deprecated Use {@link com.bioinformatics.geneservice.catalog.repository.ProteinEntryRepository} instead.
  */
 @Deprecated(forRemoval = true)

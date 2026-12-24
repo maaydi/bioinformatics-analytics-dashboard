@@ -9,7 +9,7 @@ import static com.bioinformatics.shared.models.db.DbSchema.GENES_SCHEMA;
  * JPA entity for {@code protein_feature} table.
  * Annotated sequence regions (CHAIN, DOMAIN, SIGNAL, BINDING …) from FT lines.
  *
- * @see <a href="{@docRoot}/documentation/domain-model.md">Domain Model §7</a>
+ * @see <a href="{@docRoot}/documentation/domain-model.md">Domain model</a>
  */
 @Entity
 @Table(schema = GENES_SCHEMA, name = "protein_feature")

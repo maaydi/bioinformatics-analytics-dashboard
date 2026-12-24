@@ -20,13 +20,13 @@ import static com.bioinformatics.shared.models.security.Constants.ADMIN_ROLE;
 /**
  * Spring Security configuration.
  *
- * <p>Authorization matrix is defined in documentation/overview.md §13.
+ * <p>Authorization matrix is defined in documentation/architecture/security.md.
  * Rules:
  * <ul>
  *   <li>ROLE_USER:   GET /api/analytics/**</li>
  * </ul>
  *
- * <p>Stateless JWT session — CSRF disabled (see NFR §12.4).
+ * <p>Stateless JWT session — CSRF disabled.
  */
 @Configuration
 @EnableWebSecurity
