@@ -37,9 +37,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.doCallRealMethod;
-import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.*;
 
 /**
  * Runs the real import job against PostgreSQL to check what is left behind by a failed write.
@@ -165,6 +163,28 @@ class ImportRetryIntegrationTest {
                 """, String.class)).containsExactlyInAnyOrder(
                 "P10011 GO:0005524 IEA", "P10011 GO:0004672 IDA", "P10012 GO:0005524 IDA");
         assertThat(jdbc.queryForList("SELECT source FROM public.cross_reference", String.class)).containsExactly("Pfam");
+    }
+
+    @Test
+    void everyFeatureIsStoredWithItsOwnNote() throws Exception {
+        var content = RECORD.replace("KW   %s.", """
+                KW   Kinase.
+                FT   BINDING         1..2
+                FT   MOD_RES         3
+                FT                   /note="Phosphotyrosine; by
+                FT                   autocatalysis"
+                FT   VARIANT         P10020-2:4
+                FT                   /note="A -> V"
+                FT                   /id="VAR_1\"""".replace("                ", "")).formatted("P10020");
+        var file = Files.writeString(uploads.resolve("features.dat"), content);
+
+        assertThat(runImport(file)).isEqualTo(BatchStatus.COMPLETED);
+
+        assertThat(jdbc.queryForList("""
+                SELECT concat_ws('|', feature_type, start_pos, end_pos, note, feature_id)
+                FROM public.protein_feature ORDER BY start_pos
+                """, String.class))
+                .containsExactly("BINDING|1|2", "MOD_RES|3|3|Phosphotyrosine; by autocatalysis", "VARIANT|4|4|A -> V|VAR_1");
     }
 
     @Test

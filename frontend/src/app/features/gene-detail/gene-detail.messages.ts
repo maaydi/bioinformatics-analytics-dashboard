@@ -51,6 +51,7 @@ export const GENE_DETAIL_MESSAGES = {
   proteinFeaturesLabel: 'Protein features',
   type: 'Type',
   position: 'Position',
+  unknownPosition: '?',
   note: 'Note',
   featureId: 'Feature ID',
   evidence: 'Evidence',

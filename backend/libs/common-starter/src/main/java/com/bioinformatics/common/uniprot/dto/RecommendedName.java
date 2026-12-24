@@ -1,4 +1,6 @@
 package com.bioinformatics.common.uniprot.dto;
 
-public record RecommendedName(FullName fullName) {
+import java.util.List;
+
+public record RecommendedName(FullName fullName, List<FullName> shortNames, List<FullName> ecNumbers) {
 }

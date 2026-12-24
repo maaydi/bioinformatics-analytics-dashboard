@@ -3,10 +3,13 @@ package com.bioinformatics.common.uniprot.mapper;
 
 import com.bioinformatics.common.gene.entity.*;
 import com.bioinformatics.common.gene.entity.Keyword;
+import com.bioinformatics.common.uniprot.FeatureTypeCodes;
 import com.bioinformatics.common.uniprot.dto.*;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static com.bioinformatics.common.uniprot.UniprotMapperUtils.*;
@@ -67,6 +70,8 @@ public class UniProtEntryMapper {
                 .sequenceVersion(auditShort(src.entryAudit(), AuditShortField.SEQUENCE_VERSION))
                 .entryVersion(auditShort(src.entryAudit(), AuditShortField.ENTRY_VERSION))
                 .proteinFullName(extractProteinFullName(src.proteinDescription()))
+                .proteinShortName(firstRecommended(src.proteinDescription(), RecommendedName::shortNames))
+                .proteinEcNumber(firstRecommended(src.proteinDescription(), RecommendedName::ecNumbers))
                 .geneNamePrimary(extractPrimaryGeneName(src.genes()))
                 .geneNameSynonyms(extractGeneNameSynonyms(src.genes()))
                 .geneOrfNames(extractGeneOrfNames(src.genes()))
@@ -91,6 +96,13 @@ public class UniProtEntryMapper {
         if (rec == null) return null;
         var fn = rec.fullName();
         return fn != null ? fn.value() : null;
+    }
+
+    /** Returns the first value, which is the one UniProt prefers, or {@code null}. */
+    private String firstRecommended(ProteinDescription desc, Function<RecommendedName, List<FullName>> values) {
+        if (desc == null || desc.recommendedName() == null) return null;
+        var names = values.apply(desc.recommendedName());
+        return names == null || names.isEmpty() ? null : names.getFirst().value();
     }
 
     // ── Gene names ────────────────────────────────────────────────────────────
@@ -157,12 +169,12 @@ public class UniProtEntryMapper {
         }
         return ProteinFeature.builder()
                 .protein(protein)
-                .featureType(src.type())
+                .featureType(FeatureTypeCodes.fromName(src.type()))
                 .startPos(startPos)
                 .endPos(endPos)
-                .note(src.description())
-                .featureId(src.featureId())
-                .evidence(joinEvidenceCodes(src.evidences()))
+                .note(featureNote(src))
+                .featureId(StringUtils.hasText(src.featureId()) ? src.featureId() : null)
+                .evidence(joinEvidences(src.evidences()))
                 .build();
     }
 

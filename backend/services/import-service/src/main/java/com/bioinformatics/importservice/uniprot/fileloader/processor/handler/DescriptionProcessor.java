@@ -4,8 +4,10 @@ import com.bioinformatics.importservice.uniprot.fileloader.processor.LineProcess
 import com.bioinformatics.importservice.uniprot.fileloader.processor.ProteinParsingContext;
 import org.springframework.stereotype.Component;
 
+/** Only collects the text. The lines of an entry are parsed together, because a name belongs to the block it is in. */
 @Component
 public class DescriptionProcessor implements LineProcessor {
+
     @Override
     public String getPrefix() {
         return "DE";
@@ -13,13 +15,6 @@ public class DescriptionProcessor implements LineProcessor {
 
     @Override
     public void process(String line, ProteinParsingContext context) {
-        var entryBuilder = context.getEntryBuilder();
-        if (line.startsWith("RecName: Full=")) {
-            entryBuilder.proteinFullName(extractValue(line, "Full="));
-        } else if (line.startsWith("RecName: Short=")) {
-            entryBuilder.proteinShortName(extractValue(line, "Short="));
-        } else if (line.contains("EC=")) {
-            entryBuilder.proteinEcNumber(extractValue(line, "EC="));
-        }
+        context.getDescriptionLines().add(line);
     }
 }

@@ -60,6 +60,15 @@ Phase 1 must be finished before the first import on the new database, and it is 
 
 **Tests:** a real export job during which a protein is updated between two pages. Exports, searches, and filtered analytics on PostgreSQL with several matches per protein.
 
+## Phase 6: Same data from file and remote imports
+
+| Task | What | Gap | AC | Needs | Status |
+|---|---|---|---|---|---|
+| 6.1 | Read every position format, and keep each note, ID, and evidence with its own feature | GAP-25 | AC-22 | | `done` |
+| 6.2 | Read names, genes, and organism from all lines of an entry. Store the same values and feature type codes for remote imports | GAP-26 | AC-23 | 6.1 | `done` |
+
+**Tests:** one class per kind of line, a protein read from both a `.dat` text and a UniProt API response, and an import with the position formats on PostgreSQL.
+
 ## Verification
 
 Add one row per finished task.
@@ -101,10 +110,15 @@ Add one row per finished task.
 | 2026-12-24 | 5.1 | `mvn -f backend/pom.xml -pl services/export-service -am test` | all pass: export-service 81, common-starter 193, gene-model 3 |
 | 2026-12-24 | 5.2 | `ExportJobIntegrationTest`, `PostgresGeneSearchIntegrationTest`, `AnalyticsViewProteinRepositoryImplTest` (feature, GO aspect, and keyword filters) before and after the fix | 7 of 9 new cases failed before: exports gave 1 of 3 proteins, search pages gave 1 of 2, analytics counted 3 instead of 2. All pass after |
 | 2026-12-24 | 5.2 | `mvn -f backend/pom.xml -pl services/export-service,services/analytics-service,services/gene-service -am test` | all pass: gene-model 3, common-starter 193, analytics 84, export 84, gene 347 |
-| 2026-12-24 | Closing | Compose stack built from `59d8cb77`, with a new database and the files of `backend-config/`. A `.dat` file with 300 human kinases imported through nginx | all services healthy. 300 proteins stored; dashboard, gene list, and filtered analytics cached at 0 show the new numbers about 1 second after the import. A second import skips all 300. A `.tsv` returns `422` |
+| 2026-12-24 | Closing | Compose stack built from `5725e164`, with a new database and the files of `backend-config/`. A `.dat` file with 300 human kinases imported through nginx | all services healthy. 300 proteins stored; dashboard, gene list, and filtered analytics cached at 0 show the new numbers about 1 second after the import. A second import skips all 300. A `.tsv` returns `422` |
 | 2026-12-24 | 5.2 | Same stack: totals of the search, its pages, the count, the filtered dashboard, and the export, compared with the file | equal for `DOMAIN` (256), `HELIX` (227), GO aspect `P` (296), and two keywords (300). `MOD_RES` gives 0 instead of 258, because the import loses it: GAP-25 |
 | 2026-12-24 | 1.3 | Live UniProt response for `P04637`, then a remote import of it | `GoEvidenceType` is present on all 116 GO references, and 116 evidence codes are stored |
 | 2026-12-24 | Closing | Edge, driven by Playwright: login, import of 50 mouse proteins, dashboard, gene list, protein page, analytics, exports | works, without console or HTTP errors. The dashboard goes from 301 to 351 proteins. The export wizard was not used; exports were created through the API |
+| 2026-12-24 | 6.1, 6.2 | `FeatureTableProcessorTest`, `DescriptionProcessorTest`, `GeneNameProcessorTest`, `OrganismSourceProcessorTest`, `FileAndRemoteImportTest`, and `ImportRetryIntegrationTest` (features on PostgreSQL) before and after the fix | most new cases failed before, all pass after |
+| 2026-12-24 | 6.2 | Both imports of 1,286 real proteins (300 human kinases and 986 varied entries) compared field by field with a temporary test | names, genes, organism, and features are equal for all of them. The fields that still differ are in GAP-27 |
+| 2026-12-24 | 6.1, 6.2 | `mvn -f backend/pom.xml test`; `ng test --watch=false` | all pass: gene-model 4, common-starter 193, discovery 1, config 1, gateway 18, audit 120, auth 126, analytics 84, import 174, export 84, gene 347, frontend 782 |
+| 2026-12-24 | 6.1 | Compose stack with the new code and an empty catalog: import of the same 300 kinases | all 22,035 features are stored, with the same number per type as the file (before: 13,959). `MOD_RES` gives 258 in the search, its pages, the count, the dashboard, and the export |
+| 2026-12-24 | 6.2 | Same stack: remote import of `P04637` after the file import | one organism on the dashboard, every feature type is a code, no evidence tag in a name |
 
 **Coverage** (lines, JaCoCo, 2026-12-24): analytics 93%, audit 99%, auth 96%, export 91%, import 92%. Gene-service has 52% and is not part of this ticket, see deviations. The libraries and the frontend are not measured.
 
@@ -143,4 +157,10 @@ Add one row per finished task.
 - **5.2 `EXISTS` instead of `distinct`.** The gap proposed `distinct`. That repairs the export and the search, but not the filtered analytics, which count and average in SQL. The filters now use an `EXISTS` subquery, as the cross-reference filter already did.
 - **5.2 filtered analytics and keywords.** GAP-23 did not mention them. The filtered analytics use the same filters and counted proteins twice too. The keyword filter had `distinct`, so only its analytics were wrong.
 - **5.2 new gap.** GAP-24, found by reading the search code: a sort on a field that is not unique has no fixed order between pages. Not planned yet.
-- **New gaps from the closing checks.** GAP-25 and GAP-26: file imports lose features and store some values differently from remote imports. Not planned yet. An export without `X-Data-Provider` returns `500`; this is a new row of GAP-19.
+- **New gaps from the closing checks.** GAP-25 and GAP-26: file imports lose features and store some values differently from remote imports. They became phase 6. An export without `X-Data-Provider` returns `500`; this is a new row of GAP-19.
+- **6.1 malformed features.** A feature line that cannot be read makes the entry malformed: it is skipped and counted, like other malformed entries. Before, the feature was dropped without a trace. It happened in none of the 1,286 proteins.
+- **6.1 unknown positions.** They are stored as empty. The gene API returns `null` for them instead of `0`, and the protein page and the exports show `?`.
+- **6.1 isoforms.** A position on another isoform (`O76039-1:923`) is stored without the isoform, as the UniProt API mapping already did.
+- **6.2 remote notes.** The UniProt API sends the changed sequence apart from the note. The remote import now stores both, as the file does: `R -> C (in dbSNP:rs1)`. Evidence also keeps its source: `ECO:0000269|PubMed:123`.
+- **6.2 live UniProt view.** It still shows the names of the UniProt API, such as `Modified residue`. Only stored proteins use the codes.
+- **6.2 new gaps.** GAP-27 (comments, publications, and other fields that still differ), GAP-28 (feature filter in UniProt mode), and GAP-29 (names of unreviewed proteins). Not planned yet.

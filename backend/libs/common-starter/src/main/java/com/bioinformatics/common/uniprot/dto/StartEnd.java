@@ -1,4 +1,5 @@
 package com.bioinformatics.common.uniprot.dto;
 
-public record StartEnd(int value, String modifier) {
+/** {@code value} is {@code null} for an unknown position. */
+public record StartEnd(Integer value, String modifier) {
 }
