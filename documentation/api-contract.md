@@ -57,7 +57,6 @@ Send `X-Data-Provider: postgres` (default) or `uniprotKb`. [Service page](servic
 | `POST /api/genes/count` | Count matches | Returns a number |
 | `GET /api/genes/{accession}` | Protein detail | `404` if unknown |
 | `GET /api/autocomplete` | Suggestions | `field` and `query` required; up to 10 strings |
-| `POST /api/genes/export-csv` | **Not implemented** | Always `500` ([GAP-07](known-gaps.md#gap-07)); use [exports](#6-export-endpoints) |
 
 ## 2. Analytics Endpoints
 

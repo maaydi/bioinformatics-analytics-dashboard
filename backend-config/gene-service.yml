@@ -14,10 +14,6 @@ app:
     enabled: true
   audit:
     enabled: true
-  export:
-    csv:
-      max-rows: 100000
-
   audit-pool:
     core-size: 1
     max-size: 10
@@ -38,10 +34,6 @@ app:
         capacity: ${APP_RATE_LIMITER_AUTOCOMPLETE_CAPACITY:120}
         tokens: ${APP_RATE_LIMITER_AUTOCOMPLETE_TOKENS:120}
         seconds: ${APP_RATE_LIMITER_AUTOCOMPLETE_SECONDS:60}
-      - name: export
-        capacity: ${APP_RATE_LIMITER_EXPORT_CAPACITY:10}
-        tokens: ${APP_RATE_LIMITER_EXPORT_TOKENS:10}
-        seconds: ${APP_RATE_LIMITER_EXPORT_SECONDS:60}
 
 common:
   enabled: true

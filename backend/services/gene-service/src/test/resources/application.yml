@@ -65,18 +65,11 @@ app:
         capacity: 5
         tokens: 5
         seconds: 60
-      - name: export
-        capacity: 5
-        tokens: 5
-        seconds: 60
   audit-pool:
     core-size: 1
     max-size: 5
     queue-capacity: 10
     thread-name-prefix: audit-
-  export:
-    csv:
-      max-rows: 100000
 
 logging:
   config: classpath:logback-spring.xml

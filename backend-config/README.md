@@ -128,7 +128,6 @@ Development and production currently inherit the same policies.
 | gene-service | Gene list/search/count: `search` | 30 |
 | gene-service | Gene detail: `detail` | 60 |
 | gene-service | Typeahead: `autocomplete` | 120 |
-| gene-service | Legacy CSV export: `export` | 10 |
 | auth-service | `login` | 10 |
 | auth-service | `refresh` | 20 |
 | auth-service | `logout` | 30 |

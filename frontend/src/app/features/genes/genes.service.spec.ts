@@ -145,23 +145,4 @@ describe('GenesService', () => {
     expect(req.request.method).toBe('GET');
     req.flush(detailResponse);
   });
-
-  it('exportCsv should call POST /genes/export-csv and request blob response type', () => {
-    const filter: GeneSearchRequest = {
-      globalSearch: 'membrane'
-    };
-    const blob = new Blob(['id,accession\n1,P12345'], {type: 'text/csv'});
-
-    service.exportCsv(filter).subscribe((res) => {
-      expect(res).toBeInstanceOf(Blob);
-      expect(res.size).toBe(blob.size);
-    });
-
-    const req = httpMock.expectOne(`${baseUrl}/export-csv`);
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual(filter);
-    expect(req.request.responseType).toBe('blob');
-    req.flush(blob);
-  });
 });
-

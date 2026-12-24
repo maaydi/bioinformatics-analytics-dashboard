@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Request body for {@code POST /api/genes/search} and {@code POST /api/genes/export-csv}.
+ * Request body for {@code POST /api/genes/search} and {@code POST /api/genes/count}.
  *
  * <p>All field-level validation rules are defined in documentation/validation-rules.md §2.
  * Validation annotations here must match those rules exactly.

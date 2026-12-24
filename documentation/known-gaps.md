@@ -13,29 +13,19 @@ Defects and unfinished work found in the current code, ready to be planned. This
 |---|---|---|---|---|---|
 | [GAP-18](#gap-18) | Import | A completed import can show less than 100% | P3 | code | Not planned |
 | [GAP-19](#gap-19) | Several | More client mistakes return `500` instead of `4xx` | P3 | mixed | Not planned |
-| [GAP-07](#gap-07) | Gene, frontend | CSV export endpoint is a stub | P3 | code | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-10](#gap-10) | Export | One setting controls both cleanup age and frequency | P3 | code | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-11](#gap-11) | Tooling | Helper scripts and config guide are outdated | P3 | code | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-12](#gap-12) | All | Code comments cite documentation sections that moved | P3 | code | [FIX-001](implementation/FIX-001/overview.md) |
 
 **Planning notes**
 
-- GAP-07 and GAP-10 to GAP-12 are planned in [FIX-001](implementation/FIX-001/plan.md), with the order of work and the [open decisions](implementation/FIX-001/analyse.md).
+- GAP-10 to GAP-12 are planned in [FIX-001](implementation/FIX-001/plan.md), with the order of work and the [open decisions](implementation/FIX-001/analyse.md).
 - Data imported before the phase 1 fixes of [FIX-001](implementation/FIX-001/plan.md) (2026-12-23) can have wrong accessions, keywords, and GO terms, and must be imported again. No cleanup of old rows is planned.
 - [ARCH-002](implementation/ARCH-002/plan.md) will rework import writes (P5) and analytics refresh (P6), and will replace the consumers that refresh the views and clear the caches.
 
 **Workflow.** When you plan a gap, create its [ticket folder](constitution.md#ticket-workflow) and put the ticket ID in the table. When it is fixed, remove the entry here and update the affected pages. Do not reuse IDs.
 
 ## Details
-
-<a name="gap-07"></a>
-
-### GAP-07: CSV export endpoint is a stub
-
-- **Problem:** `POST /api/genes/export-csv` always fails with `500`, and the Angular [genes service](../frontend/src/app/features/genes/genes.service.ts) still has an unused method for it.
-- **Impact:** dead code. No UI component calls it, and export pipelines already cover CSV. API clients that call it get an error.
-- **Start at:** [GeneController](../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/controller/GeneController.java)
-- **Done when:** the endpoint and its Angular method are removed, or the endpoint is implemented.
 
 <a name="gap-10"></a>
 
@@ -84,6 +74,7 @@ Found while fixing GAP-08, which covered six other requests.
 | Gene list with an unknown `sort` field | `400` | test, which asserts the current `5xx` |
 | Missing query parameter, such as `filterId` | `400` | code |
 | Remote import with another user's filter | `403` | code |
+| Unknown URL, or a known URL with the wrong method | `404` or `405` | run, returned `500` |
 
 - **Impact:** same as GAP-08: no useful message for the user, and client mistakes look like server failures in monitoring.
 - **Start at:** [GlobalExceptionHandler](../backend/libs/common-starter/src/main/java/com/bioinformatics/common/exception/GlobalExceptionHandler.java), [SavedFilterControllerTest](../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/savedfilter/controller/SavedFilterControllerTest.java)

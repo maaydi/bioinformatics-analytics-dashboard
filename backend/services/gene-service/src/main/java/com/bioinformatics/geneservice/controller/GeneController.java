@@ -8,7 +8,6 @@ import com.bioinformatics.gene.model.v1.ProteinDetailDto;
 import com.bioinformatics.gene.model.v1.ProteinSummaryDto;
 import com.bioinformatics.geneservice.interfaces.gene.GeneService;
 import com.bioinformatics.shared.models.audit.AuditAction;
-import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -17,8 +16,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-
-import java.io.IOException;
 
 /**
  * REST controller exposing gene and protein discovery operations.
@@ -88,23 +85,6 @@ public class GeneController {
     public ResponseEntity<ProteinDetailDto> getGeneById(@PathVariable String accession) {
         log.info("[DASHBOARD][GENE] Loading gene detail accession={}", accession);
         return ResponseEntity.ok(geneService.getGeneByAccession(accession));
-    }
-
-    /**
-     * Exports the current search result set to CSV.
-     *
-     * @param request export criteria
-     * @param response HTTP response used to stream the file
-     * @throws IOException when writing the CSV document fails
-     */
-    @PostMapping(value = "/export-csv", produces = "text/csv")
-    @Auditable(action = AuditAction.DATA_EXPORT_CSV)
-    @RateLimited(key = "export")
-    public void exportCsv(
-            @RequestBody @Valid GeneSearchRequest request,
-            HttpServletResponse response) throws IOException {
-        log.warn("[DASHBOARD][GENE] CSV export requested but not implemented for request={}", request);
-        throw new RuntimeException("Not implemented");
     }
 
     /**
