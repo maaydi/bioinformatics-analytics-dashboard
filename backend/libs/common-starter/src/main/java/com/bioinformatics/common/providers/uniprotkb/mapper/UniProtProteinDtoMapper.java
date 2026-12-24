@@ -150,7 +150,7 @@ public class UniProtProteinDtoMapper {
                 .featureType(src.type())
                 .note(src.description())
                 .featureId(src.featureId())
-                .evidence(joinEvidenceCodes(src.evidences()));
+                .evidence(joinEvidences(src.evidences()));
         if (src.location() != null) {
             if (src.location().start() != null) builder.startPos(src.location().start().value());
             if (src.location().end() != null) builder.endPos(src.location().end().value());

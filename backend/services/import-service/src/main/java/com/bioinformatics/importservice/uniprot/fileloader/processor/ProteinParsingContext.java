@@ -4,13 +4,7 @@ import com.bioinformatics.common.exception.MalformedFileException;
 import com.bioinformatics.common.gene.entity.*;
 import lombok.Data;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Data
@@ -20,8 +14,10 @@ public class ProteinParsingContext {
 
     private final StringBuilder sequenceBuilder = new StringBuilder();
     private final List<String> lineageAccum = new ArrayList<>();
-    private final List<String> orfNames = new ArrayList<>();
-    private final List<String> synonyms = new ArrayList<>();
+    private final List<String> descriptionLines = new ArrayList<>();
+    private final List<String> geneLines = new ArrayList<>();
+    private final List<String> organismLines = new ArrayList<>();
+    private final List<String> featureLines = new ArrayList<>();
     private final Set<HostOrganism> hostOrganisms = new HashSet<>();
     private final List<ProteinPublication.ProteinPublicationBuilder> pubBuilders = new ArrayList<>();
     private final List<ProteinComment.ProteinCommentBuilder> commBuilders = new ArrayList<>();
@@ -31,7 +27,6 @@ public class ProteinParsingContext {
     private final Map<String, GoTerm> goTerms = new LinkedHashMap<>();
     /** GO evidence code (for example {@code IEA}) by GO id. */
     private final Map<String, String> goEvidenceCodes = new HashMap<>();
-    private final List<ProteinFeature.ProteinFeatureBuilder> featureBuilders = new ArrayList<>();
 
     private boolean inSequence = false;
     private boolean skipEntry = false;
@@ -53,21 +48,25 @@ public class ProteinParsingContext {
         if (!lineageAccum.isEmpty()) {
             entryBuilder.lineage(lineageAccum.toArray(new String[0]));
         }
-        if (!orfNames.isEmpty()) {
-            entryBuilder.geneOrfNames(orfNames.toArray(new String[0]));
+        var names = DescriptionLines.parse(descriptionLines);
+        entryBuilder.proteinFullName(names.fullName());
+        entryBuilder.proteinShortName(names.shortName());
+        entryBuilder.proteinEcNumber(names.ecNumber());
+        var genes = GeneLines.parse(geneLines);
+        entryBuilder.geneNamePrimary(genes.primary());
+        if (!genes.synonyms().isEmpty()) {
+            entryBuilder.geneNameSynonyms(genes.synonyms().toArray(String[]::new));
         }
-        if (!synonyms.isEmpty()) {
-            entryBuilder.geneNameSynonyms(synonyms.toArray(new String[0]));
+        if (!genes.orfNames().isEmpty()) {
+            entryBuilder.geneOrfNames(genes.orfNames().toArray(String[]::new));
         }
+        var organism = OrganismLines.parse(organismLines);
+        entryBuilder.organismName(organism.name());
+        entryBuilder.organismCommonName(organism.commonName());
         entryBuilder.goTerms(new HashSet<>(goTerms.values()));
         entryBuilder.goEvidenceCodes(new HashMap<>(goEvidenceCodes));
         entryBuilder.hostOrganisms(hostOrganisms);
-        entryBuilder.features(
-                featureBuilders
-                        .stream()
-                        .map(ProteinFeature.ProteinFeatureBuilder::build)
-                        .collect(Collectors.toSet())
-        );
+        entryBuilder.features(new HashSet<>(FeatureLines.parse(featureLines)));
 
         var entry = entryBuilder.build();
 

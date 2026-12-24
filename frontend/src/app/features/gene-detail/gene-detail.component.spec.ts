@@ -89,6 +89,23 @@ describe('GeneDetailComponent', () => {
     expect(component.loading()).toBe(false);
   });
 
+  it('shows an unknown feature position as a question mark', async () => {
+    const feature = {featureType: 'CHAIN', startPos: 1, endPos: null, note: null, featureId: null, evidence: null};
+    component.proteinDetails.set({...proteinDetailFixture, features: [feature, {...feature, startPos: null}]});
+    fixture.detectChanges();
+
+    const element: HTMLElement = fixture.nativeElement;
+    const tabs = Array.from(element.querySelectorAll<HTMLElement>('[role="tab"]'));
+    tabs.find(tab => tab.textContent?.includes('Features'))!.click();
+    fixture.detectChanges();
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+
+    const positions = Array.from(element.querySelectorAll('.features-position'))
+      .map(cell => cell.textContent?.replace(/\s+/g, ''));
+    expect(positions).toEqual(['1→?', '–']);
+  });
+
   it('returns review/evidence classes aligned with table badges', () => {
     expect(component.reviewBadgeClass()).toBe('review-badge is-reviewed');
     expect(component.evidenceBadgeClass()).toBe('evidence-badge level-2');

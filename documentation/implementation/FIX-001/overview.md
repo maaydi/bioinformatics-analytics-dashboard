@@ -23,6 +23,8 @@ GAP-02 (saved filter ownership) and GAP-03 (test accounts) were fixed before thi
 | AC-5 | GAP-04 | After a failed write, a retry imports the missing proteins, keywords, and GO terms without a restart |
 | AC-17 | GAP-14 | The GO evidence code is stored and shown on the protein page |
 | AC-18 | GAP-16 | An entry rejected by the database is skipped and counted. The other entries are stored |
+| AC-22 | GAP-25 | Every feature in a file is stored with its own complete note, ID, and evidence, whatever its position format |
+| AC-23 | GAP-26 | File and remote imports of the same protein give the same names, organism, and features. Feature types use the codes of the UniProt text format, such as `MOD_RES` |
 
 ### Import behavior is clear
 

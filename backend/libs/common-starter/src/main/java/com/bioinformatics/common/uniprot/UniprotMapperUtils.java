@@ -6,6 +6,7 @@ import com.bioinformatics.common.uniprot.dto.*;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -17,14 +18,18 @@ public class UniprotMapperUtils {
     public static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
     /**
-     * Treats gene names from genes[1..n] as synonyms.
-     * This is a best-effort approximation — synonym/ORF fields are not yet present in the DTO.
+     * Returns the synonyms of all genes. The first gene gives the primary name, so the names of the others are
+     * synonyms too.
      */
     public static String[] extractGeneNameSynonyms(List<Gene> genes) {
-        if (genes == null || genes.size() <= 1) return null;
-        var synonyms = genes.stream()
-                .skip(1)
-                .map(Gene::geneName)
+        if (genes == null) return null;
+        var names = new ArrayList<GeneName>();
+        for (var i = 0; i < genes.size(); i++) {
+            var gene = genes.get(i);
+            if (i > 0) names.add(gene.geneName());
+            if (gene.synonyms() != null) names.addAll(gene.synonyms());
+        }
+        var synonyms = names.stream()
                 .filter(Objects::nonNull)
                 .map(GeneName::value)
                 .filter(Objects::nonNull)
@@ -189,12 +194,40 @@ public class UniprotMapperUtils {
         }
     }
 
-    public static String joinEvidenceCodes(List<Evidence> evidences) {
+    /**
+     * Returns the evidence as the UniProt text format writes it: {@code ECO:0000269|PubMed:1, ECO:0000305}.
+     */
+    public static String joinEvidences(List<Evidence> evidences) {
         if (evidences == null || evidences.isEmpty()) return null;
         return evidences.stream()
-                .map(Evidence::evidenceCode)
-                .filter(Objects::nonNull)
-                .collect(Collectors.joining(","));
+                .filter(evidence -> evidence.evidenceCode() != null)
+                .map(UniprotMapperUtils::evidenceText)
+                .collect(Collectors.joining(", "));
+    }
+
+    private static String evidenceText(Evidence evidence) {
+        if (evidence.id() == null) return evidence.evidenceCode();
+        // "Reference" is a publication of the entry itself, and the ID already says so: Ref.2
+        var source = evidence.source() == null || "Reference".equals(evidence.source()) ? "" : evidence.source() + ":";
+        return evidence.evidenceCode() + "|" + source + evidence.id();
+    }
+
+    /**
+     * Returns the note of a feature as the UniProt text format writes it, with the change in the sequence:
+     * {@code R -> C (in dbSNP:rs1)}, {@code Missing (in isoform 2)}, or {@code K->R: Loss of activity.}
+     */
+    public static String featureNote(Feature feature) {
+        var description = feature.description() == null || feature.description().isBlank() ? null : feature.description();
+        var change = feature.alternativeSequence();
+        if (change == null) return description;
+        var mutagenesis = "Mutagenesis".equals(feature.type());
+        var text = "Missing";
+        if (change.originalSequence() != null && change.alternativeSequences() != null) {
+            text = change.originalSequence() + (mutagenesis ? "->" : " -> ")
+                    + String.join(mutagenesis ? "," : ", ", change.alternativeSequences());
+        }
+        if (description == null) return text;
+        return mutagenesis ? text + ": " + description : text + " (" + description + ")";
     }
 
     public enum AuditDateField {FIRST_PUBLIC, LAST_SEQUENCE_UPDATE, LAST_ANNOTATION_UPDATE}

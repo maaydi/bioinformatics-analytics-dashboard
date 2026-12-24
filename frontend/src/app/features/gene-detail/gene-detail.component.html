@@ -283,7 +283,7 @@
                 </tr>
                 </thead>
                 <tbody>
-                  @for (feature of proteinDetails()!.features; track feature.featureType + feature.startPos + feature.endPos) {
+                  @for (feature of proteinDetails()!.features; track $index) {
                     <tr class="features-table-row">
                       <td>
                         <span [attr.aria-label]="messages.featureTypeLabel(feature.featureType)"
@@ -292,11 +292,11 @@
                         </span>
                       </td>
                       <td class="features-position">
-                        @if (feature.startPos !== null && feature.endPos !== null) {
+                        @if (feature.startPos !== null || feature.endPos !== null) {
                           <span class="position-range">
-                            <span class="position-start">{{ feature.startPos }}</span>
+                            <span class="position-start">{{ feature.startPos ?? messages.unknownPosition }}</span>
                             <span aria-hidden="true" class="position-separator">→</span>
-                            <span class="position-end">{{ feature.endPos }}</span>
+                            <span class="position-end">{{ feature.endPos ?? messages.unknownPosition }}</span>
                           </span>
                         } @else {
                           <span class="features-empty-value">{{ messages.missingValue }}</span>

@@ -4,8 +4,10 @@ import com.bioinformatics.importservice.uniprot.fileloader.processor.LineProcess
 import com.bioinformatics.importservice.uniprot.fileloader.processor.ProteinParsingContext;
 import org.springframework.stereotype.Component;
 
+/** Only collects the text. The lines of an entry are parsed together, because names and their evidence can wrap. */
 @Component
 public class GeneNameProcessor implements LineProcessor {
+
     @Override
     public String getPrefix() {
         return "GN";
@@ -13,12 +15,6 @@ public class GeneNameProcessor implements LineProcessor {
 
     @Override
     public void process(String line, ProteinParsingContext context) {
-        if (line.startsWith("Name=")) {
-            context.getEntryBuilder().geneNamePrimary(extractValue(line, "Name="));
-        } else if (line.contains("Synonyms=")) {
-            context.getSynonyms().add(extractValue(line, "Synonyms="));
-        } else if (line.contains("ORFNames=")) {
-            context.getOrfNames().add(extractValue(line, "ORFNames="));
-        }
+        context.getGeneLines().add(line);
     }
 }
