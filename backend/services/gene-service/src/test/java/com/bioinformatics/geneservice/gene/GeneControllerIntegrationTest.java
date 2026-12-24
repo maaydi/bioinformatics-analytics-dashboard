@@ -142,6 +142,19 @@ class GeneControllerIntegrationTest {
     }
 
     @Test
+    void getGenes_withUnknownDataProvider_returnsBadRequest() {
+        restClient.get()
+                .uri("/api/genes")
+                .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt())
+                .header(DATA_PROVIDER_HEADER, "mongo")
+                .exchange()
+                .expectStatus().isBadRequest()
+                .expectBody()
+                .jsonPath("$.status").isEqualTo(400)
+                .jsonPath("$.message").isEqualTo("No data provider found for 'mongo'");
+    }
+
+    @Test
     void postSearch_returnsFilteredResults() {
         var e1 = ProteinEntry.builder()
                 .accession("A1")

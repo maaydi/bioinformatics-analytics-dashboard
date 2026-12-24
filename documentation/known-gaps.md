@@ -12,15 +12,15 @@ Defects and unfinished work found in the current code, ready to be planned. This
 | ID | Area | Gap | Priority | Evidence | Ticket |
 |---|---|---|---|---|---|
 | [GAP-18](#gap-18) | Import | A completed import can show less than 100% | P3 | code | Not planned |
+| [GAP-19](#gap-19) | Several | More client mistakes return `500` instead of `4xx` | P3 | mixed | Not planned |
 | [GAP-07](#gap-07) | Gene, frontend | CSV export endpoint is a stub | P3 | code | [FIX-001](implementation/FIX-001/overview.md) |
-| [GAP-08](#gap-08) | Several | Client mistakes return `500` instead of `4xx` | P2 | mixed | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-10](#gap-10) | Export | One setting controls both cleanup age and frequency | P3 | code | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-11](#gap-11) | Tooling | Helper scripts and config guide are outdated | P3 | code | [FIX-001](implementation/FIX-001/overview.md) |
 | [GAP-12](#gap-12) | All | Code comments cite documentation sections that moved | P3 | code | [FIX-001](implementation/FIX-001/overview.md) |
 
 **Planning notes**
 
-- GAP-07, GAP-08, and GAP-10 to GAP-12 are planned in [FIX-001](implementation/FIX-001/plan.md), with the order of work and the [open decisions](implementation/FIX-001/analyse.md).
+- GAP-07 and GAP-10 to GAP-12 are planned in [FIX-001](implementation/FIX-001/plan.md), with the order of work and the [open decisions](implementation/FIX-001/analyse.md).
 - Data imported before the phase 1 fixes of [FIX-001](implementation/FIX-001/plan.md) (2026-12-23) can have wrong accessions, keywords, and GO terms, and must be imported again. No cleanup of old rows is planned.
 - [ARCH-002](implementation/ARCH-002/plan.md) will rework import writes (P5) and analytics refresh (P6), and will replace the consumers that refresh the views and clear the caches.
 
@@ -36,23 +36,6 @@ Defects and unfinished work found in the current code, ready to be planned. This
 - **Impact:** dead code. No UI component calls it, and export pipelines already cover CSV. API clients that call it get an error.
 - **Start at:** [GeneController](../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/controller/GeneController.java)
 - **Done when:** the endpoint and its Angular method are removed, or the endpoint is implemented.
-
-<a name="gap-08"></a>
-
-### GAP-08: Client mistakes return 500
-
-| Request | Expected | Evidence |
-|---|---|---|
-| Upload with an unsupported extension | `422` | run |
-| Upload without `file` | `400` | test, which asserts the current `5xx` |
-| Remote import with an unknown filter | `404` | code |
-| Unknown `X-Data-Provider` value | `400` | code |
-| Audit search without `page` or `size` | `400`, or default values | code |
-| Download of an export that is not completed | `409` | code |
-
-- **Impact:** the UI cannot show a useful message, and client mistakes look like server failures in monitoring.
-- **Start at:** [GlobalExceptionHandler](../backend/libs/common-starter/src/main/java/com/bioinformatics/common/exception/GlobalExceptionHandler.java), [FileTypeValidator](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/validator/FileTypeValidator.java)
-- **Done when:** each row returns the expected status and has a controller test.
 
 <a name="gap-10"></a>
 
@@ -87,3 +70,21 @@ Defects and unfinished work found in the current code, ready to be planned. This
 - **Impact:** an import where every protein already exists ends as `COMPLETED` with 0%.
 - **Start at:** `calculateProgress` in [ImportJobMapper](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/mapper/ImportJobMapper.java)
 - **Done when:** a completed job shows 100%, and skipped entries count as processed while a job runs.
+
+<a name="gap-19"></a>
+
+### GAP-19: More client mistakes return 500
+
+Found while fixing GAP-08, which covered six other requests.
+
+| Request | Expected | Evidence |
+|---|---|---|
+| Malformed JSON body | `400` | test, which asserts the current `500` |
+| Path or query value of the wrong type, such as a text ID | `400` | test, which asserts the current `500` |
+| Gene list with an unknown `sort` field | `400` | test, which asserts the current `5xx` |
+| Missing query parameter, such as `filterId` | `400` | code |
+| Remote import with another user's filter | `403` | code |
+
+- **Impact:** same as GAP-08: no useful message for the user, and client mistakes look like server failures in monitoring.
+- **Start at:** [GlobalExceptionHandler](../backend/libs/common-starter/src/main/java/com/bioinformatics/common/exception/GlobalExceptionHandler.java), [SavedFilterControllerTest](../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/savedfilter/controller/SavedFilterControllerTest.java)
+- **Done when:** each row returns the expected status and has a controller test.

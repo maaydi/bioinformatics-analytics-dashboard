@@ -1,6 +1,8 @@
 package com.bioinformatics.common.providers;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
@@ -62,7 +64,7 @@ public abstract class AbstractProviderDispatcher<T extends Provider> implements 
      * @param key provider identifier, e.g. postgres, mongo, rdf
      * @return implementation mapped to the key
      * @throws IllegalArgumentException when the key is null/blank
-     * @throws RuntimeException         when no provider matches the key
+     * @throws ResponseStatusException  with status 400 when no provider matches the key
      */
     protected T resolveByKey(String key) {
         if (key == null || key.isBlank()) {
@@ -72,8 +74,9 @@ public abstract class AbstractProviderDispatcher<T extends Provider> implements 
 
         T provider = services.get(key.toLowerCase());
         if (provider == null) {
-            log.error("[COMMON_PROVIDER] No provider found for key='{}' - registryKeys={}", key, services.keySet());
-            throw new RuntimeException("No provider found with key <%s>".formatted(key));
+            log.warn("[COMMON_PROVIDER] No provider found for key='{}' - registryKeys={}", key, services.keySet());
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "No data provider found for '%s'".formatted(key));
         }
 
         log.debug("[COMMON_PROVIDER] Provider resolved - key='{}', provider={}", key, provider.getClass().getSimpleName());

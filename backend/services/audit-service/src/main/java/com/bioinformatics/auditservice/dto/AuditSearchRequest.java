@@ -50,6 +50,7 @@ public record AuditSearchRequest(
         String direction
 ) {
 
+    private static final int DEFAULT_PAGE_SIZE = 20;
 
     /**
      * Validates that start date before end date.
@@ -64,6 +65,8 @@ public record AuditSearchRequest(
     /**
      * Creates the pageable definition for this search request.
      *
+     * <p>Defaults to the first page of 20 entries, like the other list endpoints.
+     *
      * @return pageable containing the requested page, size, sort field, and direction
      * @throws IllegalArgumentException if the requested sort field or direction is invalid
      */
@@ -71,7 +74,7 @@ public record AuditSearchRequest(
         var dir = direction == null ? "asc" : direction;
         var direct = Sort.Direction.fromString(dir);
         var sortField = sort == null ? "createdAt" : sort;
-        return PageRequest.of(page, size, direct, sortField);
+        return PageRequest.of(page == null ? 0 : page, size == null ? DEFAULT_PAGE_SIZE : size, direct, sortField);
     }
 
     /**

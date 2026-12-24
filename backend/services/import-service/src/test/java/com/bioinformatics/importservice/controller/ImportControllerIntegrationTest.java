@@ -200,11 +200,45 @@ class ImportControllerIntegrationTest {
 
     @Test
     void triggerImport_missingFileParameter_returnsBadRequest() throws Exception {
-
-
         mockMvc.perform(multipart("/api/v1/admin/import/uniprot")
                         .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt()))
-                .andExpect(status().is5xxServerError());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Required part 'file' is not present."));
+    }
+
+    @Test
+    void triggerImport_withEmptyFile_returnsBadRequest() throws Exception {
+        mockMvc.perform(multipart("/api/v1/admin/import/uniprot")
+                        .file(new MockMultipartFile("file", "empty.dat", MediaType.TEXT_PLAIN_VALUE, new byte[0]))
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt()))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void triggerImport_withUnsupportedExtension_returnsUnprocessableContent() throws Exception {
+        mockMvc.perform(multipart("/api/v1/admin/import/uniprot")
+                        .file(new MockMultipartFile("file", "proteins.tsv", MediaType.TEXT_PLAIN_VALUE, "data".getBytes()))
+                        .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt()))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.status").value(422))
+                .andExpect(jsonPath("$.message").value("Extension tsv is not supported."));
+        assertThat(importJobRepository.count()).isZero();
+    }
+
+    @Test
+    void triggerRemoteImport_withUnknownFilter_returnsNotFound() {
+        when(savedFilterService.getSavedFilterById(anyLong(), any(UserPrincipal.class))).thenReturn(Optional.empty());
+
+        restClient.post()
+                .uri("/api/v1/admin/import/uniprot/remote?filterId=99")
+                .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
+                .exchange()
+                .expectStatus().isNotFound()
+                .expectBody()
+                .jsonPath("$.status").isEqualTo(404)
+                .jsonPath("$.message").isEqualTo("Saved filter not found with id: 99");
+        assertThat(importJobRepository.count()).isZero();
     }
 
     @Test

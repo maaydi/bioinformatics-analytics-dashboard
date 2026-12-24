@@ -4,6 +4,7 @@ import com.bioinformatics.common.config.security.ServiceTokenRequestInterceptor;
 import com.bioinformatics.gene.model.v1.SavedFilter;
 import com.bioinformatics.gene.model.v1.SavedFilterClient;
 import com.bioinformatics.shared.models.security.UserPrincipal;
+import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -39,7 +40,10 @@ public class SavedFilterService {
 
     private Optional<SavedFilter> fetch(Long id, String actorId) {
         log.debug("[IMPORT] Fetching saved filter id={} for actor={}", id, actorId);
-        var filter = client.getSavedFilterById(id);
-        return filter != null ? Optional.of(filter) : Optional.empty();
+        try {
+            return Optional.ofNullable(client.getSavedFilterById(id));
+        } catch (FeignException.NotFound e) {
+            return Optional.empty();
+        }
     }
 }

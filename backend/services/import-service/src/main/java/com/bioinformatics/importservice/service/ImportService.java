@@ -148,7 +148,7 @@ public class ImportService {
      * @param filterId  saved filter identifier
      * @param initiator authenticated user making the request
      * @return job summary with ID and initial status
-     * @throws ResourceNotFoundException if filter not found or not accessible
+     * @throws ResourceNotFoundException if filter not found
      * @throws ConflictException if another import already running
      * @throws ExecuteJobException if job submission fails
      */
@@ -160,10 +160,7 @@ public class ImportService {
         try {
             log.debug("[IMPORT] Fetching saved filter - ID={}, user='{}'", filterId, initiator.id());
             var filter = savedFilterService.getSavedFilterById(filterId, initiator)
-                    .orElseThrow(() -> {
-                        log.warn("[IMPORT] Filter not found or not accessible - ID={}, user='{}'", filterId, initiator.id());
-                        return new ResourceNotFoundException("Saved Filter with id %d not found".formatted(filterId));
-                    });
+                    .orElseThrow(() -> ResourceNotFoundException.forSavedFilter(filterId));
             log.debug("[IMPORT] Filter retrieved - name='{}', ID={}", filter.name(), filterId);
 
             log.debug("[IMPORT] Counting entries from UniProt API - filter='{}'", filter.name());
@@ -173,6 +170,8 @@ public class ImportService {
             executeRemoteImport(savedJob, filterId, initiator);
             log.info("[IMPORT] Remote import job enqueued for async execution - ID={}", savedJob.id());
             return savedJob;
+        } catch (ResourceNotFoundException e) {
+            throw e;
         } catch (Exception e) {
             log.error("[IMPORT] Failed to trigger remote import - exception: {}", e.getMessage(), e);
             throw new ExecuteJobException("Failed to trigger remote import " + e.getMessage(), e);

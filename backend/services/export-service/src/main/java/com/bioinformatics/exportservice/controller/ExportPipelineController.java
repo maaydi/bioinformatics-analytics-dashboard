@@ -147,7 +147,7 @@ public class ExportPipelineController {
     @Auditable(action = AuditAction.EXPORT_DOWNLOAD_REQUEST, targetId = "#id")
     public ResponseEntity<DownloadUrlDto> getPipelineDownloadUrl(
             @PathVariable("id") long id,
-            @CurrentUser UserPrincipal user) throws IOException {
+            @CurrentUser UserPrincipal user) {
         return ResponseEntity.ok(exportPipelineService.getDownloadUrl(id, user));
     }
 

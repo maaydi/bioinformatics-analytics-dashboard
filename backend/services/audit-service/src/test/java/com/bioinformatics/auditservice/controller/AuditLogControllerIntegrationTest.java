@@ -85,6 +85,18 @@ class AuditLogControllerIntegrationTest extends AuditIntegrationTest {
                 .andExpect(jsonPath("$.totalPages").value(0));
     }
 
+    @Test
+    void searchWithoutPageAndSizeReturnsTheFirstTwentyEvents() throws Exception {
+        service.save(event());
+
+        mvc.perform(post(AUDIT_PATH).header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isNotEmpty())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {
             "{\"page\":-1,\"size\":20}",

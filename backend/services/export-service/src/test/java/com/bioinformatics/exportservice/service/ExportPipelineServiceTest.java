@@ -18,7 +18,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.batch.core.repository.JobRepository;
 
-import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -99,7 +98,7 @@ class ExportPipelineServiceTest {
     }
 
     @Test
-    void getDownloadUrl_completedPipeline_returnsUrl() throws IOException {
+    void getDownloadUrl_completedPipeline_returnsUrl() {
         var pipeline = ExportPipeline.builder()
                 .id(2L)
                 .userId(user.id())
@@ -130,7 +129,7 @@ class ExportPipelineServiceTest {
         when(pipelineRepository.findById(3L)).thenReturn(Optional.of(pipeline));
 
         assertThatThrownBy(() -> service.getDownloadUrl(3L, user))
-                .isInstanceOf(java.nio.file.NoSuchFileException.class);
+                .isInstanceOf(com.bioinformatics.common.exception.ConflictException.class);
     }
 
     @Test

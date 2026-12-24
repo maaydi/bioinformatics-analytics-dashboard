@@ -1,5 +1,6 @@
 package com.bioinformatics.exportservice.controller;
 
+import com.bioinformatics.common.exception.ErrorResponse;
 import com.bioinformatics.exportservice.batch.ExportJobExecutor;
 import com.bioinformatics.exportservice.dto.*;
 import com.bioinformatics.exportservice.entity.ExportPipeline;
@@ -11,11 +12,14 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.client.RestTestClient;
@@ -153,6 +157,25 @@ class ExportPipelineControllerIntegrationTest {
                     assertThat(body.status()).isEqualTo(ExportStatus.RUNNING);
                     assertThat(body.progressPercent()).isZero();
                     assertThat(body.updatedAt()).isNotNull();
+                });
+    }
+
+    @ParameterizedTest
+    @CsvSource({"QUEUED,download", "RUNNING,download", "FAILED,download", "RUNNING,download-file", "FAILED,download-file"})
+    void download_ofAnExportThatIsNotCompleted_returnsConflict(ExportStatus status, String endpoint) {
+        var saved = exportPipelineRepository.save(buildPipeline("unfinished-export", status));
+
+        restClient.get()
+                .uri("/api/v1/exports/pipelines/{id}/{endpoint}", saved.getId(), endpoint)
+                .header(HttpHeaders.AUTHORIZATION, BEARER + adminJwt())
+                .exchange()
+                .expectStatus().isEqualTo(HttpStatus.CONFLICT)
+                .expectBody(ErrorResponse.class)
+                .consumeWith(result -> {
+                    var body = result.getResponseBody();
+                    assertThat(body).isNotNull();
+                    assertThat(body.status()).isEqualTo(409);
+                    assertThat(body.message()).contains("unfinished-export");
                 });
     }
 

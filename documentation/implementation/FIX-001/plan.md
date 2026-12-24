@@ -38,7 +38,7 @@ Phase 1 must be finished before the first import on the new database, and it is 
 |---|---|---|---|---|---|
 | 3.1 | Clear analytics caches after the refresh, and gene caches after an import | GAP-06 | AC-10 | | `done` |
 | 3.2 | Do not acknowledge a failed refresh. Remove the unused `@Async` | GAP-09 | AC-11 | | `done` |
-| 3.3 | Return the expected status for each request in GAP-08 | GAP-08 | AC-12 | 2.1 | `not-started` |
+| 3.3 | Return the expected status for each request in GAP-08 | GAP-08 | AC-12 | 2.1 | `done` |
 
 **Tests:** cached data before and after an import event; a refresh that fails and then succeeds; one controller test per row of GAP-08.
 
@@ -79,8 +79,10 @@ Add one row per finished task.
 | 2026-12-23 | 2.3, 2.5 | `ng test --watch=false`, `ng build` | 782 tests pass, build succeeds |
 | 2026-12-24 | 3.1 | `CatalogCacheEvictionConsumerTest` (real event on embedded Kafka, production cache managers on Redis), `AnalyticsCacheEvictorTest`, `MaterializedViewRefreshServiceTest` (caches cleared after the last view) | pass. Two of them also check that every `@Cacheable` name of the local providers is in the list to clear |
 | 2026-12-24 | 3.2 | `ViewRefreshTransportTest` (embedded Kafka: 12 failed refreshes, then a success) | passes: 13 deliveries, marked as processed only after the last. Fails without the new error handler, because the default one gives up after 10 attempts |
+| 2026-12-24 | 3.3 | One controller test per row of GAP-08 before and after the fix. `SavedFilterServiceTest` (`404` from gene-service) after the fix | the requests all returned `500` before, all pass after |
+| 2026-12-24 | 3.1, 3.2, 3.3 | `mvn -f backend\pom.xml test` (all modules) | common-starter 193, gateway 18, audit 120, auth 126, analytics 81, import 145, export 68 pass. gene-service had one failure, see deviations; 344 pass after its fix |
 
-**Coverage:** not measured yet. It must be 80% or more to close the ticket.
+**Coverage** (lines, JaCoCo, 2026-12-24): analytics 93%, audit 99%, auth 96%, import 92%, **export 71%, gene 52%**. The last two are below the 80% needed to close the ticket. The libraries and the frontend are not measured.
 
 **Deviations:**
 
@@ -98,4 +100,8 @@ Add one row per finished task.
 - **3.1 also clears the caches after a failed refresh.** The views that succeeded and the live queries have new data, so waiting for the failing view would hide it.
 - **Not covered by 3.1.** Reads use the replica. A request that reads a lagging replica just after the caches are cleared can cache old data again, for up to 6 hours.
 - **3.2 retries without a limit,** every 60 seconds (`APP_VIEW_REFRESH_REDELIVERY_INTERVAL_MS`). A view that can never be refreshed blocks later import events of the same partition. They lose nothing, because every event refreshes the same views.
+- **3.3 error body.** The `422` for an unsupported file now has the standard error body instead of plain text.
+- **3.3 autocomplete.** An unknown autocomplete field also returns `400` now, because it goes through the same dispatcher.
+- **3.3 and export.** Creating an export with an unknown `X-Data-Provider` still falls back to `postgres`, as before. It never returned `500`.
+- **New gap from phase 3.** GAP-19 lists more client mistakes that return `500`. It is not planned yet.
 - **Missed in phase 2.** `FreshDatabaseMigrationTest` in gene-service still expected one import-service migration and failed since V2 was added (task 2.1). Fixed on 2026-12-24.

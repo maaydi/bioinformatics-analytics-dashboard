@@ -184,9 +184,9 @@ public class ExportPipelineService {
      * @param pipelineId pipeline identifier
      * @param user       authenticated user
      * @return download URL and file metadata
-     * @throws NoSuchFileException if pipeline not completed or file missing
+     * @throws ConflictException if pipeline not completed
      */
-    public DownloadUrlDto getDownloadUrl(Long pipelineId, UserPrincipal user) throws IOException {
+    public DownloadUrlDto getDownloadUrl(Long pipelineId, UserPrincipal user) {
         log.debug("[EXPORT] Requesting download URL - ID={}, user='{}'", pipelineId, user.id());
 
         var pipeline = findNotDeletedPipelineByIdAndOwner(pipelineId, user);
@@ -197,11 +197,7 @@ public class ExportPipelineService {
                     pipeline.getFileName(), pipeline.getFileSizeBytes(), pipeline.getFormat().getContentType());
         }
 
-        var errorMsg = pipeline.isTerminal()
-                ? "does not complete properly"
-                : "is still running";
-        log.warn("[EXPORT] Download unavailable - ID={}, reason: {}", pipelineId, errorMsg);
-        throw new NoSuchFileException("Export pipeline %s [%d] %s".formatted(pipeline.getName(), pipeline.getId(), errorMsg));
+        throw notCompleted(pipeline);
     }
 
     /**
@@ -268,30 +264,29 @@ public class ExportPipelineService {
      * @param pipelineId pipeline identifier
      * @param user       authenticated user
      * @return file stream with metadata
-     * @throws NoSuchFileException if pipeline not completed or file missing
+     * @throws ConflictException   if pipeline not completed
+     * @throws NoSuchFileException if the file of a completed pipeline is missing
      */
     public ExportFileStream getExportFileStream(Long pipelineId, UserPrincipal user) throws IOException {
         log.debug("[EXPORT] Opening file stream - ID={}, user='{}'", pipelineId, user.id());
 
         var pipeline = findNotDeletedPipelineByIdAndOwner(pipelineId, user);
-        if (pipeline.isCompleted()) {
-            var file = Paths.get(pipeline.getFilePath());
-            if (Files.exists(file)) {
-                log.debug("[EXPORT] File exists and ready for download - ID={}, path='{}', size={} bytes",
-                        pipelineId, pipeline.getFilePath(), pipeline.getFileSizeBytes());
-                var steam = Files.newInputStream(file, StandardOpenOption.READ);
-                return new ExportFileStream(
-                        steam, pipeline.getFileName(), pipeline.getFileSizeBytes(),
-                        writerFactory.getWriter(pipeline.getFormat())
-                );
-            }
+        if (!pipeline.isCompleted()) {
+            throw notCompleted(pipeline);
         }
+        log.debug("[EXPORT] Export is ready for download - ID={}, path='{}', size={} bytes",
+                pipelineId, pipeline.getFilePath(), pipeline.getFileSizeBytes());
+        var stream = Files.newInputStream(Paths.get(pipeline.getFilePath()), StandardOpenOption.READ);
+        return new ExportFileStream(
+                stream, pipeline.getFileName(), pipeline.getFileSizeBytes(),
+                writerFactory.getWriter(pipeline.getFormat())
+        );
+    }
 
-        var errorMsg = pipeline.isTerminal()
-                ? "does not complete properly"
-                : "is still running";
-        log.warn("[EXPORT] File stream unavailable - ID={}, reason: {}", pipelineId, errorMsg);
-        throw new NoSuchFileException("Export pipeline %s [%d] %s".formatted(pipeline.getName(), pipeline.getId(), errorMsg));
+    private static ConflictException notCompleted(ExportPipeline pipeline) {
+        var reason = pipeline.isTerminal() ? "did not complete" : "is not finished yet";
+        log.warn("[EXPORT] Download unavailable - ID={}, status={}", pipeline.getId(), pipeline.getStatus());
+        return new ConflictException("Export pipeline %s [%d] %s".formatted(pipeline.getName(), pipeline.getId(), reason));
     }
 
     /**

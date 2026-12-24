@@ -15,7 +15,7 @@ Every read goes through a dispatcher that picks a provider from the `X-Data-Prov
 | `postgres` (default when absent) | Local catalog, through JPA specifications |
 | `uniprotKb` | Live UniProt REST API; no catalog rows are written |
 
-An unknown value returns `500`. A new search field needs support in both providers.
+An unknown value returns `400`. A new search field needs support in both providers.
 
 - **Autocomplete:** one class per field and provider. Returns up to 10 values.
 - **Caching:** list, search, and detail results stay in Redis for 6 hours (`geneList`, `geneSearch`, `geneDetail`, and the `*-kb` variants). After an import, [CatalogCacheEvictionConsumer](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/service/CatalogCacheEvictionConsumer.java) receives `protein.events.imported` and clears the first three. The `*-kb` caches hold UniProt results and are kept.

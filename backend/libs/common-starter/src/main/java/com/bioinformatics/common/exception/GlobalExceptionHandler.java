@@ -1,6 +1,7 @@
 package com.bioinformatics.common.exception;
 
 import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.ValidationException;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.catalina.connector.ClientAbortException;
 import org.springframework.http.HttpStatus;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
@@ -45,6 +47,7 @@ import java.util.stream.Collectors;
  *   <tr><th>Exception Type</th><th>HTTP Status</th><th>Reason</th></tr>
  *   <tr><td>MethodArgumentNotValidException</td><td>400</td><td>DTO validation (@Valid) failed</td></tr>
  *   <tr><td>ConstraintViolationException</td><td>400</td><td>Path/query parameter constraint violation</td></tr>
+ *   <tr><td>MissingServletRequestPartException</td><td>400</td><td>Required multipart part is missing</td></tr>
  *   <tr><td>ResourceNotFoundException</td><td>404</td><td>Resource does not exist</td></tr>
  *   <tr><td>ResourceDeletedException</td><td>410</td><td>Resource was permanently deleted</td></tr>
  *   <tr><td>ConflictException</td><td>409</td><td>State conflict or duplicate key</td></tr>
@@ -111,9 +114,25 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(UnsupportedFileTypeException.class)
-    public ResponseEntity<Object> handleUnsupportedFileTypeException(UnsupportedFileTypeException ex) {
+    public ResponseEntity<ErrorResponse> handleUnsupportedFileTypeException(UnsupportedFileTypeException ex) {
         log.warn("Unsupported file type submitted: {} | HTTP 422", ex.getMessage());
-        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(ex.getMessage());
+        return buildResponse(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
+    }
+
+    /**
+     * Bean Validation wraps any exception thrown by a constraint validator, which hides an unsupported file type.
+     */
+    @ExceptionHandler(ValidationException.class)
+    public ResponseEntity<ErrorResponse> handleValidatorFailure(ValidationException ex) {
+        return ex.getCause() instanceof UnsupportedFileTypeException unsupported
+                ? handleUnsupportedFileTypeException(unsupported)
+                : handleUnexpected(ex);
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ErrorResponse> handleMissingPart(MissingServletRequestPartException ex) {
+        log.warn("Request part is missing: {} | HTTP 400", ex.getRequestPartName());
+        return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
