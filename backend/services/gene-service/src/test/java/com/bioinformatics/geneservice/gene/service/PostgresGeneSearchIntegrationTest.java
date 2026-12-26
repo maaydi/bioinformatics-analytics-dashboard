@@ -9,6 +9,7 @@ import com.bioinformatics.geneservice.catalog.entity.ProteinFeature;
 import com.bioinformatics.geneservice.providers.postgres.gene.service.PostgresGeneService;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -82,9 +83,24 @@ class PostgresGeneSearchIntegrationTest {
         assertThat(service.count(filter.build())).isEqualTo(3);
     }
 
+    @Test
+    void findsTheTypesOfAUniProtGroup() {
+        var protein = ProteinEntry.builder().accession("P91004").entryName("SEARCH_4")
+                .organismName("Homo sapiens").taxid(9606).length(100).evidenceLevel((short) 1).build();
+        protein.getFeatures().add(ProteinFeature.builder().protein(protein).featureType("HELIX").build());
+        entityManager.persist(protein);
+        entityManager.flush();
+
+        var found = service.searchGenes(GeneSearchRequest.builder().entryName("SEARCH_").featureType("Any")
+                .page(0).size(10).build());
+
+        assertThat(found.content()).extracting(ProteinSummaryDto::accession).containsExactly("P91004");
+    }
+
     static Stream<Arguments> filtersWithSeveralMatchesPerProtein() {
         return Stream.of(
                 Arguments.of("DOMAIN", null, null),
+                Arguments.of("Domain [FT]", null, null),
                 Arguments.of(null, "P", null),
                 Arguments.of(null, null, List.of("search kinase", "search binding")));
     }

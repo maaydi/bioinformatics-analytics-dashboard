@@ -149,6 +149,7 @@ class AnalyticsViewProteinRepositoryImplTest {
     static Stream<GeneSearchRequest> filtersWithSeveralMatchesPerProtein() {
         return Stream.of(
                 GeneSearchRequest.builder().featureType("DOMAIN").build(),
+                GeneSearchRequest.builder().featureType("Domain [FT]").build(),
                 GeneSearchRequest.builder().goAspect("P").build(),
                 GeneSearchRequest.builder().keywords(List.of("kinase", "binding")).build());
     }

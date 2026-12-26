@@ -18,7 +18,6 @@ Defects and unfinished work found in the current code, ready to be planned. This
 | [GAP-24](#gap-24) | Search | Sorted searches can repeat or miss proteins between pages | P2 | code | Not planned |
 | [GAP-27](#gap-27) | Import | File imports store comments and publications less cleanly than remote imports | P2 | run | Not planned |
 | [GAP-29](#gap-29) | Import | Unreviewed proteins have no protein name | P2 | code | Not planned |
-| [GAP-30](#gap-30) | Search | A UniProt feature name finds nothing in the catalog | P2 | code | Not planned |
 | [GAP-31](#gap-31) | Import | A failed remote import does not show the real reason | P3 | run | Not planned |
 
 **Planning notes**
@@ -113,15 +112,6 @@ Found while fixing GAP-26, by comparing both imports of 1,286 proteins. The othe
 - **Impact:** the protein name of such entries is empty.
 - **Start at:** `DescriptionLines` in import-service, and `extractProteinFullName` in [UniProtEntryMapper](../backend/libs/common-starter/src/main/java/com/bioinformatics/common/uniprot/mapper/UniProtEntryMapper.java)
 - **Done when:** both imports store the first submitted name if there is no recommended name.
-
-<a name="gap-30"></a>
-
-### GAP-30: UniProt feature names find nothing in the catalog
-
-- **Problem:** in UniProt mode the filter list offers names such as `Modified residue [FT]`. The catalog stores codes such as `MOD_RES` and compares the exact text.
-- **Impact:** a saved filter made in UniProt mode returns no proteins from the catalog, without a message. The other direction works: UniProt mode accepts both.
-- **Start at:** `featureType` in both catalog copies of `GeneSpecification` (gene-service and common-starter), or let [FeatureTypeUniprotApiSuggestion](../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/providers/uniprotkb/suggest/FeatureTypeUniprotApiSuggestion.java) offer codes
-- **Done when:** one saved filter with a feature type works in both modes.
 
 <a name="gap-31"></a>
 

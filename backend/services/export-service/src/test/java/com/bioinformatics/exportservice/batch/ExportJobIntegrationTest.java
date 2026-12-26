@@ -174,6 +174,7 @@ class ExportJobIntegrationTest {
     static Stream<GeneSearchRequest> filtersWithSeveralMatchesPerProtein() {
         return Stream.of(
                 GeneSearchRequest.builder().featureType("DOMAIN").page(0).size(10).build(),
+                GeneSearchRequest.builder().featureType("Domain [FT]").page(0).size(10).build(),
                 GeneSearchRequest.builder().goAspect("P").page(0).size(10).build(),
                 GeneSearchRequest.builder().keywords(List.of("kinase", "binding")).page(0).size(10).build());
     }

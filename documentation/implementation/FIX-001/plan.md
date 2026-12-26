@@ -81,7 +81,7 @@ Phase 1 must be finished before the first import on the new database, and it is 
 
 | Task | What | Gap | AC | Needs | Status |
 |---|---|---|---|---|---|
-| 8.1 | Translate UniProt names and groups to the stored codes in both catalog copies of `GeneSpecification` | GAP-30 | AC-25 | 7.1 | `in-progress` |
+| 8.1 | Translate UniProt names and groups to the stored codes in both catalog copies of `GeneSpecification` | GAP-30 | AC-25 | 7.1 | `done` |
 
 **Tests:** the translation of names, groups, and codes; the search, filtered analytics, and export on PostgreSQL with a UniProt name.
 
@@ -139,6 +139,8 @@ Add one row per finished task.
 | 2026-12-24 | 7.1 | `mvn -f backend/pom.xml test` | all modules pass: common-starter 198, import 174, export 84, analytics 84, gene 354 |
 | 2026-12-24 | 7.1 | Compose stack with the new code and the live UniProt API: reviewed human proteins (20,429) filtered by feature type | `MOD_RES` and `Modified residue [FT]` both give 9,495, `HELIX` 8,244, `SITE` 1,597. `MOD_RESIDUE` and `Pathway` give `422` |
 | 2026-12-24 | 7.1 | Same stack: remote import with a saved filter (`AKT1`, human) | with `MOD_RES`: 2 proteins stored. With an unknown type: the job fails and stores nothing |
+| 2026-12-26 | 8.1 | `FeatureTypeCodesTest` (14 cases), `PostgresGeneSearchIntegrationTest` (including `Domain [FT]` and the `Any` group), `AnalyticsViewProteinRepositoryImplTest` and `ExportJobIntegrationTest` (including `Domain [FT]`) before and after the fix | 16 failed before (12 in `FeatureTypeCodesTest`, 2 in `PostgresGeneSearchIntegrationTest`, 1 in `AnalyticsViewProteinRepositoryImplTest`, 1 in `ExportJobIntegrationTest`), all pass after |
+| 2026-12-26 | 8.1 | `mvn -f backend/pom.xml clean test` | all pass: gene-model 4, common-starter 211, discovery 1, config 1, gateway 18, audit 120, auth 126, analytics 85, import 174, export 85, gene 356 |
 
 **Coverage** (lines, JaCoCo, 2026-12-24): analytics 93%, audit 99%, auth 96%, export 91%, import 92%. Gene-service has 52% and is not part of this ticket, see deviations. The libraries and the frontend are not measured.
 
@@ -187,5 +189,5 @@ Add one row per finished task.
 - **7.1 was worse than GAP-28 said.** Every feature filter in UniProt mode failed with `500`, also with a suggested name. The UniProt list has groups without feature fields, two of them at the top level. These were stored without a name, and the filter failed on them.
 - **7.1 new gaps.** GAP-30 (UniProt names in the catalog filter) and GAP-31 (reason of a failed remote import). GAP-30 became phase 8, GAP-31 is not planned yet.
 - **8.1 translates the filter, not the suggestions.** Suggesting codes would not repair filters that are already saved, and the codes are harder to read than the names.
-- **8.1 names and groups.** Of the 41 names in the UniProt list, 5 differ from the names of the UniProt API (`Other` is `SITE`), and 3 are groups. The content of the groups was checked on 2026-12-24 with live counts of reviewed proteins: no protein is in a group without one of its types, or the other way around. The table is fixed in the code, so a catalog search does not need the UniProt API. A new UniProt group must be added by hand.
+- **8.1 names and groups.** Of the 41 names in the UniProt list, 5 differ from the names of the UniProt API (`Other` is `SITE`), and 3 are groups. The content of the groups was checked in 2026-12-24 with live counts of reviewed proteins: no protein is in a group without one of its types, or the other way around. The table is fixed in the code, so a catalog search does not need the UniProt API. A new UniProt group must be added by hand.
 - **8.1 unknown types.** In the catalog they still find nothing, without an error, because a new UniProt type is stored under its own name. UniProt mode returns `422`.

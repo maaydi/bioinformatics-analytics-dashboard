@@ -2,6 +2,7 @@ package com.bioinformatics.common.gene.specification;
 
 import com.bioinformatics.common.gene.entity.CrossReference;
 import com.bioinformatics.common.gene.entity.ProteinEntry;
+import com.bioinformatics.common.uniprot.FeatureTypeCodes;
 import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Join;
@@ -168,9 +169,11 @@ public final class GeneSpecification {
         return hasAny("goTerms", (term, cb) -> cb.equal(term.get("aspect"), aspect.charAt(0)));
     }
 
+    /** Accepts a catalog code or a name of the UniProt search page, so that a saved filter works with both providers. */
     public static Specification<ProteinEntry> featureType(String type) {
         if (!StringUtils.hasText(type)) return null;
-        return hasAny("features", (feature, cb) -> cb.equal(feature.get("featureType"), type));
+        var codes = FeatureTypeCodes.fromFilter(type);
+        return hasAny("features", (feature, cb) -> feature.get("featureType").in(codes));
     }
 
     public static Specification<ProteinEntry> crossRefSource(String source) {

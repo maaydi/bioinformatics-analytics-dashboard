@@ -1,6 +1,8 @@
 package com.bioinformatics.common.uniprot;
 
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 
 import static java.util.Map.entry;
 
@@ -48,11 +50,46 @@ public final class FeatureTypeCodes {
             entry("Turn", "TURN"),
             entry("Zinc finger", "ZN_FING"));
 
+    /** Names of the UniProt search page that differ from the names of the UniProt API. */
+    private static final Map<String, Set<String>> CODES_BY_SEARCH_NAME = Map.of(
+            "Other", Set.of("SITE"),
+            "Signal Peptide", Set.of("SIGNAL"),
+            "Transit Peptide", Set.of("TRANSIT"),
+            "Non-adjacent residue", Set.of("NON_CONS"),
+            "Coiled-coil", Set.of("COILED"),
+            // The page has three groups named "Any": sites, secondary structure, and natural variations
+            "Any", Set.of("ACT_SITE", "BINDING", "SITE", "HELIX", "STRAND", "TURN", "VARIANT", "VAR_SEQ"),
+            "Any molecule processing", Set.of("CHAIN", "INIT_MET", "PEPTIDE", "PROPEP", "SIGNAL", "TRANSIT"),
+            "Sequence features", Set.of(
+                    "CONFLICT", "NON_CONS", "NON_STD", "NON_TER", "UNSURE", "VARIANT", "VAR_SEQ"));
+
+    private static final Map<String, Set<String>> CODES_BY_FILTER = codesByFilter();
+
     private FeatureTypeCodes() {
     }
 
     /** Returns the code for a name of the UniProt API, or the name itself when UniProt adds a new type. */
     public static String fromName(String name) {
         return CODES_BY_NAME.getOrDefault(name, name);
+    }
+
+    /**
+     * Returns the stored codes for a feature filter: a code, or a name of the UniProt search page such as
+     * {@code Modified residue [FT]}. A group of that page, such as {@code Any}, gives several codes. An unknown value
+     * is returned as it is, because {@link #fromName} stores new types under their name.
+     */
+    public static Set<String> fromFilter(String type) {
+        var name = type.trim();
+        return CODES_BY_FILTER.getOrDefault(name.replace(" [FT]", ""), Set.of(name));
+    }
+
+    private static Map<String, Set<String>> codesByFilter() {
+        var codes = new TreeMap<String, Set<String>>(String.CASE_INSENSITIVE_ORDER);
+        CODES_BY_NAME.forEach((name, code) -> {
+            codes.put(name, Set.of(code));
+            codes.put(code, Set.of(code));
+        });
+        codes.putAll(CODES_BY_SEARCH_NAME);
+        return codes;
     }
 }

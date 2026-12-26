@@ -14,6 +14,7 @@ import org.springframework.data.jpa.domain.Specification;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -255,7 +256,7 @@ class GeneSpecificationTest {
         assertNotNull(spec);
         var exists = mockExists("features");
         Mockito.when(join.get("featureType")).thenReturn((Path) path);
-        Mockito.when(cb.equal(path, "CHAIN")).thenReturn(predicate);
+        Mockito.when(path.in(Set.of("CHAIN"))).thenReturn(predicate);
         assertEquals(exists, spec.toPredicate(root, query, cb));
     }
 

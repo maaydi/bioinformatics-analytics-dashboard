@@ -17,6 +17,7 @@ Every read goes through a dispatcher that picks a provider from the `X-Data-Prov
 
 An unknown value returns `400`. A new search field needs support in both providers. In the local one, filter on a collection such as features with `EXISTS`, not with a join, which returns a protein once per match. Export and analytics use a copy of the local specification in common-starter: change both.
 
+- **Feature types:** both providers accept catalog codes (`MOD_RES`) and names of the UniProt search page (`Modified residue [FT]`), so a saved filter works in both. The local one translates them with [FeatureTypeCodes](../../backend/libs/common-starter/src/main/java/com/bioinformatics/common/uniprot/FeatureTypeCodes.java).
 - **Autocomplete:** one class per field and provider. Returns up to 10 values.
 - **Caching:** list, search, and detail results stay in Redis for 6 hours (`geneList`, `geneSearch`, `geneDetail`, and the `*-kb` variants). After an import, [CatalogCacheEvictionConsumer](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/service/CatalogCacheEvictionConsumer.java) receives `protein.events.imported` and clears the first three. The `*-kb` caches hold UniProt results and are kept.
 - **Internal API:** saved-filter lookup for import, row count for export. See [service-to-service calls](../architecture/security.md#service-to-service-calls).

@@ -1,5 +1,6 @@
 package com.bioinformatics.geneservice.catalog.specification;
 
+import com.bioinformatics.common.uniprot.FeatureTypeCodes;
 import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.geneservice.catalog.entity.CrossReference;
 import com.bioinformatics.geneservice.catalog.entity.ProteinEntry;
@@ -165,9 +166,11 @@ public final class GeneSpecification {
         return hasAny("goTerms", (term, cb) -> cb.equal(term.get("aspect"), aspect.charAt(0)));
     }
 
+    /** Accepts a catalog code or a name of the UniProt search page, so that a saved filter works with both providers. */
     public static Specification<ProteinEntry> featureType(String type) {
         if (!StringUtils.hasText(type)) return null;
-        return hasAny("features", (feature, cb) -> cb.equal(feature.get("featureType"), type));
+        var codes = FeatureTypeCodes.fromFilter(type);
+        return hasAny("features", (feature, cb) -> feature.get("featureType").in(codes));
     }
 
     public static Specification<ProteinEntry> crossRefSource(String source) {
