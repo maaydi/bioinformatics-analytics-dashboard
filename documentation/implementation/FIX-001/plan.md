@@ -2,7 +2,7 @@
 
 [Overview](overview.md) | [Open decisions](analyse.md) | [Known gaps](../../known-gaps.md)
 
-**Status:** `in-progress`. Work in phase order. Each phase can be reviewed and released on its own.
+**Status:** `done`. Work in phase order. Each phase can be reviewed and released on its own.
 
 Phase 1 must be finished before the first import on the new database, and it is (2026-12-23). There is no cleanup of older rows ([Q2](analyse.md)).
 
@@ -141,6 +141,7 @@ Add one row per finished task.
 | 2026-12-24 | 7.1 | Same stack: remote import with a saved filter (`AKT1`, human) | with `MOD_RES`: 2 proteins stored. With an unknown type: the job fails and stores nothing |
 | 2026-12-26 | 8.1 | `FeatureTypeCodesTest` (14 cases), `PostgresGeneSearchIntegrationTest` (including `Domain [FT]` and the `Any` group), `AnalyticsViewProteinRepositoryImplTest` and `ExportJobIntegrationTest` (including `Domain [FT]`) before and after the fix | 16 failed before (12 in `FeatureTypeCodesTest`, 2 in `PostgresGeneSearchIntegrationTest`, 1 in `AnalyticsViewProteinRepositoryImplTest`, 1 in `ExportJobIntegrationTest`), all pass after |
 | 2026-12-26 | 8.1 | `mvn -f backend/pom.xml clean test` | all pass: gene-model 4, common-starter 211, discovery 1, config 1, gateway 18, audit 120, auth 126, analytics 85, import 174, export 85, gene 356 |
+| 2026-12-26 | Closing | Compose stack check of phase 8 (8.1d) and browser check of the export wizard | skipped, as allowed by the handoff: phase 8 is covered by the automated tests above; exports were created through the API in the earlier browser check |
 
 **Coverage** (lines, JaCoCo, 2026-12-24): analytics 93%, audit 99%, auth 96%, export 91%, import 92%. Gene-service has 52% and is not part of this ticket, see deviations. The libraries and the frontend are not measured.
 
@@ -191,3 +192,22 @@ Add one row per finished task.
 - **8.1 translates the filter, not the suggestions.** Suggesting codes would not repair filters that are already saved, and the codes are harder to read than the names.
 - **8.1 names and groups.** Of the 41 names in the UniProt list, 5 differ from the names of the UniProt API (`Other` is `SITE`), and 3 are groups. The content of the groups was checked in 2026-12-24 with live counts of reviewed proteins: no protein is in a group without one of its types, or the other way around. The table is fixed in the code, so a catalog search does not need the UniProt API. A new UniProt group must be added by hand.
 - **8.1 unknown types.** In the catalog they still find nothing, without an error, because a new UniProt type is stored under its own name. UniProt mode returns `422`.
+
+## Before deploying
+
+- `POST /api/genes/export-csv` is gone. The checked-in frontend never called it from a page; check that no other API client does.
+- **Publish `backend-config/` to Gitea.** The config server reads its files from Gitea, and `backend-config/` is the source. The local copy in `gitea/config-repo` is out of date, not only because of this ticket. Compared on 2026-12-26; what the Gitea server itself has was not checked:
+  - `gene-service*.yml` and `audit-service*.yml` are missing.
+  - `app.legacy-catalog` is missing for import, export, and analytics. Without it, the shared catalog classes of common-starter are not loaded.
+  - `common.service-token` is missing for import and export. Without it, their calls to gene-service carry no service token.
+  - `import-service.yml` still has `extensions: dat,tsv` and no `cleanup` settings. The cleanup then uses its defaults (7 days, once a day), and a `.tsv` sent directly to the API is still refused, but later in the upload.
+  - `export-service.yml` has no cleanup `interval`, and `analytics-service.yml` no `redelivery-interval-ms`. Their defaults are fine.
+  - `application.yml`, `api-gateway.yml`, `auth-service.yml`, and `auth-service-dev.yml` differ too. Compare them before you copy.
+- Start with an empty catalog, or empty it before the first import. Proteins imported before phase 6 keep missing features and wrong names, because existing proteins are skipped.
+- The gene API can now return `null` for `startPos` and `endPos`. The frontend handles it; check other API clients.
+- Search and filtered analytics results stay in Redis for up to 6 hours. After the deployment, clear the `geneSearch` and `filtered-*` caches, or the wrong numbers of GAP-23 stay visible until they expire.
+- Deploy the backend before the frontend, or both together: older backends require the `strategy` parameter that the new frontend no longer sends.
+- Gene-service is now a Kafka consumer (group `gene-cache-evictors`). On its first start it reads the old import events and clears its caches, which is harmless.
+- `redelivery-interval-ms` is new in `backend-config/analytics-service.yml`. Without it the default is 60 seconds.
+- Export cleanup: `APP_EXPORT_CLEANUP_INTERVAL` is new (default once a day). The first start removes every export that was deleted more than 30 days ago, including the ones missed earlier.
+- Migration V2 of import-service drops `import_job.strategy`. An older import-service cannot run on the migrated database.

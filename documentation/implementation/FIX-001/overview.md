@@ -2,7 +2,7 @@
 
 [Implementation plans](../README.md) | [Plan](plan.md) | [Open decisions](analyse.md) | [Known gaps](../../known-gaps.md)
 
-**Status:** `in-progress`
+**Status:** `done`
 
 ## Description
 
