@@ -45,6 +45,8 @@ GAP-02 (saved filter ownership) and GAP-03 (test accounts) were fixed before thi
 | AC-12 | GAP-08 | Each request listed in GAP-08 returns its expected `4xx` status, or a documented default |
 | AC-20 | GAP-20 | A protein that is updated during a catalog export does not make the export repeat or miss proteins |
 | AC-21 | GAP-23 | A protein with several matching features, GO terms, or keywords is exported, found, and counted once, also in the filtered analytics |
+| AC-24 | GAP-28 | In UniProt mode, the feature filter accepts UniProt names and catalog codes, and refuses an unknown type with `422` |
+| AC-25 | GAP-30 | A saved filter with a feature type of the UniProt list, including its groups, also works on the catalog: search, filtered analytics, and export |
 
 ### Cleanup
 

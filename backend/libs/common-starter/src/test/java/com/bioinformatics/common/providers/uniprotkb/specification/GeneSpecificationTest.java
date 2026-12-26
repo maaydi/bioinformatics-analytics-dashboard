@@ -131,14 +131,6 @@ class GeneSpecificationTest {
         }
 
         @Test
-        void returnsEmptyWhenTypeIsNotMapped() {
-            given(uniProtSearchFieldService.getCachedFeatureTypes())
-                    .willReturn(Map.of("Known", List.of("ft_chain")));
-
-            assertThat(specification.featureType("Unknown")).isEmpty();
-        }
-
-        @Test
         void mapsFeatureTypeToOrClauseWithWildcards() {
             given(uniProtSearchFieldService.getCachedFeatureTypes())
                     .willReturn(Map.of("Known", List.of("ft_chain", "ft_domain")));

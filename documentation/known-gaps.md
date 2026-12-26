@@ -17,8 +17,9 @@ Defects and unfinished work found in the current code, ready to be planned. This
 | [GAP-22](#gap-22) | Export | A failed export does not show the real reason | P3 | run | Not planned |
 | [GAP-24](#gap-24) | Search | Sorted searches can repeat or miss proteins between pages | P2 | code | Not planned |
 | [GAP-27](#gap-27) | Import | File imports store comments and publications less cleanly than remote imports | P2 | run | Not planned |
-| [GAP-28](#gap-28) | Search | An unknown feature type is ignored in UniProt mode | P2 | code | Not planned |
 | [GAP-29](#gap-29) | Import | Unreviewed proteins have no protein name | P2 | code | Not planned |
+| [GAP-30](#gap-30) | Search | A UniProt feature name finds nothing in the catalog | P2 | code | Not planned |
+| [GAP-31](#gap-31) | Import | A failed remote import does not show the real reason | P3 | run | Not planned |
 
 **Planning notes**
 
@@ -104,15 +105,6 @@ Found while fixing GAP-26, by comparing both imports of 1,286 proteins. The othe
 - **Start at:** `CommentsProcessor` and the `Publication...` classes in the [line processors](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/uniprot/fileloader/processor/handler/). `WrappedLines` already joins lines correctly.
 - **Done when:** `FileAndRemoteImportTest` also compares these fields. Decide first which comments and which checksum to keep.
 
-<a name="gap-28"></a>
-
-### GAP-28: Unknown feature types are ignored in UniProt mode
-
-- **Problem:** in UniProt mode the feature filter only knows the names of the UniProt search page. Any other value, such as the catalog code `MOD_RES`, is dropped from the query.
-- **Impact:** a saved filter made on the catalog returns every protein in UniProt mode, without a message. A remote import with that filter reads too much.
-- **Start at:** `featureType` in both copies of `GeneSpecification` under `providers/uniprotkb` (gene-service and common-starter)
-- **Done when:** a catalog code gives the matching UniProt query, and an unknown type gives an error or no results.
-
 <a name="gap-29"></a>
 
 ### GAP-29: Unreviewed proteins have no protein name
@@ -121,3 +113,21 @@ Found while fixing GAP-26, by comparing both imports of 1,286 proteins. The othe
 - **Impact:** the protein name of such entries is empty.
 - **Start at:** `DescriptionLines` in import-service, and `extractProteinFullName` in [UniProtEntryMapper](../backend/libs/common-starter/src/main/java/com/bioinformatics/common/uniprot/mapper/UniProtEntryMapper.java)
 - **Done when:** both imports store the first submitted name if there is no recommended name.
+
+<a name="gap-30"></a>
+
+### GAP-30: UniProt feature names find nothing in the catalog
+
+- **Problem:** in UniProt mode the filter list offers names such as `Modified residue [FT]`. The catalog stores codes such as `MOD_RES` and compares the exact text.
+- **Impact:** a saved filter made in UniProt mode returns no proteins from the catalog, without a message. The other direction works: UniProt mode accepts both.
+- **Start at:** `featureType` in both catalog copies of `GeneSpecification` (gene-service and common-starter), or let [FeatureTypeUniprotApiSuggestion](../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/providers/uniprotkb/suggest/FeatureTypeUniprotApiSuggestion.java) offer codes
+- **Done when:** one saved filter with a feature type works in both modes.
+
+<a name="gap-31"></a>
+
+### GAP-31: Failed remote imports do not show the real reason
+
+- **Problem:** the job stores the message of the first exception, `Unable to process chunk`, not of its cause. GAP-22 is the same problem for exports.
+- **Impact:** a remote import with an unknown feature type fails without saying `Unknown feature type`. The reason is only in the service log.
+- **Start at:** [ImportJobDatabaseListener](../backend/services/import-service/src/main/java/com/bioinformatics/importservice/listener/ImportJobDatabaseListener.java)
+- **Done when:** the import page names the cause, without internal details such as SQL.

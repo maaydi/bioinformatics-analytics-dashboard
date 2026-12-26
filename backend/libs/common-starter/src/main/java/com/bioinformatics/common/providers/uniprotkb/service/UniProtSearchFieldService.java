@@ -55,7 +55,10 @@ public class UniProtSearchFieldService {
                     .filter(s -> s.term() != null && s.term().startsWith("ft_"))
                     .map(SearchField::term)
                     .toList();
-            result.computeIfAbsent(parentLabel, _ -> new ArrayList<>()).addAll(ftIds);
+            // Most groups, such as "Pathway", have no feature fields and cannot be used as a feature filter
+            if (!ftIds.isEmpty()) {
+                result.computeIfAbsent(parentLabel, _ -> new ArrayList<>()).addAll(ftIds);
+            }
         }
     }
 

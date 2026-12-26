@@ -7,6 +7,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -240,25 +242,27 @@ public class GeneSpecification {
     }
 
     /**
-     * Feature type filter. Maps the generic feature type name to the UniProtKB
-     * {@code ft_<type>} field family with a wildcard to capture all descriptions.
+     * Feature type filter. Accepts a name of the UniProt search page, such as {@code Modified residue [FT]}, or a
+     * code of the catalog, such as {@code MOD_RES}, so that a saved filter works with both providers.
+     * Both give {@code (ft_mod_res:* OR ft_mod_res_exp:*)}.
      *
-     * <p>Conversion: trim → lowercase → replace spaces with underscores → prefix {@code ft_}.
-     * Examples: {@code CHAIN} → {@code ft_chain:*},
-     * {@code ACT_SITE} → {@code ft_act_site:*},
-     * {@code TRANSMEM} → {@code ft_transmem:*}
+     * @throws IllegalArgumentException if UniProt has no such type. Without the filter, every protein would match.
      */
     public Optional<String> featureType(String type) {
         if (!StringUtils.hasText(type)) return Optional.empty();
-        var clause = uniProtSearchFieldService.getCachedFeatureTypes()
+        var name = type.trim();
+        // The field of a catalog code has the same name: MOD_RES is ft_mod_res
+        var codeField = "ft_" + name.toLowerCase(Locale.ROOT);
+        var fields = uniProtSearchFieldService.getCachedFeatureTypes()
                 .entrySet()
                 .stream()
-                .filter(e -> e.getKey().equalsIgnoreCase(type))
-                .map(s -> s.getValue()
-                        .stream().map(e -> e.concat(":*"))
-                        .collect(Collectors.joining(" OR ")))
-                .collect(Collectors.joining(" "));
-        return clause.isBlank() ? Optional.empty() : Optional.of("(" + clause + ")");
+                .filter(e -> e.getKey().equalsIgnoreCase(name) || e.getValue().contains(codeField))
+                .map(Map.Entry::getValue)
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Unknown feature type: " + name));
+        return Optional.of(fields.stream()
+                .map(field -> field + ":*")
+                .collect(Collectors.joining(" OR ", "(", ")")));
     }
 
     /**
