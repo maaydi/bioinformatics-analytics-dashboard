@@ -620,8 +620,11 @@ and golden files still match (AC-13, AC-14).
 - [x] 4.4 `ProteinMergeService` implementing §3.2, backed by a pure `ProteinMergePolicy` (no I/O) that is fully
   unit-testable. Coalesce same-key children within a payload before change detection, retaining the last non-null
   field in collection encounter order. Resolve shared keywords and GO terms by catalog-wide natural key before inserting new rows.
-- [ ] 4.5 `ProteinIngestionService`: chunk transaction = lock ordered by accession → merge → batch write → outbox rows
-  (JDBC batch) → counters.
+- [x] 4.5 `ProteinIngestionService`: chunk transaction = lock ordered by accession → merge → batch write → outbox rows
+  (JDBC batch) → counters. Verified 2026-12-26: 22 targeted tests (14 unit + 8 integration, Testcontainers
+  PostgreSQL) pass; full gene-service suite 378 tests, zero failures/errors/skips. Advisory locks are taken via
+  `ps.execute()` (void `pg_advisory_xact_lock`); shared keyword/GO-term candidates are detached before any lookup
+  and flushed before the entry flush; outbox assertions are scoped to their own accessions.
 - [ ] 4.6 Thin internal controllers per §3.3; Bean Validation per `validation-rules.md`; max chunk size; errors in the
   platform envelope.
 - [ ] 4.7 Outbox relay: `FOR UPDATE SKIP LOCKED` batches ordered by `id`; publish; set `published_at` after broker

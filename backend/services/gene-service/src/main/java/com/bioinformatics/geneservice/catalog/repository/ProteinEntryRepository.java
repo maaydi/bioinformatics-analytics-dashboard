@@ -1,11 +1,14 @@
 package com.bioinformatics.geneservice.catalog.repository;
 
 import com.bioinformatics.geneservice.catalog.entity.ProteinEntry;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -27,6 +30,22 @@ public interface ProteinEntryRepository
     Optional<ProteinEntry> findByAccession(String accession);
 
     boolean existsByAccession(String accession);
+
+    /**
+     * Batch load of existing entries for an ingestion chunk, locking each row
+     * {@code FOR UPDATE} in accession order so concurrent chunks touching
+     * overlapping accessions acquire locks in the same order and cannot deadlock
+     * (ARCH-002 §3.2). The caller must pass accessions already sorted ascending.
+     * Accessions with no stored row are absent from the result; new entries are
+     * inserted by the ingestion service.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT p FROM ProteinEntry p
+            WHERE p.accession IN :accessions
+            ORDER BY p.accession ASC
+            """)
+    List<ProteinEntry> findByAccessionInForUpdate(@Param("accessions") Collection<String> accessions);
 
     /**
      * base detail fetch with three related collections in a single query.
@@ -108,4 +127,3 @@ public interface ProteinEntryRepository
 
 
 }
-
