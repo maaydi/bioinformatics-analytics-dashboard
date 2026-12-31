@@ -20,7 +20,8 @@ import java.util.Set;
 public record ProteinEntryUpsert(
         @NotBlank
         @Pattern(
-                regexp = "(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9][A-Z][A-Z0-9]{2}[0-9])",
+                // UniProt accessions have 6 or 10 characters, such as P12345 and A0A024R161
+                regexp = "[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z](?:[0-9][A-Z][A-Z0-9]{2}){1,2}[0-9]",
                 message = "Invalid accession format"
         )
         @Size(max = 20)
