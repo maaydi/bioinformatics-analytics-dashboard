@@ -13,7 +13,7 @@
 | `/api/v1/exports/**` | Export | Unchanged |
 | `/api/v1/admin/audit/**` | Audit | Unchanged |
 
-Routes live in [api-gateway.yml](../../backend-config/api-gateway.yml) and find services through Eureka (`lb://`). Each route has a Redis rate limit (10 requests per second) and a circuit breaker with a 30-second time limit (120 seconds for gene).
+Routes live in [api-gateway.yml](../../backend-config/api-gateway.yml) and find services through Eureka (`lb://`). Each route has a Redis rate limit per user (10 requests per second; gene allows bursts of 20, because Gene Explorer sends 11 requests when it opens) and a circuit breaker with a 30-second time limit (120 seconds for gene). If a service is unavailable or too slow, [FallbackConfig](../../backend/infrastructure/api-gateway/src/main/java/com/bioinformatics/apigateway/config/FallbackConfig.java) answers `503` or `504`. This also happens for up to about a minute after a service starts, until the gateway finds it in Eureka.
 
 The browser reaches the gateway through [nginx](../../frontend/devops/nginx/nginx.conf) in containers, or through the [Angular dev proxy](../../frontend/proxy.conf.json) when you run `npm start`.
 

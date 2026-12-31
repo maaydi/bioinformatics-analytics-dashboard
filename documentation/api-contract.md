@@ -45,6 +45,7 @@ Services return this body:
 | `422` | Unsupported file type, or illegal argument such as a malformed import job ID |
 | `429` | Rate limit reached |
 | `500` | Anything else, including some client mistakes ([GAP-19](known-gaps.md#gap-19)) |
+| `503`, `504` | From the gateway: the service is unavailable, or took too long to answer |
 
 ## 1. Gene / Protein Endpoints
 

@@ -45,6 +45,7 @@ spring:
                 - name: CircuitBreaker
                   args:
                     name: auditServiceCircuitBreaker
+                    fallbackUri: forward:/fallback/audit
             - id: analytics-service
               uri: lb://analytics-service
               predicates:
@@ -97,7 +98,7 @@ spring:
                 - name: RequestRateLimiter
                   args:
                     redis-rate-limiter.replenishRate: 10
-                    redis-rate-limiter.burstCapacity: 10
+                    redis-rate-limiter.burstCapacity: 20      # Gene Explorer sends 11 requests when it opens
                     key-resolver: "#{@userRouteKeyResolver}"
                 - name: CircuitBreaker
                   args:
