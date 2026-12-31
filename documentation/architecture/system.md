@@ -70,6 +70,6 @@ A change to the `public` catalog schema therefore affects gene, import, export, 
 | Catalog schema | `public`, shared | `gene_data`, gene-service only |
 | Import writes | JPA, directly to the catalog | Gene-service ingestion API |
 | Analytics refresh | `protein.events.imported`, then SQL views | `catalog.protein-ingestion.completed.v1`, then the gene statistics API |
-| Outbox and merge service | Tables and classes exist, nothing calls them | Active relay to Kafka |
+| Catalog events | Outbox and relay to Kafka are active, but only for the ingestion API, which no service calls yet | Every catalog change |
 
-These classes belong to the target and are not on a runtime path yet: `ProteinMergeService`, `CatalogOutbox`, `ProteinIngestionClient`, `ProteinStatisticsClient`.
+These classes belong to the target and are not on a runtime path yet: `ProteinMergeService`, `ProteinIngestionClient`, `ProteinStatisticsClient`.

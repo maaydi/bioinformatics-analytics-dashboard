@@ -22,6 +22,19 @@ An unknown value returns `400`. A new search field needs support in both provide
 - **Caching:** list, search, and detail results stay in Redis for 6 hours (`geneList`, `geneSearch`, `geneDetail`, and the `*-kb` variants). After an import, [CatalogCacheEvictionConsumer](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/service/CatalogCacheEvictionConsumer.java) receives `protein.events.imported` and clears the first three. The `*-kb` caches hold UniProt results and are kept.
 - **Internal API:** saved-filter lookup for import, row count for export. Also chunk ingestion, single entry, and search for ARCH-002, which no service calls yet. These reads always use the local catalog and skip the cache. See [service-to-service calls](../architecture/security.md#service-to-service-calls).
 
+## Outbox relay
+
+[CatalogOutboxRelay](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/service/CatalogOutboxRelay.java) sends the rows of `catalog_outbox` to Kafka. The settings are under `catalog.outbox` in [gene-service.yml](../../backend-config/gene-service.yml).
+
+| Situation | What happens |
+|---|---|
+| Kafka accepts the event | `published_at` is set. The row is deleted after 7 days |
+| Kafka, the topic, or the access rights are not available | The relay waits, up to 1 minute at a time. The rows stay as they are |
+| The event itself is refused, for example because it is too large | The row is tried again later. After 10 attempts, `failed_at` is set and an error is logged |
+| Several instances run | Each one takes other rows. An event waits until the older events of the same protein are sent |
+
+A row with `failed_at` is never sent or deleted automatically. `last_error` has the reason. To send it again, clear `failed_at` and set `attempts` to 0, but only if no newer event of the same protein was published: the topic keeps the last event it receives.
+
 ## Code map
 
 | Package | Contents |
@@ -30,7 +43,7 @@ An unknown value returns `400`. A new search field needs support in both provide
 | `providers/dispatcher` | Provider selection |
 | `providers/postgres`, `providers/uniprotkb` | The two implementations of search and suggestions |
 | `savedfilter` | Saved filters: controllers, service, entity |
-| `catalog` | JPA entities, repositories, search specification. Also chunk ingestion with its outbox, added by ARCH-002 |
+| `catalog` | JPA entities, repositories, search specification. Also chunk ingestion and the outbox relay, added by ARCH-002 |
 | `catalog/web` | Internal catalog endpoints |
 
 ## Where to change and test
@@ -39,6 +52,7 @@ An unknown value returns `400`. A new search field needs support in both provide
 |---|---|---|
 | Endpoint or response | [GeneController](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/controller/GeneController.java) | [GeneControllerIntegrationTest](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/gene/GeneControllerIntegrationTest.java) |
 | Internal catalog endpoint | [catalog/web](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/web/) | [InternalCatalogApiTest](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/catalog/web/InternalCatalogApiTest.java) |
+| Outbox relay | [CatalogOutboxRelay](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/service/CatalogOutboxRelay.java) | [CatalogOutboxRelayIntegrationTest](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/catalog/service/CatalogOutboxRelayIntegrationTest.java) |
 | Search criteria | [GeneSearchRequest](../../backend/libs/gene-model-lib/src/main/java/com/bioinformatics/gene/model/v1/GeneSearchRequest.java), [local specification](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/specification/GeneSpecification.java), [UniProt specification](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/providers/uniprotkb/gene/specification/GeneSpecification.java) | [PostgresGeneServiceTest](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/gene/service/PostgresGeneServiceTest.java), [PostgresGeneSearchIntegrationTest](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/gene/service/PostgresGeneSearchIntegrationTest.java) |
 | Autocomplete field | [Local suggestions](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/providers/postgres/suggest/), [UniProt suggestions](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/providers/uniprotkb/suggest/) | [Local tests](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/providers/postgres/suggest/), [UniProt tests](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/providers/uniprotkb/suggest/) |
 | Saved filters | [SavedFilterService](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/savedfilter/service/SavedFilterService.java) | [Saved-filter tests](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/savedfilter/) |

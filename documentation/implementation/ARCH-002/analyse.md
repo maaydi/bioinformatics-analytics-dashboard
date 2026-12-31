@@ -151,6 +151,9 @@ publication. A single ingestion can still produce about 570k D5 entry-change eve
 and cleanup remain relevant even though analytics no longer consumes those events.
 **My Decision : OK**
 
+Refined in task 4.7 (2026-12-31): the relay holds a row back while an older row of the same aggregate is waiting, to
+keep the order per key that D5 requires. An unavailable broker does not count as a failed attempt of a row.
+
 ### D5 — Topic and event granularity
 
 - `protein_entry.revision` is a monotonically increasing technical version used for catalog change detection and

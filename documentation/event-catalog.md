@@ -31,11 +31,14 @@ Publishing is asynchronous and best effort, so events can be lost if Kafka is do
 
 ## Catalog events
 
-**Planned, not active** ([ARCH-002](implementation/ARCH-002/overview.md)):
+**In progress** ([ARCH-002](implementation/ARCH-002/overview.md)). Nothing consumes these topics yet, and the setup scripts do not create them yet.
 
-| Topic | Purpose |
-|---|---|
-| `catalog.protein-entry.changed.v1` | One event per changed protein, keyed by accession |
-| `catalog.protein-ingestion.completed.v1` | End of an ingestion; will replace `protein.events.imported` |
+| Topic | Purpose | State |
+|---|---|---|
+| `catalog.protein-entry.changed.v1` | One event per changed protein, keyed by accession | Published for proteins written through the internal ingestion API, which no service calls yet |
+| `catalog.protein-ingestion.completed.v1` | End of an ingestion; will replace `protein.events.imported` | Not written yet |
 
-The [contracts](../backend/libs/gene-model-lib/src/main/java/com/bioinformatics/gene/model/v1/event/) and the outbox table ([V2 migration](../backend/services/gene-service/src/main/resources/migration/V2__catalog_traceability.sql)) exist, but nothing publishes to or consumes from these topics.
+The payloads are defined in the [contracts](../backend/libs/gene-model-lib/src/main/java/com/bioinformatics/gene/model/v1/event/). Gene-service saves each event in its outbox table, in the same transaction as the protein. The [relay](services/gene-service.md#outbox-relay) then sends it to Kafka.
+
+- **Duplicates:** an event can arrive twice, with the same `eventId`.
+- **Order:** the events of one protein arrive in the order of their revision. If the relay gives up on an event, it is missing, and the next one contains the full state.

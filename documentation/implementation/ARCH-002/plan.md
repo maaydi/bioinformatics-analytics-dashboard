@@ -206,8 +206,12 @@ catalog:
       enabled: true
       batch-size: 500
       poll-interval: 200ms
+      send-timeout: 30s             # per row; bounds the batch transaction
       max-attempts: 10
+      initial-backoff: 1s           # doubles with each failure
+      max-backoff: 1m
     retention: 7d                   # cleanup of published rows
+    cleanup-interval: 1h
   internal-api:
     max-chunk-size: 1000
     max-request-size: 50MB          # any request body under /internal/**
@@ -656,9 +660,29 @@ and golden files still match (AC-13, AC-14).
 
   Verified: the full backend suite passes on 2026-12-31 (gene-service: 428 tests, of which 16 call the new endpoints
   over HTTP on Testcontainers PostgreSQL), without failures, errors or skips. Coverage was not measured.
-- [ ] 4.7 Outbox relay: `FOR UPDATE SKIP LOCKED` batches ordered by `id`; publish; set `published_at` after broker
+- [x] 4.7 Outbox relay: `FOR UPDATE SKIP LOCKED` batches ordered by `id`; publish; set `published_at` after broker
   acknowledgement; bounded retries with backoff; poison rows flagged; cleanup job driven by `catalog.outbox.retention`.
-  `SKIP LOCKED` makes multiple instances safe without an extra distributed lock.
+  `SKIP LOCKED` makes multiple instances safe without an extra distributed lock. Details:
+  - `CatalogOutboxRelay` handles one batch per transaction, `CatalogEventPublisher` sends it, and
+    `CatalogOutboxCleanup` deletes old rows. `CatalogOutboxConfig` schedules them. `relay.enabled=false` stops only
+    the relay.
+  - `SKIP LOCKED` alone does not keep the order per key (D5): two instances could publish two revisions of a protein in
+    the wrong order. A row therefore waits while an older row of the same aggregate is waiting.
+  - V3 adds `next_attempt_at` (backoff) and `failed_at` (poison row) to `catalog_outbox`.
+  - Only a failure caused by the row counts as an attempt, for example a message over 1 MB. When Kafka, a topic or the
+    access rights are the problem, the relay waits and the rows stay as they are. Otherwise an outage of about four
+    minutes would flag good rows.
+  - A poison row does not hold up newer rows of the same protein, because each event has the full state. It is never
+    deleted. The runbook to handle it is task 9.7.
+  - The relay has its own producer: the shared one would encode the stored JSON twice.
+  - The batch query avoids two slow plans that PostgreSQL picks during a bulk import, when its statistics are out of
+    date. At first nothing was published for 40 s after a bulk insert.
+
+  Verified on 2026-12-31: the full backend suite passes (gene-service: 461 tests, 33 of them new), without failures, errors or skips.
+  Measured once with an embedded broker and PostgreSQL in a container on a developer machine, with events of about
+  1 KB: 95 % of the events published within 0.5 s without a backlog, and a backlog of 200,000 rows gone in 23 s. The
+  load test is not in the repository, and an automated test covers only one of the two slow plans. The AC-5 and
+  backlog measurements of P9 remain open. Coverage was not measured.
 - [ ] 4.8 Topic provisioning (`NewTopic` beans or init script) per §3.4.
 - [ ] 4.9 Completion endpoint: idempotent; evicts **gene-service's own** cache names (CACHE-001) after commit (C10).
 - [ ] 4.10 Statistics API (D3): compute all required aggregate results in a consistent local-catalog read transaction,

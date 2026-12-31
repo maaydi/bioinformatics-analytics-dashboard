@@ -16,7 +16,7 @@
 | DTO / JPA entity | An API or data transfer type versus a model mapped to storage. See the [HTTP reference](api-contract.md) and [domain model](domain-model.md). |
 | Flyway history / schema ownership | Applied migrations tracked for each service's schema. Ownership does not imply a separate database or eliminate transitional shared access. |
 | Event ID / job ID / correlation ID | An event identity, an import or export job identity, and a trace across service boundaries. They serve different purposes; see the [event catalog](event-catalog.md). |
-| Outbox | Database storage for events intended for later publication. The gene-service outbox is [not active yet](architecture/system.md#current-versus-planned). |
+| Outbox | Database table that stores events until they are published to Kafka. See the [gene-service relay](services/gene-service.md#outbox-relay). |
 | JWT | JSON Web Token used by the [auth service](services/auth-service.md). Access and refresh tokens have distinct purposes; see [token types](architecture/security.md#token-types). |
 | MVP / NFR | Minimum viable product and non-functional requirement. Historical product scope is in the [backlog](plan.md); treat performance goals as targets unless measured. |
 | Definition of done | Current change requirements in the [contribution guide](constitution.md#done-means), not the historical story checklist. |

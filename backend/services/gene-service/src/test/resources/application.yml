@@ -86,6 +86,11 @@ common:
   cache:
     enabled: false
 
+catalog:
+  outbox:
+    relay:
+      enabled: false  # Most tests have no broker
+
 eureka:
   client:
     enabled: false

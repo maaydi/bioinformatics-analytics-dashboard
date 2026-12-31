@@ -39,6 +39,17 @@ catalog:
   internal-api:
     max-chunk-size: ${CATALOG_INTERNAL_API_MAX_CHUNK_SIZE:1000}
     max-request-size: ${CATALOG_INTERNAL_API_MAX_REQUEST_SIZE:50MB}
+  outbox:
+    relay:
+      enabled: ${CATALOG_OUTBOX_RELAY_ENABLED:true}
+      batch-size: ${CATALOG_OUTBOX_RELAY_BATCH_SIZE:500}
+      poll-interval: ${CATALOG_OUTBOX_RELAY_POLL_INTERVAL:200ms}
+      send-timeout: ${CATALOG_OUTBOX_RELAY_SEND_TIMEOUT:30s}
+      max-attempts: ${CATALOG_OUTBOX_RELAY_MAX_ATTEMPTS:10}
+      initial-backoff: ${CATALOG_OUTBOX_RELAY_INITIAL_BACKOFF:1s}
+      max-backoff: ${CATALOG_OUTBOX_RELAY_MAX_BACKOFF:1m}
+    retention: ${CATALOG_OUTBOX_RETENTION:7d}
+    cleanup-interval: ${CATALOG_OUTBOX_CLEANUP_INTERVAL:1h}
 
 common:
   enabled: true

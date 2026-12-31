@@ -25,7 +25,7 @@ class FreshDatabaseMigrationTest {
 
     @Test
     void allServicesInstallFromV1AndRetainTheirOwnHistories() {
-        migrate("gene-service", "public", 2, "2", "migration");
+        migrate("gene-service", "public", 3, "3", "migration");
 
         assertThat(jdbc.queryForList("""
                 SELECT table_name FROM information_schema.tables

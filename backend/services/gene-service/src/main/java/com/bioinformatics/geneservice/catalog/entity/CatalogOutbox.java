@@ -14,7 +14,8 @@ import static com.bioinformatics.shared.models.db.DbSchema.GENES_SCHEMA;
  *
  * <p>Each row represents a domain event that must be published to Kafka.
  * The relay polls unpublished rows (partial index on {@code published_at IS NULL}),
- * publishes them, and sets {@code published_at} after broker acknowledgement.
+ * publishes them, and sets {@code published_at} after broker acknowledgement. It sets
+ * {@code failed_at} on a row that it gave up on after too many attempts.
  *
  * <p>At-least-once delivery: consumers deduplicate by event ID in the payload.
  *
@@ -71,6 +72,12 @@ public class CatalogOutbox {
 
     @Column(name = "last_error")
     private String lastError;
+
+    @Column(name = "next_attempt_at")
+    private Instant nextAttemptAt;
+
+    @Column(name = "failed_at")
+    private Instant failedAt;
 
     @PrePersist
     void onCreate() {
