@@ -201,7 +201,7 @@
     - [ ] `PagedResponse<ProteinSummaryDto> results` — optional executed results
 - [ ] `NlqSummarizeRequest`:
     - [ ] 
-      `@NotEmpty @Size(max=100) List<@Pattern(regexp="[A-NR-Z][0-9][A-Z][A-Z0-9]{2}[0-9]|[OPQ][0-9][A-Z0-9]{3}[0-9]") String> accessions`
+      `@NotEmpty @Size(max=100) List<@Pattern(regexp="[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z](?:[0-9][A-Z][A-Z0-9]{2}){1,2}[0-9]") String> accessions`
     - [ ] `String focus` — optional focus area (e.g., "disease relevance", "evolution")
 - [ ] `NlqSummarizeResponse`:
     - [ ] `String summary` — markdown narrative

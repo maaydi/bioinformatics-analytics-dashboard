@@ -621,10 +621,19 @@ and golden files still match (AC-13, AC-14).
   unit-testable. Coalesce same-key children within a payload before change detection, retaining the last non-null
   field in collection encounter order. Resolve shared keywords and GO terms by catalog-wide natural key before inserting new rows.
 - [x] 4.5 `ProteinIngestionService`: chunk transaction = lock ordered by accession → merge → batch write → outbox rows
-  (JDBC batch) → counters. Verified 2026-12-26: 22 targeted tests (14 unit + 8 integration, Testcontainers
-  PostgreSQL) pass; full gene-service suite 378 tests, zero failures/errors/skips. Advisory locks are taken via
-  `ps.execute()` (void `pg_advisory_xact_lock`); shared keyword/GO-term candidates are detached before any lookup
-  and flushed before the entry flush; outbox assertions are scoped to their own accessions.
+  (JDBC batch) → counters. Details:
+  - Items that the tables would refuse are rejected one by one before the first write (`ProteinUpsertValidator`). The
+    values required for a new protein are not required for a stored one (§3.2).
+  - An accession that occurs more than once in a chunk gets one revision and one event. Every item is still counted.
+  - New keywords and GO terms are inserted in name order with `ON CONFLICT DO NOTHING` and read back
+    (`SharedTermResolver`), so that parallel chunks can add the same term.
+  - The ledger row is registered with `ON CONFLICT DO NOTHING`, and its counters are added in SQL.
+  - `upsertChunk` takes a `CatalogActor`: it fills `actor` in every event, and `source_service` and `initiated_by` in
+    the ledger. Task 4.6 must build it from the service token (`sub`, `act.sub`).
+  - Child collections are loaded with one query each, whatever the chunk size or `default_batch_fetch_size`.
+
+  Verified: 54 targeted tests (13 service, 24 validator, 17 integration on Testcontainers PostgreSQL) and
+  the full backend suite (gene-service: 410 tests) pass, without failures, errors or skips.
 - [ ] 4.6 Thin internal controllers per §3.3; Bean Validation per `validation-rules.md`; max chunk size; errors in the
   platform envelope.
 - [ ] 4.7 Outbox relay: `FOR UPDATE SKIP LOCKED` batches ordered by `id`; publish; set `published_at` after broker
