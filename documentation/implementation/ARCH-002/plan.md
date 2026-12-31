@@ -683,7 +683,19 @@ and golden files still match (AC-13, AC-14).
   1 KB: 95 % of the events published within 0.5 s without a backlog, and a backlog of 200,000 rows gone in 23 s. The
   load test is not in the repository, and an automated test covers only one of the two slow plans. The AC-5 and
   backlog measurements of P9 remain open. Coverage was not measured.
-- [ ] 4.8 Topic provisioning (`NewTopic` beans or init script) per §3.4.
+- [x] 4.8 Topic provisioning (`NewTopic` beans or init script) per §3.4. Details:
+  - The existing init scripts create both topics: `kafka-init-topics` in `docker-compose.yml` and the Kubernetes job.
+    No `NewTopic` beans, so that all topics stay in one place per environment and gene-service needs no right to
+    create topics.
+  - A line of the Kubernetes `topics.txt` can now end with topic settings, for example `cleanup.policy=compact`.
+  - The scripts do not change a topic that already exists. The brokers also create missing topics automatically, with
+    one partition and without compaction. If the relay published before the script ran, delete the topic and run the
+    script again.
+  - The replication factor is 1, as for the other topics. Production sizing is out of scope (`analyse.md` §4).
+
+  Verified on 2026-12-31: both scripts were run twice against temporary Kafka 7.6.0 brokers. Both give the
+  partitions and policies of §3.4, and the second run changes nothing. The full Compose stack and the Kubernetes job
+  itself were not started. No automated test covers the scripts.
 - [ ] 4.9 Completion endpoint: idempotent; evicts **gene-service's own** cache names (CACHE-001) after commit (C10).
 - [ ] 4.10 Statistics API (D3): compute all required aggregate results in a consistent local-catalog read transaction,
   reuse `GeneSpecification`, support unfiltered refresh and filtered/compare criteria, include generation metadata.

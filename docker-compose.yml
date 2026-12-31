@@ -204,6 +204,8 @@ services:
         kafka-topics --bootstrap-server "${COMMON_KAFKA_BOOTSTRAP_SERVERS:-kafka:29092}" --create --if-not-exists --topic nlq.events.executed --partitions 1 --replication-factor 1
         kafka-topics --bootstrap-server "${COMMON_KAFKA_BOOTSTRAP_SERVERS:-kafka:29092}" --create --if-not-exists --topic structure.events.viewed --partitions 1 --replication-factor 1
         kafka-topics --bootstrap-server "${COMMON_KAFKA_BOOTSTRAP_SERVERS:-kafka:29092}" --create --if-not-exists --topic notification.events.trigger --partitions 3 --replication-factor 1
+        kafka-topics --bootstrap-server "${COMMON_KAFKA_BOOTSTRAP_SERVERS:-kafka:29092}" --create --if-not-exists --topic catalog.protein-entry.changed.v1 --partitions 6 --replication-factor 1 --config cleanup.policy=compact
+        kafka-topics --bootstrap-server "${COMMON_KAFKA_BOOTSTRAP_SERVERS:-kafka:29092}" --create --if-not-exists --topic catalog.protein-ingestion.completed.v1 --partitions 3 --replication-factor 1 --config cleanup.policy=delete --config retention.ms=604800000
         echo "Topics created successfully."
 
   kafka-ui:

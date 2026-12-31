@@ -9,7 +9,8 @@ metadata:
     app.kubernetes.io/component: messaging
 data:
   KAFKA_BOOTSTRAP_SERVERS: "kafka:29092"
-  # Format: <topic>:<partitions>:<replication-factor> — one per line.
+  # Format: <topic>:<partitions>:<replication-factor>[:<key>=<value> ...] — one per line.
+  # The optional topic settings are separated by spaces.
   topics.txt: |
     protein.events.imported:3:1
     export.events.completed:3:1
@@ -18,14 +19,20 @@ data:
     nlq.events.executed:1:1
     structure.events.viewed:1:1
     notification.events.trigger:3:1
+    catalog.protein-entry.changed.v1:6:1:cleanup.policy=compact
+    catalog.protein-ingestion.completed.v1:3:1:cleanup.policy=delete retention.ms=604800000
   create-topics.sh: |
     #!/bin/sh
     set -eu
     echo "Creating Kafka topics on ${KAFKA_BOOTSTRAP_SERVERS}..."
-    while IFS=: read -r topic partitions replication; do
+    while IFS=: read -r topic partitions replication settings; do
       [ -z "${topic}" ] && continue
+      set --
+      for setting in ${settings}; do
+        set -- "$@" --config "${setting}"
+      done
       kafka-topics --bootstrap-server "${KAFKA_BOOTSTRAP_SERVERS}" --create --if-not-exists \
-        --topic "${topic}" --partitions "${partitions}" --replication-factor "${replication}"
+        --topic "${topic}" --partitions "${partitions}" --replication-factor "${replication}" "$@"
     done < /config/topics.txt
     echo "Topics created successfully."
 

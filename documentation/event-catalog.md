@@ -31,12 +31,14 @@ Publishing is asynchronous and best effort, so events can be lost if Kafka is do
 
 ## Catalog events
 
-**In progress** ([ARCH-002](implementation/ARCH-002/overview.md)). Nothing consumes these topics yet, and the setup scripts do not create them yet.
+**In progress** ([ARCH-002](implementation/ARCH-002/overview.md)). Nothing consumes these topics yet.
 
-| Topic | Purpose | State |
-|---|---|---|
-| `catalog.protein-entry.changed.v1` | One event per changed protein, keyed by accession | Published for proteins written through the internal ingestion API, which no service calls yet |
-| `catalog.protein-ingestion.completed.v1` | End of an ingestion; will replace `protein.events.imported` | Not written yet |
+| Topic | Purpose | Partitions | Kept | State |
+|---|---|---|---|---|
+| `catalog.protein-entry.changed.v1` | One event per changed protein, keyed by accession | 6 | Last event per protein (`compact`) | Published for proteins written through the internal ingestion API, which no service calls yet |
+| `catalog.protein-ingestion.completed.v1` | End of an ingestion; will replace `protein.events.imported` | 3 | 7 days | Not written yet |
+
+The setup scripts do not change a topic that already exists. If Kafka created one of these topics by itself, it has one partition and no compaction: delete it and run the script again.
 
 The payloads are defined in the [contracts](../backend/libs/gene-model-lib/src/main/java/com/bioinformatics/gene/model/v1/event/). Gene-service saves each event in its outbox table, in the same transaction as the protein. The [relay](services/gene-service.md#outbox-relay) then sends it to Kafka.
 
