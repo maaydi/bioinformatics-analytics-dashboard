@@ -1,10 +1,8 @@
 package com.bioinformatics.geneservice.catalog.service;
 
 import com.bioinformatics.gene.model.v1.*;
-import com.bioinformatics.geneservice.catalog.entity.GoTerm;
-import com.bioinformatics.geneservice.catalog.entity.Keyword;
+import com.bioinformatics.gene.model.v1.event.CatalogActor;
 import com.bioinformatics.geneservice.catalog.entity.ProteinEntry;
-import com.bioinformatics.geneservice.catalog.entity.ProteinIngestion;
 import com.bioinformatics.geneservice.catalog.repository.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -18,7 +16,10 @@ import org.springframework.jdbc.core.PreparedStatementCallback;
 
 import java.sql.PreparedStatement;
 import java.time.Instant;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -27,9 +28,9 @@ import static org.mockito.Mockito.*;
 
 /**
  * Unit tests for {@link ProteinIngestionService} — chunk transaction ordering
- * (lock → merge → batch write → outbox → counters), ledger registration,
- * per-item rejection, and shared-child resolution. Repositories are mocked;
- * the merge policy is real.
+ * (lock → merge → batch write → outbox → counters), ledger registration, and
+ * per-item rejection. Repositories and the shared-term resolver are mocked;
+ * the merge policy and the validator are real.
  */
 @ExtendWith(MockitoExtension.class)
 @SuppressWarnings("unchecked")
@@ -38,9 +39,7 @@ class ProteinIngestionServiceTest {
     @Mock
     private ProteinEntryRepository proteinEntryRepository;
     @Mock
-    private KeywordRepository keywordRepository;
-    @Mock
-    private GoTermRepository goTermRepository;
+    private SharedTermResolver sharedTerms;
     @Mock
     private CrossReferenceRepository crossReferenceRepository;
     @Mock
@@ -48,39 +47,30 @@ class ProteinIngestionServiceTest {
     @Mock
     private ProteinPublicationRepository proteinPublicationRepository;
     @Mock
-    private ProteinFeatureRepository proteinFeatureRepository;
-    @Mock
-    private HostOrganismRepository hostOrganismRepository;
-    @Mock
     private ProteinIngestionRepository proteinIngestionRepository;
     @Mock
     private CatalogOutboxWriter outboxWriter;
     @Mock
     private JdbcTemplate jdbcTemplate;
 
+    private static final CatalogActor ADMIN = new CatalogActor("42", "USER", "import-service");
+
     private ProteinIngestionService service;
 
     @BeforeEach
     void setUp() {
         service = new ProteinIngestionService(
+                new ProteinUpsertValidator(),
                 new ProteinMergePolicy(),
+                sharedTerms,
                 proteinEntryRepository,
-                keywordRepository,
-                goTermRepository,
                 crossReferenceRepository,
                 proteinCommentRepository,
                 proteinPublicationRepository,
-                proteinFeatureRepository,
-                hostOrganismRepository,
                 proteinIngestionRepository,
                 outboxWriter,
                 jdbcTemplate);
-        lenient().when(proteinIngestionRepository.findById("ing-1")).thenReturn(Optional.empty());
-        lenient().when(proteinIngestionRepository.save(any(ProteinIngestion.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(proteinEntryRepository.findByAccessionInForUpdate(anyList())).thenReturn(List.of());
-        lenient().when(keywordRepository.findAllByNameIn(any())).thenReturn(List.of());
-        lenient().when(goTermRepository.findAllByGoIdIn(any())).thenReturn(List.of());
     }
 
     // ── helpers ───────────────────────────────────────────────────────────────
@@ -112,8 +102,6 @@ class ProteinIngestionServiceTest {
     private void stubExisting(ProteinEntry... entries) {
         when(proteinEntryRepository.findByAccessionInForUpdate(anyList()))
                 .thenReturn(List.of(entries));
-        lenient().when(proteinFeatureRepository.findByProtein_IdIn(any())).thenReturn(List.of());
-        lenient().when(hostOrganismRepository.findByProtein_IdIn(any())).thenReturn(List.of());
         lenient().when(crossReferenceRepository.findByProtein_IdIn(any())).thenReturn(List.of());
         lenient().when(proteinCommentRepository.findByProtein_IdIn(any())).thenReturn(List.of());
         lenient().when(proteinPublicationRepository.findByProtein_IdIn(any())).thenReturn(List.of());
@@ -126,7 +114,7 @@ class ProteinIngestionServiceTest {
 
         @Test
         void newChunk_registersLedgerAndCountsCreated() {
-            var result = service.upsertChunk("ing-1", "FILE_DAT",
+            var result = service.upsertChunk("ing-1", "FILE_DAT", ADMIN,
                     List.of(protein("P10001").build(), protein("P10002").build()));
 
             assertThat(result.created()).isEqualTo(2);
@@ -136,26 +124,12 @@ class ProteinIngestionServiceTest {
             assertThat(result.rejected()).isEqualTo(0);
             assertThat(result.rejectedItems()).isEmpty();
 
-            var saved = ArgumentCaptor.forClass(ProteinIngestion.class);
-            verify(proteinIngestionRepository).save(saved.capture());
-            assertThat(saved.getValue().getId()).isEqualTo("ing-1");
-            assertThat(saved.getValue().getSourceType()).isEqualTo("FILE_DAT");
-            assertThat(saved.getValue().getStatus()).isEqualTo("IN_PROGRESS");
-            assertThat(saved.getValue().getCreatedCount()).isEqualTo(2);
-        }
-
-        @Test
-        void existingIngestion_accumulatesCountersWithoutReRegistering() {
-            var ledger = ProteinIngestion.builder()
-                    .id("ing-1").sourceService("import-service").sourceType("FILE_DAT")
-                    .createdCount(5).build();
-            when(proteinIngestionRepository.findById("ing-1")).thenReturn(Optional.of(ledger));
-
-            var result = service.upsertChunk("ing-1", "FILE_DAT", List.of(protein("P10001").build()));
-
-            assertThat(result.created()).isEqualTo(1);
-            assertThat(ledger.getCreatedCount()).isEqualTo(6);
-            verify(proteinIngestionRepository, never()).save(any(ProteinIngestion.class));
+            var order = inOrder(proteinIngestionRepository, proteinEntryRepository, outboxWriter);
+            order.verify(proteinIngestionRepository).register("ing-1", "import-service", "FILE_DAT", "42");
+            order.verify(proteinEntryRepository).saveAll(anyList());
+            order.verify(outboxWriter).writeEntryChanged(anyList(), eq(CatalogOutboxWriter.EVENT_CREATED),
+                    any(), eq(ADMIN), any(Instant.class));
+            order.verify(proteinIngestionRepository).addCounts("ing-1", 2, 0, 0, 0, 0);
         }
 
         @Test
@@ -165,7 +139,7 @@ class ProteinIngestionServiceTest {
             var stale = existingEntry("P10003", 3L, (short) 10);
             stubExisting(updated, unchanged, stale);
 
-            var result = service.upsertChunk("ing-1", "FILE_DAT", List.of(
+            var result = service.upsertChunk("ing-1", "FILE_DAT", ADMIN, List.of(
                     protein("P10001").entryName("RENAMED").build(),
                     protein("P10002").entryVersion((short) 5).build(),
                     protein("P10003").entryVersion((short) 4).entryName("STALE").build(),
@@ -179,11 +153,33 @@ class ProteinIngestionServiceTest {
             assertThat(updated.getRevision()).isEqualTo(4L);
             assertThat(updated.getLastIngestionId()).isEqualTo("ing-1");
             assertThat(stale.getEntryName()).isEqualTo("P10003");
+            verify(proteinIngestionRepository).addCounts("ing-1", 1, 1, 1, 1, 0);
+        }
+
+        @Test
+        void storedEntry_acceptsAnItemWithoutTheValuesOfANewEntry() {
+            var stored = existingEntry("P10001", 1L, (short) 5);
+            stubExisting(stored);
+
+            var result = service.upsertChunk("ing-1", "FILE_DAT", ADMIN, List.of(
+                    ProteinEntryUpsert.builder().accession("P10001").proteinFullName("Kinase").build()));
+
+            assertThat(result.updated()).isEqualTo(1);
+            assertThat(stored.getProteinFullName()).isEqualTo("Kinase");
+            assertThat(stored.getOrganismName()).isEqualTo("Homo sapiens");
+        }
+
+        @Test
+        void serviceActor_isNotRecordedAsInitiatingUser() {
+            service.upsertChunk("ing-1", "FILE_DAT",
+                    new CatalogActor("import-service", "SERVICE", "import-service"), List.of());
+
+            verify(proteinIngestionRepository).register("ing-1", "import-service", "FILE_DAT", null);
         }
 
         @Test
         void invalidItems_areRejectedIndividuallyWithoutAbortingChunk() {
-            var result = service.upsertChunk("ing-1", "FILE_DAT", Arrays.asList(
+            var result = service.upsertChunk("ing-1", "FILE_DAT", ADMIN, Arrays.asList(
                     protein("P10001").build(),
                     ProteinEntryUpsert.builder().accession("P10002").build(),
                     null,
@@ -200,21 +196,23 @@ class ProteinIngestionServiceTest {
 
         @Test
         void emptyChunk_registersLedgerAndReturnsZeroCounters() {
-            var result = service.upsertChunk("ing-1", "UNIPROT_API", List.of());
+            var result = service.upsertChunk("ing-1", "UNIPROT_API", ADMIN, List.of());
 
             assertThat(result.created()).isZero();
             assertThat(result.rejected()).isZero();
             verify(proteinEntryRepository, never()).findByAccessionInForUpdate(anyList());
-            verify(outboxWriter, never()).writeEntryChanged(anyList(), any(), any(), any());
+            verify(outboxWriter, never()).writeEntryChanged(anyList(), any(), any(), any(), any());
         }
 
         @Test
         void nullArguments_throw() {
-            assertThatThrownBy(() -> service.upsertChunk(null, "FILE_DAT", List.of()))
+            assertThatThrownBy(() -> service.upsertChunk(null, "FILE_DAT", ADMIN, List.of()))
                     .isInstanceOf(NullPointerException.class);
-            assertThatThrownBy(() -> service.upsertChunk("ing-1", null, List.of()))
+            assertThatThrownBy(() -> service.upsertChunk("ing-1", null, ADMIN, List.of()))
                     .isInstanceOf(NullPointerException.class);
-            assertThatThrownBy(() -> service.upsertChunk("ing-1", "FILE_DAT", null))
+            assertThatThrownBy(() -> service.upsertChunk("ing-1", "FILE_DAT", null, List.of()))
+                    .isInstanceOf(NullPointerException.class);
+            assertThatThrownBy(() -> service.upsertChunk("ing-1", "FILE_DAT", ADMIN, null))
                     .isInstanceOf(NullPointerException.class);
         }
     }
@@ -226,7 +224,7 @@ class ProteinIngestionServiceTest {
 
         @Test
         void takesAdvisoryLocksInAccessionOrderBeforeLockingRows() throws Exception {
-            service.upsertChunk("ing-1", "FILE_DAT", List.of(
+            service.upsertChunk("ing-1", "FILE_DAT", ADMIN, List.of(
                     protein("P10003").build(),
                     protein("P10001").build(),
                     protein("P10002").build()));
@@ -247,7 +245,7 @@ class ProteinIngestionServiceTest {
 
         @Test
         void locksExistingEntriesOnceInAccessionOrder() {
-            var result = service.upsertChunk("ing-1", "FILE_DAT", List.of(
+            var result = service.upsertChunk("ing-1", "FILE_DAT", ADMIN, List.of(
                     protein("P10003").build(),
                     protein("P10001").build(),
                     protein("P10002").build()));
@@ -260,7 +258,7 @@ class ProteinIngestionServiceTest {
 
         @Test
         void batchWritesEntriesAndTransientChildrenOnce() {
-            var result = service.upsertChunk("ing-1", "FILE_DAT", List.of(
+            var result = service.upsertChunk("ing-1", "FILE_DAT", ADMIN, List.of(
                     protein("P10001")
                             .crossReferences(Set.of(new CrossReferenceUpsert("PDB", "1ABC", null, null)))
                             .comments(Set.of(new ProteinCommentUpsert("FUNCTION", "Does something")))
@@ -278,64 +276,6 @@ class ProteinIngestionServiceTest {
             verify(proteinCommentRepository).saveAll(any());
             verify(proteinPublicationRepository).saveAll(any());
         }
-
-        @Test
-        void sharedKeywordsAndGoTerms_areInsertedOncePerChunk() {
-            service.upsertChunk("ing-1", "FILE_DAT", List.of(
-                    protein("P10001")
-                            .keywords(List.of("Shared"))
-                            .goTerms(Set.of(new GoTermUpsert("GO:9000001", 'P', "Original")))
-                            .build(),
-                    protein("P10002")
-                            .keywords(List.of("Shared", "Unique"))
-                            .goTerms(Set.of(new GoTermUpsert("GO:9000001", 'P', "Original")))
-                            .build()));
-
-            var keywords = ArgumentCaptor.forClass(List.class);
-            verify(keywordRepository).saveAll(keywords.capture());
-            assertThat((List<Keyword>) keywords.getValue()).extracting(Keyword::getName)
-                    .containsExactlyInAnyOrder("Shared", "Unique");
-            var goTerms = ArgumentCaptor.forClass(List.class);
-            verify(goTermRepository).saveAll(goTerms.capture());
-            assertThat((List<GoTerm>) goTerms.getValue()).extracting(GoTerm::getGoId).containsExactly("GO:9000001");
-        }
-
-        @Test
-        void sharedChildren_areReattachedOnlyToEntriesThatCarriedThem() {
-            service.upsertChunk("ing-1", "FILE_DAT", List.of(
-                    protein("P10001")
-                            .keywords(List.of("OnlyFirst"))
-                            .goTerms(Set.of(new GoTermUpsert("GO:9000003", 'P', "First only")))
-                            .build(),
-                    protein("P10002").build()));
-
-            var entries = ArgumentCaptor.forClass(List.class);
-            verify(proteinEntryRepository).saveAll(entries.capture());
-            var saved = (List<ProteinEntry>) entries.getValue();
-            var first = saved.stream().filter(e -> e.getAccession().equals("P10001")).findFirst().orElseThrow();
-            var second = saved.stream().filter(e -> e.getAccession().equals("P10002")).findFirst().orElseThrow();
-            assertThat(first.getKeywords()).extracting(Keyword::getName).containsExactly("OnlyFirst");
-            assertThat(first.getGoTerms()).extracting(GoTerm::getGoId).containsExactly("GO:9000003");
-            assertThat(second.getKeywords()).isEmpty();
-            assertThat(second.getGoTerms()).isEmpty();
-        }
-
-        @Test
-        void existingSharedRows_areReusedNotReinserted() {
-            var storedKeyword = new Keyword();
-            storedKeyword.setId(7);
-            storedKeyword.setName("Shared");
-            when(keywordRepository.findAllByNameIn(any())).thenReturn(List.of(storedKeyword));
-
-            service.upsertChunk("ing-1", "FILE_DAT",
-                    List.of(protein("P10001").keywords(List.of("Shared")).build()));
-
-            verify(keywordRepository, never()).saveAll(any());
-            var entries = ArgumentCaptor.forClass(List.class);
-            verify(proteinEntryRepository).saveAll(entries.capture());
-            var entry = ((List<ProteinEntry>) entries.getValue()).getFirst();
-            assertThat(entry.getKeywords()).containsExactly(storedKeyword);
-        }
     }
 
     // ── outbox ────────────────────────────────────────────────────────────────
@@ -348,13 +288,13 @@ class ProteinIngestionServiceTest {
             var updated = existingEntry("P10001", 1L, (short) 5);
             stubExisting(updated);
 
-            service.upsertChunk("ing-1", "FILE_DAT", List.of(
+            service.upsertChunk("ing-1", "FILE_DAT", ADMIN, List.of(
                     protein("P10001").entryName("RENAMED").build(),
                     protein("P10002").build()));
 
             var createdCaptor = ArgumentCaptor.forClass(List.class);
             verify(outboxWriter).writeEntryChanged(createdCaptor.capture(),
-                    eq(CatalogOutboxWriter.EVENT_CREATED), any(), any(Instant.class));
+                    eq(CatalogOutboxWriter.EVENT_CREATED), any(), any(), any(Instant.class));
             assertThat((List<ProteinEntry>) createdCaptor.getValue()).extracting(ProteinEntry::getAccession)
                     .containsExactly("P10002");
             assertThat((List<ProteinEntry>) createdCaptor.getValue()).extracting(ProteinEntry::getRevision)
@@ -362,7 +302,7 @@ class ProteinIngestionServiceTest {
 
             var updatedCaptor = ArgumentCaptor.forClass(List.class);
             verify(outboxWriter).writeEntryChanged(updatedCaptor.capture(),
-                    eq(CatalogOutboxWriter.EVENT_UPDATED), any(), any(Instant.class));
+                    eq(CatalogOutboxWriter.EVENT_UPDATED), any(), any(), any(Instant.class));
             assertThat((List<ProteinEntry>) updatedCaptor.getValue()).extracting(ProteinEntry::getAccession)
                     .containsExactly("P10001");
             assertThat((List<ProteinEntry>) updatedCaptor.getValue()).extracting(ProteinEntry::getRevision)
@@ -375,14 +315,14 @@ class ProteinIngestionServiceTest {
             var stale = existingEntry("P10003", 3L, (short) 10);
             stubExisting(unchanged, stale);
 
-            service.upsertChunk("ing-1", "FILE_DAT", List.of(
+            service.upsertChunk("ing-1", "FILE_DAT", ADMIN, List.of(
                     protein("P10002").entryVersion((short) 5).build(),
                     protein("P10003").entryVersion((short) 4).build()));
 
             verify(outboxWriter).writeEntryChanged(eq(List.of()),
-                    eq(CatalogOutboxWriter.EVENT_CREATED), any(), any(Instant.class));
+                    eq(CatalogOutboxWriter.EVENT_CREATED), any(), any(), any(Instant.class));
             verify(outboxWriter).writeEntryChanged(eq(List.of()),
-                    eq(CatalogOutboxWriter.EVENT_UPDATED), any(), any(Instant.class));
+                    eq(CatalogOutboxWriter.EVENT_UPDATED), any(), any(), any(Instant.class));
             verify(proteinEntryRepository, never()).saveAll(any());
         }
 
@@ -391,14 +331,14 @@ class ProteinIngestionServiceTest {
             org.mockito.Mockito.doThrow(new IllegalStateException("db down"))
                     .when(proteinEntryRepository).saveAll(anyList());
 
-            assertThatThrownBy(() -> service.upsertChunk("ing-1", "FILE_DAT",
+            assertThatThrownBy(() -> service.upsertChunk("ing-1", "FILE_DAT", ADMIN,
                     List.of(protein("P10001").build())))
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessage("db down");
 
             // The chunk transaction rolls back, so the outbox write (which runs
             // after the batch write) must never be reached.
-            verify(outboxWriter, never()).writeEntryChanged(anyList(), any(), any(), any());
+            verify(outboxWriter, never()).writeEntryChanged(anyList(), any(), any(), any(), any());
         }
     }
 }

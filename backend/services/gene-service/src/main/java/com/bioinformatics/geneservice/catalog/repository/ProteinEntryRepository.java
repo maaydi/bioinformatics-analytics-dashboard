@@ -47,6 +47,20 @@ public interface ProteinEntryRepository
             """)
     List<ProteinEntry> findByAccessionInForUpdate(@Param("accessions") Collection<String> accessions);
 
+    // Each of these loads one collection of all given entries in one query, to merge an ingestion chunk.
+
+    @Query("SELECT p FROM ProteinEntry p LEFT JOIN FETCH p.features WHERE p IN :entries")
+    List<ProteinEntry> fetchFeatures(@Param("entries") Collection<ProteinEntry> entries);
+
+    @Query("SELECT p FROM ProteinEntry p LEFT JOIN FETCH p.hostOrganisms WHERE p IN :entries")
+    List<ProteinEntry> fetchHostOrganisms(@Param("entries") Collection<ProteinEntry> entries);
+
+    @Query("SELECT p FROM ProteinEntry p LEFT JOIN FETCH p.keywords WHERE p IN :entries")
+    List<ProteinEntry> fetchKeywords(@Param("entries") Collection<ProteinEntry> entries);
+
+    @Query("SELECT p FROM ProteinEntry p LEFT JOIN FETCH p.goTerms WHERE p IN :entries")
+    List<ProteinEntry> fetchGoTerms(@Param("entries") Collection<ProteinEntry> entries);
+
     /**
      * base detail fetch with three related collections in a single query.
      * Used exclusively for the Gene Detail page (GET /api/genes/{id}).

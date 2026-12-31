@@ -1,34 +1,45 @@
 package com.bioinformatics.geneservice.catalog.service;
 
 import com.bioinformatics.gene.model.v1.*;
+import com.bioinformatics.gene.model.v1.event.CatalogActor;
 import com.bioinformatics.geneservice.catalog.repository.ProteinEntryRepository;
 import com.bioinformatics.geneservice.catalog.repository.ProteinIngestionRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cache.CacheManager;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Integration tests for {@link ProteinIngestionService} against a real
  * PostgreSQL (Testcontainers): chunk transaction, outbox rows, ledger
- * counters, idempotent re-apply, and concurrent chunks on overlapping
- * accessions (no deadlock).
+ * counters, idempotent re-apply, rejected and repeated items, and concurrent
+ * chunks.
  */
 @Testcontainers
-@SpringBootTest(properties = "app.legacy-catalog.enabled=true")
+@SpringBootTest(properties = {
+        "app.legacy-catalog.enabled=true",
+        "spring.jpa.properties.hibernate.generate_statistics=true"})
 class ProteinIngestionServiceIntegrationTest {
 
     @MockitoBean
@@ -46,7 +57,14 @@ class ProteinIngestionServiceIntegrationTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private TransactionTemplate transactions;
+
+    @Autowired
+    private EntityManagerFactory entityManagerFactory;
+
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final CatalogActor ADMIN = new CatalogActor("42", "USER", "import-service");
 
     private ProteinEntryUpsert.ProteinEntryUpsertBuilder protein(String accession) {
         return ProteinEntryUpsert.builder()
@@ -63,12 +81,13 @@ class ProteinIngestionServiceIntegrationTest {
         array.forEach(node -> values.add(node.asText()));
         return values;
     }
+
     private ProteinEntryUpsert detailed(String accession) {
         return protein(accession)
                 .entryName("DETAILED_" + accession)
                 .proteinFullName("Detailed protein " + accession)
                 .keywords(List.of("Shared keyword"))
-                .goTerms(Set.of(new GoTermUpsert("GO:9000001", 'P', "Original description")))
+                .goTerms(Set.of(new GoTermUpsert("GO:9500001", 'P', "Original description")))
                 .features(Set.of(new ProteinFeatureUpsert("CHAIN", 1, 100, "Chain", null, null)))
                 .hostOrganisms(Set.of(new HostOrganismUpsert(9606, "Homo sapiens")))
                 .crossReferences(Set.of(new CrossReferenceUpsert("PDB", "1ABC", null, null)))
@@ -79,7 +98,7 @@ class ProteinIngestionServiceIntegrationTest {
 
     @Test
     void chunkCreatesEntriesWritesOutboxRowsAndLedgerCounters() throws Exception {
-        var result = ingestionService.upsertChunk("ing-it-1", "FILE_DAT",
+        var result = ingestionService.upsertChunk("ing-it-1", "FILE_DAT", ADMIN,
                 List.of(detailed("P20001"), protein("P20002").build()));
 
         assertThat(result.created()).isEqualTo(2);
@@ -89,6 +108,9 @@ class ProteinIngestionServiceIntegrationTest {
         assertThat(ledger.getStatus()).isEqualTo("IN_PROGRESS");
         assertThat(ledger.getCreatedCount()).isEqualTo(2);
         assertThat(ledger.getSourceType()).isEqualTo("FILE_DAT");
+        assertThat(ledger.getSourceService()).isEqualTo("import-service");
+        assertThat(ledger.getInitiatedBy()).isEqualTo("42");
+        assertThat(ledger.getStartedAt()).isNotNull();
 
         var stored = entries.findBaseDetails("P20001").orElseThrow();
         assertThat(stored.getRevision()).isEqualTo(1L);
@@ -116,10 +138,13 @@ class ProteinIngestionServiceIntegrationTest {
         assertThat(payload.get("eventType").asText()).isEqualTo("CREATED");
         assertThat(payload.get("schemaVersion").asInt()).isEqualTo(1);
         assertThat(payload.get("aggregateVersion").asLong()).isEqualTo(1L);
+        assertThat(payload.get("actor").get("identity").asText()).isEqualTo("42");
+        assertThat(payload.get("actor").get("type").asText()).isEqualTo("USER");
+        assertThat(payload.get("actor").get("sourceService").asText()).isEqualTo("import-service");
         assertThat(payload.get("payload").get("accession").asText()).isEqualTo("P20001");
         assertThat(payload.get("payload").get("revision").asLong()).isEqualTo(1L);
         assertThat(texts(payload.get("payload").get("keywords"))).contains("Shared keyword");
-        assertThat(texts(payload.get("payload").get("goTermIds"))).contains("GO:9000001");
+        assertThat(texts(payload.get("payload").get("goTermIds"))).contains("GO:9500001");
         assertThat(texts(payload.get("payload").get("featureTypes"))).contains("CHAIN");
         assertThat(texts(payload.get("payload").get("crossReferenceSources"))).contains("PDB");
         assertThat(payload.get("payload").has("sequence")).isFalse();
@@ -128,9 +153,9 @@ class ProteinIngestionServiceIntegrationTest {
     @Test
     void reapplyingSameChunkIsNoOpAndWritesNoNewOutboxRows() {
         var chunk = List.of(detailed("P20011"));
-        assertThat(ingestionService.upsertChunk("ing-it-2", "FILE_DAT", chunk).created()).isEqualTo(1);
+        assertThat(ingestionService.upsertChunk("ing-it-2", "FILE_DAT", ADMIN, chunk).created()).isEqualTo(1);
 
-        var replay = ingestionService.upsertChunk("ing-it-2", "FILE_DAT", chunk);
+        var replay = ingestionService.upsertChunk("ing-it-2", "FILE_DAT", ADMIN, chunk);
         assertThat(replay.unchanged()).isEqualTo(1);
         assertThat(replay.created()).isZero();
         assertThat(replay.updated()).isZero();
@@ -146,10 +171,10 @@ class ProteinIngestionServiceIntegrationTest {
 
     @Test
     void lightThenDetailedEnrichesAndWritesUpdatedEvent() {
-        ingestionService.upsertChunk("ing-it-3", "FILE_DAT",
+        ingestionService.upsertChunk("ing-it-3", "FILE_DAT", ADMIN,
                 List.of(protein("P20021").build()));
 
-        var result = ingestionService.upsertChunk("ing-it-3", "UNIPROT_API",
+        var result = ingestionService.upsertChunk("ing-it-3", "UNIPROT_API", ADMIN,
                 List.of(detailed("P20021")));
 
         assertThat(result.updated()).isEqualTo(1);
@@ -170,10 +195,10 @@ class ProteinIngestionServiceIntegrationTest {
 
     @Test
     void staleEntryVersionIsCountedAndLeavesEntryUntouched() {
-        ingestionService.upsertChunk("ing-it-4", "FILE_DAT",
+        ingestionService.upsertChunk("ing-it-4", "FILE_DAT", ADMIN,
                 List.of(protein("P20031").entryVersion((short) 10).build()));
 
-        var result = ingestionService.upsertChunk("ing-it-4", "FILE_DAT",
+        var result = ingestionService.upsertChunk("ing-it-4", "FILE_DAT", ADMIN,
                 List.of(protein("P20031").entryVersion((short) 5).entryName("STALE").build()));
 
         assertThat(result.stale()).isEqualTo(1);
@@ -190,10 +215,10 @@ class ProteinIngestionServiceIntegrationTest {
         var accessions = List.of("P20041", "P20042", "P20043", "P20044");
         try (var executor = Executors.newFixedThreadPool(2)) {
             var forward = CompletableFuture.runAsync(() -> ingestionService.upsertChunk(
-                    "ing-it-5a", "FILE_DAT",
+                    "ing-it-5a", "FILE_DAT", ADMIN,
                     accessions.stream().map(a -> protein(a).entryName("A_" + a).build()).toList()), executor);
             var reverse = CompletableFuture.runAsync(() -> ingestionService.upsertChunk(
-                    "ing-it-5b", "FILE_DAT",
+                    "ing-it-5b", "FILE_DAT", ADMIN,
                     accessions.reversed().stream().map(a -> protein(a).entryName("B_" + a).build()).toList()), executor);
             CompletableFuture.allOf(forward, reverse).join();
         }
@@ -210,7 +235,7 @@ class ProteinIngestionServiceIntegrationTest {
 
     @Test
     void invalidItemsAreRejectedAndDoNotAbortChunk() {
-        var result = ingestionService.upsertChunk("ing-it-6", "FILE_DAT", List.of(
+        var result = ingestionService.upsertChunk("ing-it-6", "FILE_DAT", ADMIN, List.of(
                 protein("P20051").build(),
                 ProteinEntryUpsert.builder().accession("P20052").build(),
                 protein("P20053").build()));
@@ -227,15 +252,196 @@ class ProteinIngestionServiceIntegrationTest {
 
     @Test
     void sharedKeywordAndGoTermAreStoredOnceAcrossAccessions() {
-        ingestionService.upsertChunk("ing-it-7", "FILE_DAT", List.of(
-                protein("P20061").keywords(List.of("Shared")).goTerms(Set.of(new GoTermUpsert("GO:9000002", 'P', "Desc"))).build(),
-                protein("P20062").keywords(List.of("Shared")).goTerms(Set.of(new GoTermUpsert("GO:9000002", 'P', "Desc"))).build()));
+        ingestionService.upsertChunk("ing-it-7", "FILE_DAT", ADMIN, List.of(
+                protein("P20061").keywords(List.of("Shared")).goTerms(Set.of(new GoTermUpsert("GO:9500002", 'P', "Desc"))).build(),
+                protein("P20062").keywords(List.of("Shared")).goTerms(Set.of(new GoTermUpsert("GO:9500002", 'P', "Desc"))).build()));
 
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM keyword WHERE name = 'Shared'", Integer.class))
                 .isEqualTo(1);
-        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM go_term WHERE go_id = 'GO:9000002'", Integer.class))
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM go_term WHERE go_id = 'GO:9500002'", Integer.class))
                 .isEqualTo(1);
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM protein_keyword WHERE keyword_id = (SELECT id FROM keyword WHERE name = 'Shared')", Integer.class))
                 .isEqualTo(2);
+    }
+
+    @Test
+    void sharedTermsAreLinkedOnlyToTheEntriesThatHaveThem() {
+        ingestionService.upsertChunk("ing-it-8", "FILE_DAT", ADMIN, List.of(
+                protein("P20071").keywords(List.of("Stored kw"))
+                        .goTerms(Set.of(new GoTermUpsert("GO:9500003", 'P', "Old"))).build()));
+
+        ingestionService.upsertChunk("ing-it-8", "FILE_DAT", ADMIN, List.of(
+                protein("P20072").keywords(List.of("Stored kw", "New kw"))
+                        .goTerms(Set.of(new GoTermUpsert("GO:9500003", null, "New"))).build(),
+                protein("P20073").build()));
+
+        assertThat(keywordsOf("P20072")).containsExactly("New kw", "Stored kw");
+        assertThat(keywordsOf("P20073")).isEmpty();
+        assertThat(jdbcTemplate.queryForMap("SELECT aspect, description FROM go_term WHERE go_id = 'GO:9500003'"))
+                .containsEntry("aspect", "P").containsEntry("description", "New");
+    }
+
+    @Test
+    void repeatedNewAccessionCreatesOneEntryAndOneEvent() {
+        var result = ingestionService.upsertChunk("ing-it-9", "FILE_DAT", ADMIN, List.of(
+                protein("P20081").keywords(List.of("Repeat kw 1"))
+                        .crossReferences(Set.of(new CrossReferenceUpsert("PDB", "1ABC", null, null))).build(),
+                protein("P20082").build(),
+                protein("P20081").entryName("LAST").keywords(List.of("Repeat kw 1", "Repeat kw 2"))
+                        .crossReferences(Set.of(new CrossReferenceUpsert("PDB", "1ABC", "X-ray", null))).build()));
+
+        assertThat(result.created()).isEqualTo(2);
+        assertThat(result.updated()).isEqualTo(1);
+        var stored = entries.findByAccession("P20081").orElseThrow();
+        assertThat(stored.getEntryName()).isEqualTo("LAST");
+        assertThat(stored.getRevision()).isEqualTo(1L);
+        assertThat(keywordsOf("P20081")).containsExactly("Repeat kw 1", "Repeat kw 2");
+        assertThat(jdbcTemplate.queryForList("SELECT secondary_id FROM cross_reference WHERE protein_id = ?",
+                String.class, stored.getId())).containsExactly("X-ray");
+        assertThat(eventsOf("P20081")).containsExactly("CREATED 1 LAST");
+    }
+
+    @Test
+    void repeatedStoredAccessionGetsOneRevisionAndOneEvent() {
+        ingestionService.upsertChunk("ing-it-10", "FILE_DAT", ADMIN, List.of(protein("P20091").build()));
+
+        var result = ingestionService.upsertChunk("ing-it-10", "FILE_DAT", ADMIN, List.of(
+                protein("P20091").entryName("ONE").build(),
+                protein("P20091").entryName("TWO").build()));
+
+        assertThat(result.updated()).isEqualTo(2);
+        assertThat(entries.findByAccession("P20091").orElseThrow().getRevision()).isEqualTo(2L);
+        assertThat(eventsOf("P20091")).containsExactly("CREATED 1 P20091", "UPDATED 2 TWO");
+    }
+
+    @Test
+    void itemsThatTheDatabaseWouldRefuseDoNotAbortTheChunk() {
+        var result = ingestionService.upsertChunk("ing-it-11", "FILE_DAT", ADMIN, List.of(
+                protein("P20101").build(),
+                protein("P20102").evidenceLevel((short) 9).build(),
+                protein("P20103").goTerms(Set.of(new GoTermUpsert("GO:9500004", null, "No aspect"))).build(),
+                protein("P20104").proteinFullName("a" + (char) 0 + "b").build(),
+                protein("P20105").hostOrganisms(Set.of(new HostOrganismUpsert(1, null))).build(),
+                protein("P20106").metadataJsonb("{not json").build(),
+                protein("P20107").build()));
+
+        assertThat(result.created()).isEqualTo(2);
+        assertThat(result.rejectedItems()).extracting(IngestionChunkResult.RejectedItem::itemIndex)
+                .containsExactly(1, 2, 3, 4, 5);
+        assertThat(jdbcTemplate.queryForList(
+                "SELECT accession FROM protein_entry WHERE accession LIKE 'P2010%' ORDER BY accession", String.class))
+                .containsExactly("P20101", "P20107");
+        assertThat(ingestions.findById("ing-it-11").orElseThrow().getRejectedCount()).isEqualTo(5);
+    }
+
+    @Test
+    void concurrentChunksWithTheSameNewTermsBothSucceed() throws Exception {
+        var goTerm = Set.of(new GoTermUpsert("GO:9500005", 'P', "Concurrent"));
+        overlap(() -> ingestionService.upsertChunk("ing-it-12a", "FILE_DAT", ADMIN,
+                        List.of(protein("P20111").keywords(List.of("Concurrent kw")).goTerms(goTerm).build())),
+                () -> ingestionService.upsertChunk("ing-it-12b", "FILE_DAT", ADMIN,
+                        List.of(protein("P20112").keywords(List.of("Concurrent kw")).goTerms(goTerm).build())));
+
+        assertThat(keywordsOf("P20111")).containsExactly("Concurrent kw");
+        assertThat(keywordsOf("P20112")).containsExactly("Concurrent kw");
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM protein_go_term l JOIN go_term g ON g.id = l.go_term_id
+                WHERE g.go_id = 'GO:9500005'""", Integer.class)).isEqualTo(2);
+    }
+
+    @Test
+    void concurrentFirstChunksOfOneIngestionAreBothCounted() throws Exception {
+        overlap(() -> ingestionService.upsertChunk("ing-it-13", "FILE_DAT", ADMIN, List.of(protein("P20121").build())),
+                () -> ingestionService.upsertChunk("ing-it-13", "FILE_DAT", ADMIN, List.of(protein("P20122").build())));
+
+        assertThat(ingestions.findById("ing-it-13").orElseThrow().getCreatedCount()).isEqualTo(2);
+    }
+
+    @Test
+    void concurrentLaterChunksOfOneIngestionAreBothCounted() throws Exception {
+        ingestionService.upsertChunk("ing-it-14", "FILE_DAT", ADMIN, List.of());
+        overlap(() -> ingestionService.upsertChunk("ing-it-14", "FILE_DAT", ADMIN, List.of(protein("P20131").build())),
+                () -> ingestionService.upsertChunk("ing-it-14", "FILE_DAT", ADMIN, List.of(protein("P20132").build())));
+
+        assertThat(ingestions.findById("ing-it-14").orElseThrow().getCreatedCount()).isEqualTo(2);
+    }
+
+    @Test
+    void serviceActorLeavesTheInitiatingUserEmpty() {
+        ingestionService.upsertChunk("ing-it-15", "FILE_DAT",
+                new CatalogActor("import-service", "SERVICE", "import-service"), List.of());
+
+        assertThat(ingestions.findById("ing-it-15").orElseThrow().getInitiatedBy()).isNull();
+    }
+
+    @Test
+    void rollbackLeavesNoEntryEventOrLedgerRow() {
+        assertThatThrownBy(() -> transactions.executeWithoutResult(_ -> {
+            ingestionService.upsertChunk("ing-it-16", "FILE_DAT", ADMIN, List.of(detailed("P20141")));
+            throw new IllegalStateException("rollback");
+        })).hasMessage("rollback");
+
+        assertThat(entries.findByAccession("P20141")).isEmpty();
+        assertThat(eventsOf("P20141")).isEmpty();
+        assertThat(ingestions.findById("ing-it-16")).isEmpty();
+    }
+
+    @Test
+    void numberOfQueriesDoesNotDependOnTheChunkSize() {
+        assertThat(queriesToReapply("Q21", 40)).isEqualTo(queriesToReapply("Q22", 4));
+    }
+
+    private long queriesToReapply(String prefix, int size) {
+        var chunk = IntStream.range(0, size).mapToObj(i -> detailed(prefix + "%03d".formatted(i))).toList();
+        ingestionService.upsertChunk("ing-it-17", "FILE_DAT", ADMIN, chunk);
+        var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.clear();
+        assertThat(ingestionService.upsertChunk("ing-it-17", "FILE_DAT", ADMIN, chunk).unchanged()).isEqualTo(size);
+        return statistics.getPrepareStatementCount();
+    }
+
+    private List<String> keywordsOf(String accession) {
+        return jdbcTemplate.queryForList("""
+                SELECT k.name FROM keyword k JOIN protein_keyword l ON l.keyword_id = k.id
+                JOIN protein_entry p ON p.id = l.protein_id WHERE p.accession = ? ORDER BY k.name""",
+                String.class, accession);
+    }
+
+    private List<String> eventsOf(String accession) {
+        return jdbcTemplate.queryForList("""
+                SELECT event_type || ' ' || aggregate_version || ' ' || (payload -> 'payload' ->> 'entryName')
+                FROM catalog_outbox WHERE aggregate_id = ? ORDER BY id""", String.class, accession);
+    }
+
+    /**
+     * Runs the second chunk while the transaction of the first one is still open, and commits the first one when the
+     * second one waits for a lock.
+     */
+    private void overlap(Runnable first, Runnable second) throws Exception {
+        var firstIsDone = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var firstChunk = CompletableFuture.runAsync(() -> transactions.executeWithoutResult(_ -> {
+                first.run();
+                firstIsDone.countDown();
+                awaitBlockedSession();
+            }), executor);
+            var secondChunk = CompletableFuture.runAsync(() -> {
+                try {
+                    assertThat(firstIsDone.await(30, TimeUnit.SECONDS)).isTrue();
+                } catch (InterruptedException e) {
+                    throw new IllegalStateException(e);
+                }
+                second.run();
+            }, executor);
+            CompletableFuture.allOf(firstChunk, secondChunk).get(60, TimeUnit.SECONDS);
+        }
+    }
+
+    private void awaitBlockedSession() {
+        var deadline = System.nanoTime() + Duration.ofSeconds(20).toNanos();
+        while (jdbcTemplate.queryForObject("SELECT COUNT(*) FROM pg_locks WHERE NOT granted", Integer.class) == 0) {
+            assertThat(System.nanoTime()).as("the second chunk never waited").isLessThan(deadline);
+            Thread.onSpinWait();
+        }
     }
 }

@@ -1,5 +1,6 @@
 package com.bioinformatics.geneservice.catalog.service;
 
+import com.bioinformatics.gene.model.v1.event.CatalogActor;
 import com.bioinformatics.gene.model.v1.event.CatalogEvent;
 import com.bioinformatics.gene.model.v1.event.CatalogTopics;
 import com.bioinformatics.geneservice.catalog.entity.ProteinEntry;
@@ -68,11 +69,12 @@ public class CatalogOutboxWriter {
      *                       already have been incremented by the caller
      * @param eventType      {@link #EVENT_CREATED} or {@link #EVENT_UPDATED}
      * @param correlationId  correlation ID propagated from the ingestion request
+     * @param actor          who caused the changes, for the event envelope
      * @param occurredAt     event time-shared by the whole chunk
      * @return the number of outbox rows written
      */
     public int writeEntryChanged(List<ProteinEntry> changedEntries, String eventType,
-                                 String correlationId, Instant occurredAt) {
+                                 String correlationId, CatalogActor actor, Instant occurredAt) {
         if (changedEntries.isEmpty()) {
             return 0;
         }
@@ -85,7 +87,7 @@ public class CatalogOutboxWriter {
                     occurredAt,
                     entry.getRevision(),
                     correlationId,
-                    null,
+                    actor,
                     ProteinEntryChangedPayloadFactory.from(entry))));
         }
         var updated = jdbcTemplate.batchUpdate(INSERT_SQL, new BatchPreparedStatementSetter() {
