@@ -44,6 +44,9 @@ For `POST /internal/v1/protein-ingestions/{ingestionId}/entries`. The limits are
 | Up to 1,000 entries | `413` |
 | Body up to 50 MB. This applies to every `/internal/**` request | `413` |
 | Each entry follows [ProteinEntryUpsert](../backend/libs/gene-model-lib/src/main/java/com/bioinformatics/gene/model/v1/ProteinEntryUpsert.java) and the [catalog checks](../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/service/ProteinUpsertValidator.java) | `200`. The entry is listed in `rejectedItems`, the others are stored |
+| The ingestion is not [completed](services/gene-service.md#completing-an-ingestion) | `409` |
+
+For `POST /internal/v1/protein-ingestions/{ingestionId}/completion`, the `ingestionId` rule is the same. An ID without any chunk returns `404`.
 
 ## Authentication Rules
 

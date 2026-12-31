@@ -81,12 +81,13 @@ class CatalogCacheEvictionConsumerTest {
                 .flatMap(method -> Arrays.stream(method.getAnnotation(Cacheable.class).value()))
                 .toList();
 
-        assertThat(CatalogCacheEvictionConsumer.CACHE_NAMES).containsExactlyInAnyOrderElementsOf(used);
+        assertThat(CatalogCacheEvictor.CACHE_NAMES).containsExactlyInAnyOrderElementsOf(used);
     }
 
     @TestConfiguration(proxyBeanMethods = false)
     @EnableKafka
-    @Import({CatalogCacheEvictionConsumer.class, CatalogEventConfig.class, DashboardCacheConfig.class})
+    @Import({CatalogCacheEvictionConsumer.class, CatalogCacheEvictor.class, CatalogEventConfig.class,
+            DashboardCacheConfig.class})
     @ImportAutoConfiguration({KafkaProducerConfig.class, KafkaConsumerConfig.class, CommonCacheConfig.class})
     static class Config {
 

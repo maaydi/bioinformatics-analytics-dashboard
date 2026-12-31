@@ -1,6 +1,7 @@
 package com.bioinformatics.geneservice.catalog.service;
 
 import com.bioinformatics.common.correlation.CorrelationContext;
+import com.bioinformatics.common.exception.ConflictException;
 import com.bioinformatics.gene.model.v1.IngestionChunkResult;
 import com.bioinformatics.gene.model.v1.IngestionChunkResult.RejectedItem;
 import com.bioinformatics.gene.model.v1.ProteinEntryUpsert;
@@ -37,7 +38,8 @@ import java.util.stream.Collectors;
  *   <li>Batch-write the material changes (shared keywords/GO terms, entries,
  *       transient children) and write one outbox row per changed entry via a
  *       JDBC batch ({@link CatalogOutboxWriter}).</li>
- *   <li>Add the chunk counters to the ledger row and return them.</li>
+ *   <li>Add the chunk counters to the ledger row and return them. If the ingestion is already
+ *       completed, the whole chunk is rolled back.</li>
  * </ol>
  *
  * <p>Idempotency is by construction (§3.2): re-applying the same chunk is a
@@ -84,6 +86,7 @@ public class ProteinIngestionService {
      * @param entries     the chunk payload, in caller order (rejected items keep
      *                    their original index in the result)
      * @return chunk counters plus per-item rejections
+     * @throws ConflictException if the ingestion is already completed
      */
     @Transactional
     public IngestionChunkResult upsertChunk(String ingestionId, String sourceType, CatalogActor actor,
@@ -110,8 +113,12 @@ public class ProteinIngestionService {
                     CatalogOutboxWriter.EVENT_UPDATED, correlationId, actor, occurredAt);
         }
 
-        proteinIngestionRepository.addCounts(ingestionId, outcome.createdCount, outcome.updatedCount,
+        // Checked here and not at the start: this update waits for a completion that runs at the same time.
+        var counted = proteinIngestionRepository.addCounts(ingestionId, outcome.createdCount, outcome.updatedCount,
                 outcome.unchangedCount, outcome.staleCount, outcome.rejected.size());
+        if (counted == 0) {
+            throw new ConflictException("Ingestion is already completed: " + ingestionId);
+        }
 
         log.debug("Chunk complete: ingestionId={} sourceType={} created={} updated={} "
                         + "unchanged={} stale={} rejected={}",

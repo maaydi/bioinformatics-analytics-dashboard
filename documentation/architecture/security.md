@@ -41,7 +41,7 @@ Import and export call gene-service under `/internal/v1/**`, directly and never 
 |---|---|---|
 | `GET /internal/v1/saved-filters/{id}` | Import | `catalog:read`, and `act.sub` must own the filter |
 | `POST /internal/v1/exports/gene-count` | Export | `catalog:export-count` |
-| `POST /internal/v1/protein-ingestions/{ingestionId}/entries` | None yet ([ARCH-002](../implementation/ARCH-002/plan.md) P5: import) | `catalog:write` |
+| `POST /internal/v1/protein-ingestions/{ingestionId}/entries` and `/completion` | None yet ([ARCH-002](../implementation/ARCH-002/plan.md) P5: import) | `catalog:write` |
 | `GET /internal/v1/protein-entries/{accession}`, `POST /internal/v1/protein-entries/search` | None yet | `catalog:read` |
 
 For now, callers create these tokens themselves with [ServiceTokenMinter](../../backend/libs/common-starter/src/main/java/com/bioinformatics/common/config/security/ServiceTokenMinter.java). The intended issuer is `POST /api/v1/auth/client-credentials`. It uses HTTP Basic and must be called directly on auth-service, because the gateway accepts bearer tokens only. No service client is enabled by default.

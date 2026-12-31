@@ -5,6 +5,7 @@ import com.bioinformatics.common.exception.ErrorResponse;
 import com.bioinformatics.gene.model.v1.GoTermDto;
 import com.bioinformatics.gene.model.v1.IngestionChunkResult;
 import com.bioinformatics.gene.model.v1.IngestionChunkResult.RejectedItem;
+import com.bioinformatics.gene.model.v1.IngestionCompletion;
 import com.bioinformatics.gene.model.v1.PageResponse;
 import com.bioinformatics.gene.model.v1.ProteinDetailDto;
 import com.bioinformatics.gene.model.v1.ProteinSummaryDto;
@@ -55,8 +56,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 /**
- * Tests the internal catalog endpoints of ARCH-002 task 4.6 over HTTP: scopes, chunk ingestion, limits, local reads
- * and the error envelope.
+ * Tests the internal catalog endpoints of ARCH-002 tasks 4.6 and 4.9 over HTTP: scopes, chunk ingestion, completion,
+ * limits, local reads and the error envelope.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "catalog.internal-api.max-chunk-size=3",
@@ -71,6 +72,7 @@ class InternalCatalogApiTest {
     private static final String ENTRY = "/internal/v1/protein-entries/{accession}";
     private static final String SEARCH = "/internal/v1/protein-entries/search";
     private static final String CHUNK = "/internal/v1/protein-ingestions/{ingestionId}/entries?sourceType={sourceType}";
+    private static final String COMPLETION = "/internal/v1/protein-ingestions/{ingestionId}/completion";
 
     @Autowired
     RestTestClient restClient;
@@ -78,6 +80,8 @@ class InternalCatalogApiTest {
     ProteinIngestionRepository ingestions;
     @Autowired
     JdbcTemplate jdbcTemplate;
+    @Autowired
+    CacheManager caches;
     @LocalServerPort
     int port;
     @MockitoBean
@@ -110,6 +114,7 @@ class InternalCatalogApiTest {
         assertError(postChunk(READ, "ing-api-scope", "FILE_DAT", List.of(protein("Q30001"))),
                 HttpStatus.FORBIDDEN, "Access Denied");
         assertThat(ingestions.existsById("ing-api-scope")).isFalse();
+        assertError(complete(READ, "ing-api-scope"), HttpStatus.FORBIDDEN, "Access Denied");
     }
 
     // ── chunk ingestion ───────────────────────────────────────────────────────
@@ -173,6 +178,87 @@ class InternalCatalogApiTest {
 
         assertThat(result).isNotNull();
         assertThat(result.rejectedItems()).containsExactly(new RejectedItem(0, null, "Entry is null"));
+    }
+
+    // ── completion ────────────────────────────────────────────────────────────
+
+    @Test
+    void completionEndsTheIngestionWithOneEvent() {
+        okChunk("ing-api-11", protein("Q30091"), protein("NOT-AN-ACCESSION"));
+        okChunk("ing-api-11", protein("Q30091"), protein("Q30092"));
+
+        var completion = okCompletion("ing-api-11");
+
+        assertThat(completion.completedAt()).isNotNull();
+        assertThat(completion).isEqualTo(new IngestionCompletion("ing-api-11", "FILE_DAT", 2, 0, 1, 0, 1,
+                completion.completedAt()));
+        var ledger = ingestions.findById("ing-api-11").orElseThrow();
+        assertThat(ledger.getStatus()).isEqualTo("COMPLETED");
+        assertThat(ledger.getCompletedAt()).isEqualTo(completion.completedAt());
+
+        assertThat(okCompletion("ing-api-11")).as("repeated call").isEqualTo(completion);
+
+        // Fails when there is more than one row
+        var event = jdbcTemplate.queryForMap("""
+                SELECT aggregate_type, aggregate_version, event_type, topic, message_key, published_at,
+                       correlation_id = payload->>'correlationId' AS same_correlation_id,
+                       payload->>'eventType' AS envelope_type, payload->>'occurredAt' AS occurred_at,
+                       jsonb_exists(payload, 'aggregateVersion') AS has_version,
+                       payload->'actor'->>'identity' AS actor, payload->'payload'->>'ingestionId' AS ingestion_id,
+                       payload->'payload'->>'sourceType' AS source_type, payload->'payload'->>'created' AS created,
+                       payload->'payload'->>'unchanged' AS unchanged, payload->'payload'->>'rejected' AS rejected,
+                       payload->'payload'->>'completedAt' AS completed_at
+                FROM catalog_outbox WHERE aggregate_id = 'ing-api-11'""");
+        assertThat(event).containsEntry("aggregate_type", "PROTEIN_INGESTION")
+                .containsEntry("aggregate_version", null)
+                .containsEntry("event_type", "INGESTION_COMPLETED")
+                .containsEntry("topic", "catalog.protein-ingestion.completed.v1")
+                .containsEntry("message_key", "ing-api-11")
+                .containsEntry("published_at", null)
+                .containsEntry("same_correlation_id", true)
+                .containsEntry("envelope_type", "INGESTION_COMPLETED")
+                .containsEntry("occurred_at", completion.completedAt().toString())
+                .containsEntry("has_version", false)
+                .containsEntry("actor", "admin-1")
+                .containsEntry("ingestion_id", "ing-api-11")
+                .containsEntry("source_type", "FILE_DAT")
+                .containsEntry("created", "2")
+                .containsEntry("unchanged", "1")
+                .containsEntry("rejected", "1")
+                .containsEntry("completed_at", completion.completedAt().toString());
+    }
+
+    @Test
+    void everyCompletionCallClearsTheLocalCatalogCachesOnly() {
+        okChunk("ing-api-12", protein("Q30101"));
+
+        for (var call : List.of("first", "repeated")) {
+            var names = List.of("geneList", "geneSearch", "geneDetail", "geneList-kb", "savedFilters");
+            names.forEach(name -> caches.getCache(name).put("key", "old"));
+
+            okCompletion("ing-api-12");
+
+            assertThat(names).as(call).filteredOn(name -> caches.getCache(name).get("key") != null)
+                    .containsExactly("geneList-kb", "savedFilters");
+        }
+    }
+
+    @Test
+    void completedIngestionTakesNoMoreChunks() {
+        okChunk("ing-api-13", protein("Q30111"));
+        var completion = okCompletion("ing-api-13");
+
+        assertError(postChunk(WRITE, "ing-api-13", "FILE_DAT", List.of(protein("Q30112"))), HttpStatus.CONFLICT,
+                "Ingestion is already completed: ing-api-13");
+
+        get(READ, "Q30112").expectStatus().isNotFound();
+        assertThat(okCompletion("ing-api-13")).isEqualTo(completion);
+    }
+
+    @Test
+    void completionOfAnUnknownIngestionIsNotFound() {
+        assertError(complete(WRITE, "ing-api-unknown"), HttpStatus.NOT_FOUND, "Ingestion not found: ing-api-unknown");
+        complete(WRITE, "x".repeat(101)).expectStatus().isBadRequest();
     }
 
     // ── request errors ────────────────────────────────────────────────────────
@@ -301,6 +387,18 @@ class InternalCatalogApiTest {
         return restClient.post().uri(CHUNK, ingestionId, sourceType)
                 .header(HttpHeaders.AUTHORIZATION, serviceToken(scope, "admin-1"))
                 .contentType(MediaType.APPLICATION_JSON).body(body).exchange();
+    }
+
+    private RestTestClient.ResponseSpec complete(String scope, String ingestionId) {
+        return restClient.post().uri(COMPLETION, ingestionId)
+                .header(HttpHeaders.AUTHORIZATION, serviceToken(scope, "admin-1")).exchange();
+    }
+
+    private IngestionCompletion okCompletion(String ingestionId) {
+        var completion = complete(WRITE, ingestionId).expectStatus().isOk()
+                .expectBody(IngestionCompletion.class).returnResult().getResponseBody();
+        assertThat(completion).isNotNull();
+        return completion;
     }
 
     private RestTestClient.ResponseSpec post(String scope, String uri, Object body) {

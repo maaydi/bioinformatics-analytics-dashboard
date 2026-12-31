@@ -41,7 +41,7 @@ class InternalSecurityChainTest {
 
     private static final String JWT_SECRET = "test-secret-key-at-least-32-characters-long";
     private static final String ISSUER = "bioinformatics-auth";
-    private static final String INGESTION_PATH = "/internal/v1/protein-ingestions/{ingestionId}/completion";
+    private static final String INGESTION_PATH = "/internal/v1/protein-ingestions/{ingestionId}/test";
 
     @Autowired
     RestTestClient restClient;
@@ -63,7 +63,7 @@ class InternalSecurityChainTest {
             return ResponseEntity.ok("read-ok");
         }
 
-        // Task 4.9 adds the real completion endpoint. InternalCatalogApiTest covers the entries endpoint.
+        // InternalCatalogApiTest covers the real endpoints below this path.
         @PostMapping(INGESTION_PATH)
         public ResponseEntity<String> write() {
             return ResponseEntity.ok("write-ok");

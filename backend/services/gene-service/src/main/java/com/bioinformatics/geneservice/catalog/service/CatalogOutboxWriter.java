@@ -3,6 +3,7 @@ package com.bioinformatics.geneservice.catalog.service;
 import com.bioinformatics.gene.model.v1.event.CatalogActor;
 import com.bioinformatics.gene.model.v1.event.CatalogEvent;
 import com.bioinformatics.gene.model.v1.event.CatalogTopics;
+import com.bioinformatics.gene.model.v1.event.ProteinIngestionCompletedPayload;
 import com.bioinformatics.geneservice.catalog.entity.ProteinEntry;
 import com.bioinformatics.geneservice.catalog.entity.ProteinEntryChangedPayloadFactory;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -26,10 +27,10 @@ import java.util.UUID;
 import static com.bioinformatics.shared.models.db.DbSchema.GENES_SCHEMA;
 
 /**
- * Writes {@code catalog_outbox} rows for entry-change events in a single JDBC
- * batch, inside the caller's transaction (ARCH-002 §3.2, §3.4, task 4.5).
+ * Writes {@code catalog_outbox} rows inside the caller's transaction (ARCH-002 §3.2, §3.4, tasks 4.5 and 4.9):
+ * entry-change events in a single JDBC batch, and one event at the end of an ingestion.
  *
- * <p>One row per material change ({@code CREATED} / {@code UPDATED}); no-op
+ * <p>Entry changes: one row per material change ({@code CREATED} / {@code UPDATED}); no-op
  * outcomes ({@code UNCHANGED} / {@code STALE}) produce no row. The payload is
  * the §3.4 envelope: a post-merge state snapshot of analytics-relevant fields
  * (no raw sequence), {@code aggregateVersion} = the entry's new
@@ -45,8 +46,12 @@ public class CatalogOutboxWriter {
     public static final String EVENT_CREATED = "CREATED";
     /** Event type for a materially changed existing entry. */
     public static final String EVENT_UPDATED = "UPDATED";
+    /** Event type for the end of an ingestion. */
+    public static final String EVENT_INGESTION_COMPLETED = "INGESTION_COMPLETED";
     /** Aggregate type recorded for entry-change events. */
     public static final String AGGREGATE_TYPE_PROTEIN_ENTRY = "PROTEIN_ENTRY";
+    /** Aggregate type recorded for the end of an ingestion. */
+    public static final String AGGREGATE_TYPE_PROTEIN_INGESTION = "PROTEIN_INGESTION";
     /** Envelope schema version for catalog events. */
     public static final int SCHEMA_VERSION = 1;
 
@@ -119,13 +124,25 @@ public class CatalogOutboxWriter {
         return updated.length;
     }
 
+    /**
+     * Writes the event that ends an ingestion. It has no {@code aggregateVersion}, because there is only one.
+     */
+    public void writeIngestionCompleted(ProteinIngestionCompletedPayload payload, String correlationId,
+                                        CatalogActor actor) {
+        var ingestionId = payload.ingestionId();
+        var event = new CatalogEvent<>(UUID.randomUUID(), EVENT_INGESTION_COMPLETED, SCHEMA_VERSION,
+                payload.completedAt(), null, correlationId, actor, payload);
+        jdbcTemplate.update(INSERT_SQL, AGGREGATE_TYPE_PROTEIN_INGESTION, ingestionId, null,
+                EVENT_INGESTION_COMPLETED, CatalogTopics.PROTEIN_INGESTION_COMPLETED, ingestionId,
+                serialize(ingestionId, event), correlationId, payload.completedAt().atOffset(ZoneOffset.UTC));
+    }
 
-    private String serialize(String accession, CatalogEvent<?> event) {
+    private String serialize(String aggregateId, CatalogEvent<?> event) {
         try {
             return objectMapper.writeValueAsString(event);
         } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Failed to serialize catalog event for accession "
-                    + accession, e);
+            throw new IllegalStateException("Failed to serialize catalog event for "
+                    + aggregateId, e);
         }
     }
 }

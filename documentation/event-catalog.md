@@ -36,11 +36,11 @@ Publishing is asynchronous and best effort, so events can be lost if Kafka is do
 | Topic | Purpose | Partitions | Kept | State |
 |---|---|---|---|---|
 | `catalog.protein-entry.changed.v1` | One event per changed protein, keyed by accession | 6 | Last event per protein (`compact`) | Published for proteins written through the internal ingestion API, which no service calls yet |
-| `catalog.protein-ingestion.completed.v1` | End of an ingestion; will replace `protein.events.imported` | 3 | 7 days | Not written yet |
+| `catalog.protein-ingestion.completed.v1` | End of an ingestion with its counters, keyed by ingestion ID; will replace `protein.events.imported` | 3 | 7 days | Published once per ingestion, by the completion call of the same API |
 
 The setup scripts do not change a topic that already exists. If Kafka created one of these topics by itself, it has one partition and no compaction: delete it and run the script again.
 
-The payloads are defined in the [contracts](../backend/libs/gene-model-lib/src/main/java/com/bioinformatics/gene/model/v1/event/). Gene-service saves each event in its outbox table, in the same transaction as the protein. The [relay](services/gene-service.md#outbox-relay) then sends it to Kafka.
+The payloads are defined in the [contracts](../backend/libs/gene-model-lib/src/main/java/com/bioinformatics/gene/model/v1/event/). Gene-service saves each event in its outbox table, in the same transaction as the change. The [relay](services/gene-service.md#outbox-relay) then sends it to Kafka.
 
 - **Duplicates:** an event can arrive twice, with the same `eventId`.
 - **Order:** the events of one protein arrive in the order of their revision. If the relay gives up on an event, it is missing, and the next one contains the full state.

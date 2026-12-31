@@ -75,6 +75,8 @@ class ProteinIngestionServiceTest {
                 outboxWriter,
                 jdbcTemplate);
         lenient().when(proteinEntryRepository.findByAccessionInForUpdate(anyList())).thenReturn(List.of());
+        lenient().when(proteinIngestionRepository.addCounts(any(), anyInt(), anyInt(), anyInt(), anyInt(), anyInt()))
+                .thenReturn(1);
     }
 
     // ── helpers ───────────────────────────────────────────────────────────────

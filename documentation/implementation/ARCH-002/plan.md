@@ -696,7 +696,25 @@ and golden files still match (AC-13, AC-14).
   Verified on 2026-12-31: both scripts were run twice against temporary Kafka 7.6.0 brokers. Both give the
   partitions and policies of §3.4, and the second run changes nothing. The full Compose stack and the Kubernetes job
   itself were not started. No automated test covers the scripts.
-- [ ] 4.9 Completion endpoint: idempotent; evicts **gene-service's own** cache names (CACHE-001) after commit (C10).
+- [x] 4.9 Completion endpoint: idempotent; evicts **gene-service's own** cache names (CACHE-001) after commit (C10).
+  Details:
+  - `ProteinIngestionCompletionService` locks the ledger row and saves the status, the completion time and one
+    `INGESTION_COMPLETED` outbox row in one transaction. A repeated or parallel call returns the same result and
+    writes no second event.
+  - After the commit, `CatalogCacheEvictor` clears `geneList`, `geneSearch` and `geneDetail`. The `*-kb` caches hold
+    UniProt results and are kept. `CatalogCacheEvictionConsumer` uses the same class and stays for the legacy writer.
+  - When Redis fails, the answer is `503`, although the ingestion is completed. Every call clears the caches, so the
+    caller must retry this call too, as in task 5.3.
+  - A chunk for a completed ingestion is a `409` and is rolled back. Otherwise its changes would be missing in the
+    counters of the event, and nothing would refresh the analytics or the caches.
+  - An ingestion without any chunk is unknown to gene-service, so its completion is a `404`. Task 5.6 must not send the
+    call when the job sent no chunk.
+
+  Verified on 2026-12-31: gene-service passes (472 tests, 11 of them new), as do the other backend modules, except for
+  one import-service test that is not stable: `listImportJobs_resultsOrderedByCreatedAtDescending` failed in 2 of 3
+  runs. `ImportJob.onCreate` replaces the creation times that the test sets, so both jobs can get the same time. This
+  task does not change import-service. No test sends the completion event through the relay to a real broker. Coverage
+  was not measured.
 - [ ] 4.10 Statistics API (D3): compute all required aggregate results in a consistent local-catalog read transaction,
   reuse `GeneSpecification`, support unfiltered refresh and filtered/compare criteria, include generation metadata.
   No remote UniProt dispatch, protein snapshot backfill or republish endpoint.
@@ -724,8 +742,9 @@ and golden files still match (AC-13, AC-14).
   FAILED; restart resumes from the last committed chunk (idempotent merge, §3.2).
 - [ ] 5.5 Rewrite `ImportUniprotSkipListener` / `ImportProgressChunkListener` on `ParsedProtein`; progress includes
   `created / updated / unchanged / stale`.
-- [ ] 5.6 End of job: `POST …/completion`; gene-service publishes the new completion marker through its outbox.
-  Keep the legacy refresh notification during P6 shadow mode (Q7); remove `PostImportCacheEvictionListener` (C10).
+- [ ] 5.6 End of job: `POST …/completion`, unless no chunk was sent (4.9); gene-service publishes the new completion
+  marker through its outbox. Keep the legacy refresh notification during P6 shadow mode (Q7); remove
+  `PostImportCacheEvictionListener` (C10).
 - [ ] 5.7 Feign timeouts sized for the largest chunk; compression only when the §3.3 decompression filter is in place
   and measured.
 - [ ] 5.8 `docker-compose.yml`: remove `import-service.depends_on.backend` (C9); import-service no longer validates

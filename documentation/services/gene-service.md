@@ -19,8 +19,19 @@ An unknown value returns `400`. A new search field needs support in both provide
 
 - **Feature types:** both providers accept catalog codes (`MOD_RES`) and names of the UniProt search page (`Modified residue [FT]`), so a saved filter works in both. The local one translates them with [FeatureTypeCodes](../../backend/libs/common-starter/src/main/java/com/bioinformatics/common/uniprot/FeatureTypeCodes.java).
 - **Autocomplete:** one class per field and provider. Returns up to 10 values.
-- **Caching:** list, search, and detail results stay in Redis for 6 hours (`geneList`, `geneSearch`, `geneDetail`, and the `*-kb` variants). After an import, [CatalogCacheEvictionConsumer](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/service/CatalogCacheEvictionConsumer.java) receives `protein.events.imported` and clears the first three. The `*-kb` caches hold UniProt results and are kept.
-- **Internal API:** saved-filter lookup for import, row count for export. Also chunk ingestion, single entry, and search for ARCH-002, which no service calls yet. These reads always use the local catalog and skip the cache. See [service-to-service calls](../architecture/security.md#service-to-service-calls).
+- **Caching:** list, search, and detail results stay in Redis for 6 hours (`geneList`, `geneSearch`, `geneDetail`, and the `*-kb` variants). After an import, [CatalogCacheEvictionConsumer](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/service/CatalogCacheEvictionConsumer.java) receives `protein.events.imported` and clears the first three. The completion call of the internal ingestion API clears the same ones. The `*-kb` caches hold UniProt results and are kept.
+- **Internal API:** saved-filter lookup for import, row count for export. Also chunk ingestion with its [completion call](#completing-an-ingestion), single entry, and search for ARCH-002, which no service calls yet. These reads always use the local catalog and skip the cache. See [service-to-service calls](../architecture/security.md#service-to-service-calls).
+
+## Completing an ingestion
+
+After the last chunk, the caller sends `POST /internal/v1/protein-ingestions/{ingestionId}/completion`. [ProteinIngestionCompletionService](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/service/ProteinIngestionCompletionService.java) saves the status and the completion event together, then clears the catalog caches.
+
+| Situation | Result |
+|---|---|
+| The call is repeated | `200` with the same counters and time. No second event, but the caches are cleared again |
+| No chunk was ever sent for this ID | `404` |
+| Redis is not available | `503`. The ingestion is completed and the event is saved. Repeat the call to clear the caches |
+| A chunk arrives after the completion | `409`, and nothing of the chunk is stored |
 
 ## Outbox relay
 

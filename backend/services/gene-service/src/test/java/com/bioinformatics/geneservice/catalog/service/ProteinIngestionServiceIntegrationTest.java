@@ -1,5 +1,6 @@
 package com.bioinformatics.geneservice.catalog.service;
 
+import com.bioinformatics.common.exception.ConflictException;
 import com.bioinformatics.gene.model.v1.*;
 import com.bioinformatics.gene.model.v1.event.CatalogActor;
 import com.bioinformatics.geneservice.catalog.repository.ProteinEntryRepository;
@@ -22,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -47,6 +49,9 @@ class ProteinIngestionServiceIntegrationTest {
 
     @Autowired
     private ProteinIngestionService ingestionService;
+
+    @Autowired
+    private ProteinIngestionCompletionService completionService;
 
     @Autowired
     private ProteinEntryRepository entries;
@@ -414,6 +419,64 @@ class ProteinIngestionServiceIntegrationTest {
         assertThat(entries.findByAccession("P20141")).isEmpty();
         assertThat(eventsOf("P20141")).isEmpty();
         assertThat(ingestions.findById("ing-it-16")).isEmpty();
+    }
+
+    @Test
+    void concurrentCompletionsWriteOneEvent() throws Exception {
+        ingestionService.upsertChunk("ing-it-19", "FILE_DAT", ADMIN, List.of(protein("P20161").build()));
+        var results = new CopyOnWriteArrayList<IngestionCompletion>();
+
+        overlap(() -> results.add(completionService.complete("ing-it-19", ADMIN)),
+                () -> results.add(completionService.complete("ing-it-19", ADMIN)));
+
+        assertThat(results).hasSize(2);
+        assertThat(results.getFirst()).isEqualTo(results.getLast());
+        assertThat(completionEventsOf("ing-it-19")).isEqualTo(1);
+    }
+
+    @Test
+    void completionWaitsForARunningChunkAndCountsIt() throws Exception {
+        ingestionService.upsertChunk("ing-it-20", "FILE_DAT", ADMIN, List.of(protein("P20171").build()));
+        var results = new CopyOnWriteArrayList<IngestionCompletion>();
+
+        overlap(() -> ingestionService.upsertChunk("ing-it-20", "FILE_DAT", ADMIN, List.of(protein("P20172").build())),
+                () -> results.add(completionService.complete("ing-it-20", ADMIN)));
+
+        assertThat(results).extracting(IngestionCompletion::created).containsExactly(2L);
+    }
+
+    @Test
+    void chunkThatOverlapsTheCompletionIsRolledBack() throws Exception {
+        ingestionService.upsertChunk("ing-it-21", "FILE_DAT", ADMIN, List.of(protein("P20181").build()));
+
+        overlap(() -> completionService.complete("ing-it-21", ADMIN),
+                () -> assertThatThrownBy(() -> ingestionService.upsertChunk("ing-it-21", "FILE_DAT", ADMIN,
+                        List.of(protein("P20182").build())))
+                        .isInstanceOf(ConflictException.class));
+
+        assertThat(entries.findByAccession("P20182")).isEmpty();
+        assertThat(eventsOf("P20182")).isEmpty();
+        assertThat(ingestions.findById("ing-it-21").orElseThrow().getCreatedCount()).isEqualTo(1);
+    }
+
+    @Test
+    void rolledBackCompletionLeavesTheIngestionOpenAndWritesNoEvent() {
+        ingestionService.upsertChunk("ing-it-22", "FILE_DAT", ADMIN, List.of(protein("P20191").build()));
+
+        assertThatThrownBy(() -> transactions.executeWithoutResult(_ -> {
+            completionService.complete("ing-it-22", ADMIN);
+            throw new IllegalStateException("rollback");
+        })).hasMessage("rollback");
+
+        var ledger = ingestions.findById("ing-it-22").orElseThrow();
+        assertThat(ledger.getStatus()).isEqualTo("IN_PROGRESS");
+        assertThat(ledger.getCompletedAt()).isNull();
+        assertThat(completionEventsOf("ing-it-22")).isZero();
+    }
+
+    private int completionEventsOf(String ingestionId) {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM catalog_outbox WHERE aggregate_id = ?",
+                Integer.class, ingestionId);
     }
 
     @Test

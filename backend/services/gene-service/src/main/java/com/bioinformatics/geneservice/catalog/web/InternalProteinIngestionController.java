@@ -3,8 +3,10 @@ package com.bioinformatics.geneservice.catalog.web;
 import com.bioinformatics.common.config.security.ServiceTokenAuthenticationToken;
 import com.bioinformatics.common.exception.PayloadTooLargeException;
 import com.bioinformatics.gene.model.v1.IngestionChunkResult;
+import com.bioinformatics.gene.model.v1.IngestionCompletion;
 import com.bioinformatics.gene.model.v1.ProteinEntryUpsert;
 import com.bioinformatics.gene.model.v1.event.CatalogActor;
+import com.bioinformatics.geneservice.catalog.service.ProteinIngestionCompletionService;
 import com.bioinformatics.geneservice.catalog.service.ProteinIngestionService;
 import com.bioinformatics.geneservice.config.InternalApiProperties;
 import jakarta.validation.constraints.NotBlank;
@@ -28,6 +30,7 @@ import java.util.List;
 public class InternalProteinIngestionController {
 
     private final ProteinIngestionService ingestionService;
+    private final ProteinIngestionCompletionService completionService;
     private final InternalApiProperties limits;
 
     /**
@@ -48,6 +51,15 @@ public class InternalProteinIngestionController {
                     + limits.maxChunkSize());
         }
         return ingestionService.upsertChunk(ingestionId, sourceType, actorOf(caller), entries);
+    }
+
+    /**
+     * Ends the ingestion. The caller can repeat the call after an error or a timeout.
+     */
+    @PostMapping("/{ingestionId}/completion")
+    public IngestionCompletion completeIngestion(@PathVariable @NotBlank @Size(max = 100) String ingestionId,
+                                                 ServiceTokenAuthenticationToken caller) {
+        return completionService.complete(ingestionId, actorOf(caller));
     }
 
     private static CatalogActor actorOf(ServiceTokenAuthenticationToken caller) {

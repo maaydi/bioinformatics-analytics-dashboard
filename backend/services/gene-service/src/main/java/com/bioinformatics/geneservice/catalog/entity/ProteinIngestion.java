@@ -24,6 +24,11 @@ import static com.bioinformatics.shared.models.db.DbSchema.GENES_SCHEMA;
 @Builder
 public class ProteinIngestion {
 
+    /**
+     * {@link #status} after the completion call. The ingestion takes no more chunks.
+     */
+    public static final String STATUS_COMPLETED = "COMPLETED";
+
     @Id
     @Column(nullable = false)
     private String id;

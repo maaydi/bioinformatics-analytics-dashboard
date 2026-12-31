@@ -1,7 +1,9 @@
 package com.bioinformatics.geneservice.catalog.repository;
 
 import com.bioinformatics.geneservice.catalog.entity.ProteinIngestion;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -23,6 +25,13 @@ public interface ProteinIngestionRepository extends JpaRepository<ProteinIngesti
     boolean existsById(String id);
 
     /**
+     * Locks the ledger row, so that only one of several completion calls at the same time does the work.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM ProteinIngestion i WHERE i.id = :id")
+    Optional<ProteinIngestion> findByIdForUpdate(@Param("id") String id);
+
+    /**
      * Adds the ledger row unless it exists, so that two first chunks at the same time are safe.
      */
     @Modifying
@@ -34,6 +43,9 @@ public interface ProteinIngestionRepository extends JpaRepository<ProteinIngesti
 
     /**
      * Adds to the counters in the database, so that chunks at the same time do not overwrite each other.
+     * A completed ingestion is not changed, because its counters are already in the completion event.
+     *
+     * @return 1, or 0 if the ingestion is completed
      */
     @Modifying
     @Query("""
@@ -43,8 +55,8 @@ public interface ProteinIngestionRepository extends JpaRepository<ProteinIngesti
                 i.unchangedCount = i.unchangedCount + :unchanged,
                 i.staleCount = i.staleCount + :stale,
                 i.rejectedCount = i.rejectedCount + :rejected
-            WHERE i.id = :id
+            WHERE i.id = :id AND i.status <> 'COMPLETED'
             """)
-    void addCounts(@Param("id") String id, @Param("created") int created, @Param("updated") int updated,
-                   @Param("unchanged") int unchanged, @Param("stale") int stale, @Param("rejected") int rejected);
+    int addCounts(@Param("id") String id, @Param("created") int created, @Param("updated") int updated,
+                  @Param("unchanged") int unchanged, @Param("stale") int stale, @Param("rejected") int rejected);
 }
