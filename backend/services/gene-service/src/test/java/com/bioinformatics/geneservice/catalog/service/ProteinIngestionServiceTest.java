@@ -5,6 +5,7 @@ import com.bioinformatics.gene.model.v1.event.CatalogActor;
 import com.bioinformatics.geneservice.catalog.entity.ProteinEntry;
 import com.bioinformatics.geneservice.catalog.repository.*;
 import jakarta.validation.Validation;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -59,6 +61,7 @@ class ProteinIngestionServiceTest {
     private static final CatalogActor ADMIN = new CatalogActor("42", "USER", "import-service");
 
     private ProteinIngestionService service;
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
 
     @BeforeEach
     void setUp() {
@@ -73,7 +76,8 @@ class ProteinIngestionServiceTest {
                 proteinPublicationRepository,
                 proteinIngestionRepository,
                 outboxWriter,
-                jdbcTemplate);
+                jdbcTemplate,
+                new CatalogMetrics(meters));
         lenient().when(proteinEntryRepository.findByAccessionInForUpdate(anyList())).thenReturn(List.of());
         lenient().when(proteinIngestionRepository.addCounts(any(), anyInt(), anyInt(), anyInt(), anyInt(), anyInt()))
                 .thenReturn(1);
@@ -160,6 +164,10 @@ class ProteinIngestionServiceTest {
             assertThat(updated.getLastIngestionId()).isEqualTo("ing-1");
             assertThat(stale.getEntryName()).isEqualTo("P10003");
             verify(proteinIngestionRepository).addCounts("ing-1", 1, 1, 1, 1, 0);
+            assertThat(meters.get(CatalogMetrics.MERGED).tag("source_type", "FILE_DAT").counters())
+                    .extracting(counter -> counter.getId().getTag("outcome"), counter -> counter.count())
+                    .containsExactlyInAnyOrder(tuple("created", 1.0), tuple("updated", 1.0), tuple("unchanged", 1.0),
+                            tuple("stale", 1.0), tuple("rejected", 0.0));
         }
 
         @Test

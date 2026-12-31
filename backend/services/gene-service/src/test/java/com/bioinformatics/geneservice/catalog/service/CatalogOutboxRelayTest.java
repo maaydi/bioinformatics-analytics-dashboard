@@ -4,6 +4,7 @@ import com.bioinformatics.geneservice.catalog.entity.CatalogOutbox;
 import com.bioinformatics.geneservice.catalog.repository.CatalogOutboxRepository;
 import com.bioinformatics.geneservice.catalog.service.CatalogEventPublisher.Delivery;
 import com.bioinformatics.geneservice.config.CatalogOutboxProperties;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.apache.kafka.common.errors.RecordTooLargeException;
 import org.apache.kafka.common.errors.TimeoutException;
 import org.apache.kafka.common.errors.TopicAuthorizationException;
@@ -19,6 +20,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -47,6 +49,7 @@ class CatalogOutboxRelayTest {
 
     private final CatalogOutboxRepository outbox = mock();
     private final CatalogEventPublisher publisher = mock();
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private CatalogOutboxRelay relay;
 
     @BeforeEach
@@ -55,7 +58,8 @@ class CatalogOutboxRelayTest {
                 Duration.ofSeconds(1), MAX_ATTEMPTS, INITIAL_BACKOFF, Duration.ofMinutes(1));
         relay = new CatalogOutboxRelay(outbox, publisher,
                 new TransactionTemplate(mock(PlatformTransactionManager.class)),
-                new CatalogOutboxProperties(settings, Duration.ofDays(7), Duration.ofHours(1)));
+                new CatalogOutboxProperties(settings, Duration.ofDays(7), Duration.ofHours(1), Duration.ofSeconds(15)),
+                new CatalogMetrics(meters));
     }
 
     @Test
@@ -70,6 +74,10 @@ class CatalogOutboxRelayTest {
         verify(outbox).markPublished(eq(List.of(3L, 4L)), any());
         verify(outbox).markPublished(eq(List.of(5L)), any());
         verify(outbox, times(3)).lockNextBatch(any(), eq(BATCH_SIZE));
+        assertThat(meters.get(CatalogMetrics.PUBLISHED).tag("topic", "catalog.test").counter().count()).isEqualTo(5);
+        var delay = meters.get(CatalogMetrics.PUBLISH_DELAY).tag("topic", "catalog.test").timer();
+        assertThat(delay.count()).isEqualTo(5);
+        assertThat(delay.max(TimeUnit.SECONDS)).isBetween(2.0, 3.0);
     }
 
     @Test
@@ -100,6 +108,9 @@ class CatalogOutboxRelayTest {
         verify(outbox).markPublished(eq(List.of(2L)), any());
         // The relay itself did not stop
         verify(outbox, times(2)).lockNextBatch(any(), anyInt());
+        assertThat(failures("retry")).isEqualTo(1);
+        assertThat(failures("poison")).isZero();
+        assertThat(meters.get(CatalogMetrics.RELAY_PAUSES).counter().count()).isZero();
     }
 
     @Test
@@ -113,6 +124,8 @@ class CatalogOutboxRelayTest {
 
         verify(outbox).markFailed(eq(1L), eq(MAX_ATTEMPTS), contains("too large"), any());
         verify(outbox, never()).scheduleRetry(anyLong(), anyInt(), anyString(), any());
+        assertThat(failures("poison")).isEqualTo(1);
+        assertThat(failures("retry")).isZero();
     }
 
     static Stream<Exception> brokerFailures() {
@@ -139,6 +152,8 @@ class CatalogOutboxRelayTest {
         Thread.sleep(INITIAL_BACKOFF.plusMillis(50));
         relay.relayPending();
         verify(outbox, times(2)).lockNextBatch(any(), anyInt());
+        assertThat(meters.get(CatalogMetrics.RELAY_PAUSES).counter().count()).isEqualTo(1);
+        assertThat(failures("retry") + failures("poison")).as("not the fault of the row").isZero();
     }
 
     @Test
@@ -149,6 +164,7 @@ class CatalogOutboxRelayTest {
         relay.relayPending();
 
         verify(outbox, times(1)).lockNextBatch(any(), anyInt());
+        assertThat(meters.get(CatalogMetrics.RELAY_PAUSES).counter().count()).isEqualTo(1);
     }
 
     @SafeVarargs
@@ -156,8 +172,14 @@ class CatalogOutboxRelayTest {
         when(outbox.lockNextBatch(any(), anyInt())).thenReturn(first, others);
     }
 
+    private double failures(String outcome) {
+        return meters.find(CatalogMetrics.PUBLISH_FAILURES).tag("outcome", outcome).counters().stream()
+                .mapToDouble(counter -> counter.count()).sum();
+    }
+
+    /** Written 2.5 s before the test publishes it. */
     private static CatalogOutbox row(long id, int attempts) {
         return CatalogOutbox.builder().id(id).aggregateType("PROTEIN_ENTRY").aggregateId("P" + id)
-                .attempts(attempts).build();
+                .topic("catalog.test").occurredAt(Instant.now().minusMillis(2500)).attempts(attempts).build();
     }
 }

@@ -7,6 +7,7 @@ import com.bioinformatics.geneservice.catalog.repository.ProteinEntryRepository;
 import com.bioinformatics.geneservice.catalog.repository.ProteinIngestionRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.Test;
@@ -67,6 +68,9 @@ class ProteinIngestionServiceIntegrationTest {
 
     @Autowired
     private EntityManagerFactory entityManagerFactory;
+
+    @Autowired
+    private MeterRegistry meters;
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final CatalogActor ADMIN = new CatalogActor("42", "USER", "import-service");
@@ -472,6 +476,29 @@ class ProteinIngestionServiceIntegrationTest {
         assertThat(ledger.getStatus()).isEqualTo("IN_PROGRESS");
         assertThat(ledger.getCompletedAt()).isNull();
         assertThat(completionEventsOf("ing-it-22")).isZero();
+    }
+
+    @Test
+    void mergeCountersCountCommittedChunksOnly() {
+        var created = merged("created");
+        var unchanged = merged("unchanged");
+
+        ingestionService.upsertChunk("ing-it-23", "UNIPROT_API", ADMIN, List.of(protein("P20201").build()));
+        assertThatThrownBy(() -> transactions.executeWithoutResult(_ -> {
+            ingestionService.upsertChunk("ing-it-23", "UNIPROT_API", ADMIN, List.of(protein("P20202").build()));
+            throw new IllegalStateException("rollback");
+        })).hasMessage("rollback");
+        completionService.complete("ing-it-23", ADMIN);
+        assertThatThrownBy(() -> ingestionService.upsertChunk("ing-it-23", "UNIPROT_API", ADMIN,
+                List.of(protein("P20201").build()))).isInstanceOf(ConflictException.class);
+
+        assertThat(merged("created")).isEqualTo(created + 1);
+        assertThat(merged("unchanged")).as("the chunk after the completion").isEqualTo(unchanged);
+    }
+
+    private double merged(String outcome) {
+        return meters.find(CatalogMetrics.MERGED).tags("source_type", "UNIPROT_API", "outcome", outcome).counters()
+                .stream().mapToDouble(counter -> counter.count()).sum();
     }
 
     private int completionEventsOf(String ingestionId) {

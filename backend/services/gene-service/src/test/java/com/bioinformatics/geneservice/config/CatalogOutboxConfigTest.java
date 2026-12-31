@@ -1,6 +1,7 @@
 package com.bioinformatics.geneservice.config;
 
 import com.bioinformatics.geneservice.catalog.service.CatalogOutboxCleanup;
+import com.bioinformatics.geneservice.catalog.service.CatalogOutboxMonitor;
 import com.bioinformatics.geneservice.catalog.service.CatalogOutboxRelay;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -31,6 +32,7 @@ class CatalogOutboxConfigTest {
 
     private final CatalogOutboxRelay relay = mock();
     private final CatalogOutboxCleanup cleanup = mock();
+    private final CatalogOutboxMonitor monitor = mock();
 
     @Test
     void defaultsMatchThePlan() {
@@ -38,14 +40,14 @@ class CatalogOutboxConfigTest {
                 new CatalogOutboxProperties(
                         new CatalogOutboxProperties.Relay(true, 500, Duration.ofMillis(200), Duration.ofSeconds(30),
                                 10, Duration.ofSeconds(1), Duration.ofMinutes(1)),
-                        Duration.ofDays(7), Duration.ofHours(1))));
+                        Duration.ofDays(7), Duration.ofHours(1), Duration.ofSeconds(15))));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {
             "relay.batch-size=0", "relay.batch-size=10001", "relay.max-attempts=0", "relay.poll-interval=0s",
             "relay.send-timeout=500ms", "relay.initial-backoff=0s", "relay.initial-backoff=2m", "retention=0d",
-            "cleanup-interval=0s"})
+            "cleanup-interval=0s", "metrics-interval=500ms"})
     void refusesInvalidSettings(String setting) {
         contexts.withPropertyValues("catalog.outbox." + setting)
                 .run(context -> assertThat(context).hasFailed());
@@ -59,28 +61,29 @@ class CatalogOutboxConfigTest {
     }
 
     @Test
-    void schedulesTheRelayAndTheCleanup() {
+    void schedulesTheRelayTheCleanupAndTheMonitor() {
         var tasks = schedule(true);
 
         assertThat(tasks).extracting(IntervalTask::getIntervalDuration)
-                .containsExactly(Duration.ofMillis(200), Duration.ofHours(1));
+                .containsExactly(Duration.ofMillis(200), Duration.ofHours(1), Duration.ofSeconds(15));
         tasks.forEach(task -> task.getRunnable().run());
         verify(relay).relayPending();
         verify(cleanup).deleteExpired();
+        verify(monitor).sample();
     }
 
     @Test
-    void aDisabledRelayIsNotScheduledButTheCleanupIs() {
+    void aDisabledRelayIsNotScheduledButTheCleanupAndTheMonitorAre() {
         assertThat(schedule(false)).extracting(IntervalTask::getIntervalDuration)
-                .containsExactly(Duration.ofHours(1));
+                .containsExactly(Duration.ofHours(1), Duration.ofSeconds(15));
     }
 
     private List<IntervalTask> schedule(boolean relayEnabled) {
         var settings = new CatalogOutboxProperties.Relay(relayEnabled, 500, Duration.ofMillis(200),
                 Duration.ofSeconds(30), 10, Duration.ofSeconds(1), Duration.ofMinutes(1));
         var registrar = new ScheduledTaskRegistrar();
-        new CatalogOutboxConfig(new CatalogOutboxProperties(settings, Duration.ofDays(7), Duration.ofHours(1)),
-                relay, cleanup).configureTasks(registrar);
+        new CatalogOutboxConfig(new CatalogOutboxProperties(settings, Duration.ofDays(7), Duration.ofHours(1),
+                Duration.ofSeconds(15)), relay, cleanup, monitor).configureTasks(registrar);
         return registrar.getFixedDelayTaskList();
     }
 

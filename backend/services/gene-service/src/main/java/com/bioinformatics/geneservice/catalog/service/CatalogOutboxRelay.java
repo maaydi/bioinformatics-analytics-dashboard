@@ -10,6 +10,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Publishes the outbox rows to Kafka (ARCH-002 D4, task 4.7).
@@ -25,6 +26,9 @@ import java.util.ArrayList;
  *   <li>Kafka or the database is unavailable: the whole relay waits. This does not count as an attempt, otherwise an
  *       outage of a few minutes would flag good rows.</li>
  * </ul>
+ *
+ * <p>{@link CatalogMetrics} counts a batch when it commits, so that a batch that is rolled back and sent again is
+ * counted once.
  */
 @Component
 @RequiredArgsConstructor
@@ -35,6 +39,7 @@ public class CatalogOutboxRelay {
     private final CatalogEventPublisher publisher;
     private final TransactionTemplate transactions;
     private final CatalogOutboxProperties properties;
+    private final CatalogMetrics metrics;
 
     // The scheduler never runs two polls at the same time, but it can use another thread for the next one.
     private volatile Instant pausedUntil = Instant.MIN;
@@ -67,28 +72,42 @@ public class CatalogOutboxRelay {
         var batchSize = properties.relay().batchSize();
         var events = outbox.lockNextBatch(Instant.now(), batchSize);
         if (events.isEmpty()) {
-            return new Batch(false, null);
+            return new Batch(false, null, List.of(), null, List.of(), List.of());
         }
 
-        var published = new ArrayList<Long>(events.size());
+        var published = new ArrayList<CatalogOutbox>(events.size());
+        var retried = new ArrayList<CatalogOutbox>();
+        var poisoned = new ArrayList<CatalogOutbox>();
         Exception brokerFailure = null;
         for (var delivery : publisher.publish(events)) {
             if (delivery.isPublished()) {
-                published.add(delivery.event().getId());
+                published.add(delivery.event());
             } else if (delivery.isBrokerFailure()) {
                 brokerFailure = delivery.error();
             } else {
-                recordFailure(delivery.event(), delivery.error());
+                (handleFailure(delivery.event(), delivery.error()) ? poisoned : retried).add(delivery.event());
             }
         }
+        var publishedAt = Instant.now();
         if (!published.isEmpty()) {
-            outbox.markPublished(published, Instant.now());
+            outbox.markPublished(published.stream().map(CatalogOutbox::getId).toList(), publishedAt);
         }
         log.debug("[OUTBOX] Published {} of {} row(s)", published.size(), events.size());
-        return new Batch(events.size() == batchSize, brokerFailure);
+        var batch = new Batch(events.size() == batchSize, brokerFailure, published, publishedAt, retried, poisoned);
+        CatalogMetrics.afterCommit(() -> record(batch));
+        return batch;
     }
 
-    private void recordFailure(CatalogOutbox event, Exception error) {
+    private void record(Batch batch) {
+        batch.published().forEach(event -> metrics.recordPublished(event, batch.publishedAt()));
+        batch.retried().forEach(event -> metrics.recordPublishFailure(event, false));
+        batch.poisoned().forEach(event -> metrics.recordPublishFailure(event, true));
+    }
+
+    /**
+     * @return whether the relay gave up on the row
+     */
+    private boolean handleFailure(CatalogOutbox event, Exception error) {
         var relay = properties.relay();
         var now = Instant.now();
         var attempts = event.getAttempts() + 1;
@@ -96,11 +115,12 @@ public class CatalogOutboxRelay {
             outbox.markFailed(event.getId(), attempts, error.toString(), now);
             log.error("[OUTBOX] Gave up on row {} ({} {}) after {} attempt(s)",
                     event.getId(), event.getAggregateType(), event.getAggregateId(), attempts, error);
-        } else {
-            outbox.scheduleRetry(event.getId(), attempts, error.toString(), now.plus(relay.backoffAfter(attempts)));
-            log.warn("[OUTBOX] Attempt {} failed for row {} ({} {}): {}",
-                    attempts, event.getId(), event.getAggregateType(), event.getAggregateId(), error.toString());
+            return true;
         }
+        outbox.scheduleRetry(event.getId(), attempts, error.toString(), now.plus(relay.backoffAfter(attempts)));
+        log.warn("[OUTBOX] Attempt {} failed for row {} ({} {}): {}",
+                attempts, event.getId(), event.getAggregateType(), event.getAggregateId(), error.toString());
+        return false;
     }
 
     private void pause(Exception cause) {
@@ -108,6 +128,7 @@ public class CatalogOutboxRelay {
         var wait = properties.relay().backoffAfter(failures);
         outages = failures;
         pausedUntil = Instant.now().plus(wait);
+        metrics.recordRelayPause();
         log.warn("[OUTBOX] Relay waits {} after {} failure(s) in a row: {}", wait, failures, cause.toString());
     }
 
@@ -121,7 +142,12 @@ public class CatalogOutboxRelay {
     /**
      * @param isFull        whether more rows are probably waiting
      * @param brokerFailure why Kafka did not take rows of this batch, or {@code null}
+     * @param published     rows acknowledged by Kafka
+     * @param publishedAt   when they were marked as published
+     * @param retried       rows refused by Kafka that will be tried again
+     * @param poisoned      rows refused by Kafka that the relay gave up on
      */
-    private record Batch(boolean isFull, Exception brokerFailure) {
+    private record Batch(boolean isFull, Exception brokerFailure, List<CatalogOutbox> published, Instant publishedAt,
+                         List<CatalogOutbox> retried, List<CatalogOutbox> poisoned) {
     }
 }

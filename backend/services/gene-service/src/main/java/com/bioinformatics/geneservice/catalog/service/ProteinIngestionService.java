@@ -71,6 +71,7 @@ public class ProteinIngestionService {
     private final ProteinIngestionRepository proteinIngestionRepository;
     private final CatalogOutboxWriter outboxWriter;
     private final JdbcTemplate jdbcTemplate;
+    private final CatalogMetrics metrics;
 
     /**
      * Merges one chunk of upserts into the catalog in a single transaction.
@@ -120,11 +121,18 @@ public class ProteinIngestionService {
             throw new ConflictException("Ingestion is already completed: " + ingestionId);
         }
 
+        countAfterCommit(sourceType, outcome);
         log.debug("Chunk complete: ingestionId={} sourceType={} created={} updated={} "
                         + "unchanged={} stale={} rejected={}",
                 ingestionId, sourceType, outcome.createdCount, outcome.updatedCount,
                 outcome.unchangedCount, outcome.staleCount, outcome.rejected.size());
         return outcome.toResult();
+    }
+
+    /** A chunk that is rolled back is not counted; its retry is. */
+    private void countAfterCommit(String sourceType, ChunkOutcome outcome) {
+        CatalogMetrics.afterCommit(() -> metrics.recordMerge(sourceType, outcome.createdCount, outcome.updatedCount,
+                outcome.unchangedCount, outcome.staleCount, outcome.rejected.size()));
     }
 
     // ── validation ────────────────────────────────────────────────────────────

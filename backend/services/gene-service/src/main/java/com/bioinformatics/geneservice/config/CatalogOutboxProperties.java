@@ -16,17 +16,24 @@ import java.time.Duration;
  * @param relay           publication of the outbox rows to Kafka
  * @param retention       how long a published row is kept
  * @param cleanupInterval time between two cleanups of published rows
+ * @param metricsInterval time between two measurements of the backlog for the metrics
  */
 @Validated
 @ConfigurationProperties(prefix = "catalog.outbox")
 public record CatalogOutboxProperties(
         @DefaultValue @Valid Relay relay,
         @DefaultValue("7d") Duration retention,
-        @DefaultValue("1h") Duration cleanupInterval) {
+        @DefaultValue("1h") Duration cleanupInterval,
+        @DefaultValue("15s") Duration metricsInterval) {
 
     @AssertTrue(message = "retention and cleanup-interval must be positive")
     public boolean isCleanupValid() {
         return retention.isPositive() && cleanupInterval.isPositive();
+    }
+
+    @AssertTrue(message = "metrics-interval must be at least 1s")
+    public boolean isMetricsIntervalValid() {
+        return metricsInterval.compareTo(Duration.ofSeconds(1)) >= 0;
     }
 
     /**

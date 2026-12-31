@@ -7,6 +7,7 @@ import com.bioinformatics.geneservice.catalog.entity.CatalogOutbox;
 import com.bioinformatics.geneservice.catalog.repository.CatalogOutboxRepository;
 import com.bioinformatics.geneservice.config.CatalogOutboxProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.TopicPartition;
@@ -85,6 +86,10 @@ class CatalogOutboxRelayIntegrationTest {
     private JdbcTemplate jdbcTemplate;
     @Autowired
     private EmbeddedKafkaBroker broker;
+    @Autowired
+    private CatalogOutboxMonitor monitor;
+    @Autowired
+    private MeterRegistry meters;
 
     @BeforeEach
     void emptyOutbox() {
@@ -158,7 +163,10 @@ class CatalogOutboxRelayIntegrationTest {
                     return result;
                 });
             }
-        }, properties);
+        }, properties, new CatalogMetrics(meters));
+        var published = count(CatalogMetrics.PUBLISHED, "topic", PROTEIN_ENTRY_CHANGED);
+        var delays = meters.get(CatalogMetrics.PUBLISH_DELAY).tag("topic", PROTEIN_ENTRY_CHANGED).timers().stream()
+                .mapToLong(timer -> timer.count()).sum();
 
         crashing.relayPending();
         assertThat(outbox.countByPublishedAtIsNull()).isEqualTo(1);
@@ -166,6 +174,10 @@ class CatalogOutboxRelayIntegrationTest {
 
         assertThat(outbox.countByPublishedAtIsNull()).isZero();
         assertThat(messages("CRASH")).hasSize(2).extracting(ConsumerRecord::value).containsOnly(payload(1, 0));
+        assertThat(count(CatalogMetrics.PUBLISHED, "topic", PROTEIN_ENTRY_CHANGED)).as("counted once")
+                .isEqualTo(published + 1);
+        assertThat(meters.get(CatalogMetrics.PUBLISH_DELAY).tag("topic", PROTEIN_ENTRY_CHANGED).timer().count())
+                .isEqualTo(delays + 1);
     }
 
     @Test
@@ -204,6 +216,8 @@ class CatalogOutboxRelayIntegrationTest {
         var bad = save(PROTEIN_ENTRY_CHANGED, "POISON", 1, TOO_LARGE);
         var newer = save("POISON", 2);
         var other = save("HEALTHY", 1);
+        var retries = count(CatalogMetrics.PUBLISH_FAILURES, "outcome", "retry");
+        var poisoned = count(CatalogMetrics.PUBLISH_FAILURES, "outcome", "poison");
 
         relay.relayPending();
 
@@ -226,6 +240,12 @@ class CatalogOutboxRelayIntegrationTest {
         relay.relayPending();
         assertThat(messages("POISON")).extracting(ConsumerRecord::value).containsExactly(payload(2, 0));
         assertThat(nextIds()).isEmpty();
+        assertThat(count(CatalogMetrics.PUBLISH_FAILURES, "outcome", "retry")).isEqualTo(retries + 1);
+        assertThat(count(CatalogMetrics.PUBLISH_FAILURES, "outcome", "poison")).isEqualTo(poisoned + 1);
+
+        monitor.sample();
+        assertThat(gauge(CatalogMetrics.POISON)).isEqualTo(1);
+        assertThat(gauge(CatalogMetrics.BACKLOG)).isZero();
     }
 
     @Test
@@ -233,6 +253,7 @@ class CatalogOutboxRelayIntegrationTest {
         var completion1 = save(PROTEIN_INGESTION_COMPLETED, "ING1", 1, 0);
         var completion2 = save(PROTEIN_INGESTION_COMPLETED, "ING2", 1, 0);
         var entry = save("TOPIC", 1);
+        var pauses = meters.get(CatalogMetrics.RELAY_PAUSES).counter().count();
 
         relay.relayPending();
 
@@ -243,6 +264,38 @@ class CatalogOutboxRelayIntegrationTest {
                     assertThat(row.getFailedAt()).isNull();
                     assertThat(row.getAttempts()).isZero();
                 });
+        assertThat(meters.get(CatalogMetrics.RELAY_PAUSES).counter().count()).isEqualTo(pauses + 1);
+        assertThat(count(CatalogMetrics.PUBLISH_FAILURES, "topic", PROTEIN_INGESTION_COMPLETED)).isZero();
+    }
+
+    @Test
+    void monitorMeasuresTheRowsWaitingAndTheOldestOfThem() {
+        monitor.sample();
+        assertThat(gauge(CatalogMetrics.BACKLOG)).isZero();
+        assertThat(gauge(CatalogMetrics.OLDEST_AGE)).isZero();
+        assertThat(gauge(CatalogMetrics.POISON)).isZero();
+
+        var now = Instant.now();
+        var oldest = save("MON1", 1);
+        var retrying = save("MON2", 1);
+        retrying.setNextAttemptAt(now.plus(Duration.ofHours(1)));
+        var published = save("MON3", 1);
+        published.setPublishedAt(now);
+        var flagged = save("MON4", 1);
+        flagged.setFailedAt(now);
+        outbox.saveAll(List.of(retrying, published, flagged));
+        // The entity does not update occurred_at
+        jdbcTemplate.update("UPDATE catalog_outbox SET occurred_at = now() - interval '1 hour' WHERE id = ?",
+                oldest.getId());
+        jdbcTemplate.update("UPDATE catalog_outbox SET occurred_at = now() - interval '1 day' WHERE id IN (?, ?)",
+                published.getId(), flagged.getId());
+
+        monitor.sample();
+
+        assertThat(gauge(CatalogMetrics.BACKLOG)).isEqualTo(2);
+        assertThat(gauge(CatalogMetrics.OLDEST_AGE)).as("the published and the flagged row do not count")
+                .isBetween(3590.0, 3660.0);
+        assertThat(gauge(CatalogMetrics.POISON)).isEqualTo(1);
     }
 
     @Test
@@ -270,6 +323,14 @@ class CatalogOutboxRelayIntegrationTest {
 
         assertThat(cleanup.deleteExpired()).isEqualTo(CatalogOutboxCleanup.DELETE_BATCH_SIZE + 1);
         assertThat(outbox.count()).isZero();
+    }
+
+    private double count(String name, String tag, String value) {
+        return meters.find(name).tag(tag, value).counters().stream().mapToDouble(counter -> counter.count()).sum();
+    }
+
+    private double gauge(String name) {
+        return meters.get(name).gauge().value();
     }
 
     private CatalogOutbox save(String key, long revision) {

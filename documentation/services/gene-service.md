@@ -56,6 +56,24 @@ After the last chunk, the caller sends `POST /internal/v1/protein-ingestions/{in
 
 A row with `failed_at` is never sent or deleted automatically. `last_error` has the reason. To send it again, clear `failed_at` and set `attempts` to 0, but only if no newer event of the same protein was published: the topic keeps the last event it receives.
 
+## Catalog metrics
+
+[CatalogMetrics](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/service/CatalogMetrics.java) registers these Micrometer meters. Read one with an authenticated `GET /actuator/metrics/{name}`. No Prometheus registry is configured yet: alerts are task 9.6 of [ARCH-002](../implementation/ARCH-002/plan.md).
+
+| Name | Type | Tags | Meaning |
+|---|---|---|---|
+| `catalog.outbox.backlog` | Gauge | | Rows waiting to be published, retries included |
+| `catalog.outbox.oldest.age` | Gauge, seconds | | Age of the oldest of these rows. 0 without a backlog |
+| `catalog.outbox.poison` | Gauge | | Rows with `failed_at`, which need [someone to handle them](#outbox-relay) |
+| `catalog.outbox.published` | Counter | `topic` | Rows acknowledged by Kafka |
+| `catalog.outbox.publish.delay` | Timer | `topic` | From the event to the acknowledgement. AC-5 asks for a p95 of 5 s at most |
+| `catalog.outbox.publish.failures` | Counter | `topic`, `outcome` | Rows refused because of their content: `retry` or `poison` |
+| `catalog.outbox.relay.pauses` | Counter | | Times the relay waited because Kafka or the database was unavailable |
+| `catalog.merge.entries` | Counter | `source_type`, `outcome` | Chunk items: `created`, `updated`, `unchanged`, `stale`, `rejected` |
+
+- **Gauges:** [CatalogOutboxMonitor](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/service/CatalogOutboxMonitor.java) reads the table every `catalog.outbox.metrics-interval` (15 s), on every instance, also where the relay is disabled. Between two reads the values do not change. While the database cannot be read, they have no value (`NaN`).
+- **Counters:** they count committed work. A chunk or a relay batch that is rolled back is not counted, its retry is.
+
 ## Code map
 
 | Package | Contents |
@@ -75,6 +93,7 @@ A row with `failed_at` is never sent or deleted automatically. `last_error` has 
 | Internal catalog endpoint | [catalog/web](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/web/) | [InternalCatalogApiTest](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/catalog/web/InternalCatalogApiTest.java) |
 | Catalog statistics | [ProteinStatisticsRepository](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/repository/ProteinStatisticsRepository.java) | [ProteinStatisticsServiceIntegrationTest](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/catalog/service/ProteinStatisticsServiceIntegrationTest.java) |
 | Outbox relay | [CatalogOutboxRelay](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/service/CatalogOutboxRelay.java) | [CatalogOutboxRelayIntegrationTest](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/catalog/service/CatalogOutboxRelayIntegrationTest.java) |
+| Catalog metrics | [CatalogMetrics](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/service/CatalogMetrics.java) | [CatalogMetricsTest](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/catalog/service/CatalogMetricsTest.java), [CatalogOutboxRelayIntegrationTest](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/catalog/service/CatalogOutboxRelayIntegrationTest.java) |
 | Search criteria | [GeneSearchRequest](../../backend/libs/gene-model-lib/src/main/java/com/bioinformatics/gene/model/v1/GeneSearchRequest.java), [local specification](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/specification/GeneSpecification.java), [UniProt specification](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/providers/uniprotkb/gene/specification/GeneSpecification.java) | [PostgresGeneServiceTest](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/gene/service/PostgresGeneServiceTest.java), [PostgresGeneSearchIntegrationTest](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/gene/service/PostgresGeneSearchIntegrationTest.java) |
 | Autocomplete field | [Local suggestions](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/providers/postgres/suggest/), [UniProt suggestions](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/providers/uniprotkb/suggest/) | [Local tests](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/providers/postgres/suggest/), [UniProt tests](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/providers/uniprotkb/suggest/) |
 | Saved filters | [SavedFilterService](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/savedfilter/service/SavedFilterService.java) | [Saved-filter tests](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/savedfilter/) |

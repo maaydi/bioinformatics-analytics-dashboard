@@ -50,6 +50,7 @@ catalog:
       max-backoff: ${CATALOG_OUTBOX_RELAY_MAX_BACKOFF:1m}
     retention: ${CATALOG_OUTBOX_RETENTION:7d}
     cleanup-interval: ${CATALOG_OUTBOX_CLEANUP_INTERVAL:1h}
+    metrics-interval: ${CATALOG_OUTBOX_METRICS_INTERVAL:15s}
 
 common:
   enabled: true

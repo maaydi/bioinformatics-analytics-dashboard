@@ -212,6 +212,7 @@ catalog:
       max-backoff: 1m
     retention: 7d                   # cleanup of published rows
     cleanup-interval: 1h
+    metrics-interval: 15s           # backlog measurement for the metrics (task 4.11)
   internal-api:
     max-chunk-size: 1000
     max-request-size: 50MB          # any request body under /internal/**
@@ -737,7 +738,24 @@ and golden files still match (AC-13, AC-14).
   errors or skips. One test compares the unfiltered result with the SQL of the legacy views on the same database; one
   commits a chunk between two queries of a call, and fails when the isolation is `READ COMMITTED`. No test calls the
   endpoint through the Feign client, and nothing was measured on a large catalog. Coverage was not measured.
-- [ ] 4.11 Metrics: outbox backlog size, oldest unpublished age, publish rate / failures, merge counters.
+- [x] 4.11 Metrics: outbox backlog size, oldest unpublished age, publish rate / failures, merge counters. Details:
+  - `CatalogMetrics` registers the Micrometer meters; their list is in `services/gene-service.md`. Backlog and oldest
+    age count the rows waiting to be published, retries included. Poison rows have their own gauge, otherwise one of
+    them would make the age grow until someone handles it.
+  - `CatalogOutboxMonitor` sets the three gauges every `catalog.outbox.metrics-interval` (new, 15 s), with one query,
+    on every instance and also where the relay is disabled. A scrape does not query the database. While the database
+    cannot be read, the gauges are `NaN`, not the last value.
+  - Counters: published rows and the delay from the event to the acknowledgement per topic (the AC-5 p95, as a
+    histogram), rows refused because of their content (`retry` or `poison`), relay pauses for an unavailable broker or
+    database, and chunk items per source type and merge outcome. They count when the transaction commits, so a
+    rolled-back batch or chunk is not counted twice.
+  - No Prometheus registry is configured, and `/actuator/metrics` needs authentication on gene-service. Exporting the
+    meters and the alerts on them stays task 9.6.
+
+  Verified on 2026-12-31: the full backend suite passes (gene-service: 490 tests, 7 of them new), without failures,
+  errors or skips. The gauges are checked against rows in PostgreSQL, the counters with a real broker, including a
+  batch that is rolled back and sent again. The query time of the monitor on a large backlog was not measured.
+  Coverage was not measured.
 - [ ] 4.12 Tests: merge policy matrix (enrichment, absent fields, empty collections, staleness guard, conflicting
   values, child natural keys); idempotent re-apply; rollback ⇒ no outbox row; commit ⇒ one event, key = accession, no
   `__TypeId__`; concurrent chunks on overlapping accessions (no deadlock); relay crash / restart; provider contract
