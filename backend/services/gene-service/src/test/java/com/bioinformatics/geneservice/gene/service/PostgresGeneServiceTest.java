@@ -8,6 +8,7 @@ import com.bioinformatics.gene.model.v1.ProteinDetailDto;
 import com.bioinformatics.gene.model.v1.ProteinSummaryDto;
 import com.bioinformatics.geneservice.catalog.entity.ProteinEntry;
 import com.bioinformatics.geneservice.catalog.mapper.GeneMapper;
+import com.bioinformatics.geneservice.catalog.service.ProteinCatalogQueryService;
 import com.bioinformatics.geneservice.catalog.service.ProteinEntryService;
 import com.bioinformatics.geneservice.providers.postgres.gene.service.PostgresGeneService;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,7 +43,8 @@ class PostgresGeneServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new PostgresGeneService(proteinEntryService, mapper);
+        service = new PostgresGeneService(proteinEntryService,
+                new ProteinCatalogQueryService(proteinEntryService, mapper), mapper);
     }
 
     private GeneSearchRequest buildRequest(

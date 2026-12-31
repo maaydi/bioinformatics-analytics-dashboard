@@ -8,6 +8,13 @@ import org.springframework.data.domain.Sort;
 import java.util.*;
 
 public class SearchRequestUtils {
+
+    private static final int DEFAULT_PAGE_SIZE = 50;
+
+    /**
+     * Builds the page of a search. Every field of the request is optional. The defaults are those of
+     * {@code GET /api/genes}: page 0, size 50, ascending.
+     */
     public static Pageable getRequestPage(
             GeneSearchRequest request,
             Set<String> sortFields,
@@ -19,7 +26,8 @@ public class SearchRequestUtils {
         if (!sortFields.contains(sortField)) {
             throw new IllegalArgumentException("Invalid sort field: '" + sortField + "'. Allowed fields: " + sortFields);
         }
-        return PageRequest.of(request.page(), request.size(), sortDirection, sortField);
+        return PageRequest.of(Objects.requireNonNullElse(request.page(), 0),
+                Objects.requireNonNullElse(request.size(), DEFAULT_PAGE_SIZE), sortDirection, sortField);
     }
 
 

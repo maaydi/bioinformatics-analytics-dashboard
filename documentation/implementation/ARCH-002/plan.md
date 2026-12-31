@@ -210,6 +210,7 @@ catalog:
     retention: 7d                   # cleanup of published rows
   internal-api:
     max-chunk-size: 1000
+    max-request-size: 50MB          # any request body under /internal/**
 
 # import-service
 import:
@@ -636,8 +637,25 @@ and golden files still match (AC-13, AC-14).
 
   Verified: 57 targeted tests (13 service, 26 validator, 18 integration on Testcontainers PostgreSQL) and
   the full backend suite (gene-service: 413 tests) pass, without failures, errors or skips.
-- [ ] 4.6 Thin internal controllers per §3.3; Bean Validation per `validation-rules.md`; max chunk size; errors in the
-  platform envelope.
+- [x] 4.6 Thin internal controllers per §3.3; Bean Validation per `validation-rules.md`; max chunk size; errors in the
+  platform envelope. Details:
+  - `catalog.web` has the chunk, single-entry and search endpoints. The completion endpoint is task 4.9 and the
+    statistics endpoint is task 4.10.
+  - The actor comes from the service token: `act.sub` is the user; without it, the service is its own actor.
+  - An entry that breaks the Bean Validation rules of `ProteinEntryUpsert` is a rejected item, not a `400` for the
+    chunk. A wrong `sourceType`, an empty chunk or malformed JSON is a `400`.
+  - A chunk over `max-chunk-size` or a body over `max-request-size` is a `413`. The body limit covers `/internal/**`,
+    also for chunked transfer. No request decompression filter: Feign compression is not enabled.
+  - Reads use the local catalog without the Redis cache (`ProteinCatalogQueryService`), so they show the chunks of a
+    running import. The public API uses the same service behind its cache.
+  - The endpoints have no rate limit, because one import sends many chunks from the same address.
+  - `401` and `403` of the internal chain now have the error envelope too.
+  - Shared changes, which also affect the public APIs: malformed JSON and a missing query parameter return `400`
+    instead of `500` (two rows of GAP-19), a constraint on a controller parameter names the parameter, and a
+    PostgreSQL search without `page` or `size` uses 0 and 50 instead of failing with `500`.
+
+  Verified: the full backend suite passes on 2026-12-31 (gene-service: 428 tests, of which 16 call the new endpoints
+  over HTTP on Testcontainers PostgreSQL), without failures, errors or skips. Coverage was not measured.
 - [ ] 4.7 Outbox relay: `FOR UPDATE SKIP LOCKED` batches ordered by `id`; publish; set `published_at` after broker
   acknowledgement; bounded retries with backoff; poison rows flagged; cleanup job driven by `catalog.outbox.retention`.
   `SKIP LOCKED` makes multiple instances safe without an extra distributed lock.

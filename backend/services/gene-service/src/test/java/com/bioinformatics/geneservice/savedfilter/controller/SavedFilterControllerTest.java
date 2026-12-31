@@ -314,12 +314,13 @@ class SavedFilterControllerTest {
 
     @Test
     @DisplayName("POST /api/saved-filters - Should handle malformed JSON gracefully")
-    void createSavedFilter_withMalformedJson_returnsServerError() throws Exception {
+    void createSavedFilter_withMalformedJson_returnsBadRequest() throws Exception {
         mockMvc.perform(post("/api/saved-filters")
                         .header(HttpHeaders.AUTHORIZATION, BEARER + userJwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{invalid json}"))
-                .andExpect(status().isInternalServerError());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", is("Request body is missing or malformed")));
         verify(service, never()).create(any(SavedFilterCreateRequest.class), any(UserPrincipal.class));
     }
 

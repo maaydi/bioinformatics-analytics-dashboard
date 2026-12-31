@@ -35,13 +35,13 @@ Services return this body:
 
 | Status | Meaning |
 |---|---|
-| `400` | Validation failed, missing upload, or unknown `X-Data-Provider` |
+| `400` | Validation failed, malformed JSON, missing parameter or upload, or unknown `X-Data-Provider` |
 | `401` | Missing, invalid, or expired token. From the gateway, the body is empty |
 | `403` | Role or ownership check failed |
 | `404` | Not found, or a path the gateway does not expose (empty body) |
 | `409` | Conflict: import already running, duplicate filter name, export not finished |
 | `410` | Export pipeline was deleted |
-| `413` | Upload too large |
+| `413` | Upload too large, or an internal request over its [limits](validation-rules.md#internal-ingestion-rules) |
 | `422` | Unsupported file type, or illegal argument such as a malformed import job ID |
 | `429` | Rate limit reached |
 | `500` | Anything else, including some client mistakes ([GAP-19](known-gaps.md#gap-19)) |

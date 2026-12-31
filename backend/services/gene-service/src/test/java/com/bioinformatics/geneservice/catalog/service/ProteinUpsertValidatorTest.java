@@ -2,6 +2,7 @@ package com.bioinformatics.geneservice.catalog.service;
 
 import com.bioinformatics.gene.model.v1.*;
 import com.bioinformatics.gene.model.v1.ProteinEntryUpsert.ProteinEntryUpsertBuilder;
+import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -20,7 +21,8 @@ class ProteinUpsertValidatorTest {
 
     private static final String NUL = String.valueOf((char) 0);
 
-    private final ProteinUpsertValidator validator = new ProteinUpsertValidator();
+    private final ProteinUpsertValidator validator =
+            new ProteinUpsertValidator(Validation.buildDefaultValidatorFactory().getValidator());
 
     private static ProteinEntryUpsertBuilder protein() {
         return ProteinEntryUpsert.builder().accession("P10001").entryName("NAME").organismName("Homo sapiens")
@@ -65,6 +67,15 @@ class ProteinUpsertValidatorTest {
     @MethodSource("unstorableItems")
     void givesTheReasonForAnItemThatCannotBeStored(ProteinEntryUpsertBuilder item, String reason) {
         assertThat(validator.rejectionReason(item.build())).isEqualTo(reason);
+    }
+
+    @Test
+    void rejectsItemsThatBreakTheContract() {
+        assertThat(validator.rejectionReason(protein().accession("NOT-AN-ACCESSION").build()))
+                .isEqualTo("accession: Invalid accession format");
+        assertThat(validator.rejectionReason(protein()
+                .features(Set.of(new ProteinFeatureUpsert("CHAIN", 0, 2, null, null, null))).build()))
+                .startsWith("features[].startPos: ");
     }
 
     @Test

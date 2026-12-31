@@ -5,6 +5,7 @@ import com.bioinformatics.common.config.security.GatewayUserAuthenticationFilter
 import com.bioinformatics.common.config.security.ResourceServerSecurityConfigurer;
 import com.bioinformatics.common.config.security.TypeAwareJwtAuthenticationConverter;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,7 +21,10 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationProvider;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
+import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import java.util.Set;
 
@@ -55,14 +59,22 @@ public class SecurityConfig {
      * <p>Ingestion and export count require their own scopes; other v1 reads require
      * {@code catalog:read}.
      *
-     * @param http       HTTP security builder
-     * @param jwtDecoder JWT decoder for bearer token validation
+     * <p>The bearer-token handlers set the status and the {@code WWW-Authenticate} header. The shared exception
+     * handler then writes the error envelope, as for any other error of the internal API.
+     *
+     * @param http              HTTP security builder
+     * @param jwtDecoder        JWT decoder for bearer token validation
+     * @param serviceName       audience that a service token must have
+     * @param exceptionResolver MVC resolver that leads to the shared exception handler
      * @return configured security filter chain for internal endpoints
      */
     @Bean
     @Order(1)
     public SecurityFilterChain internalSecurityFilterChain(HttpSecurity http, JwtDecoder jwtDecoder,
-                                                           @Value("${spring.application.name:gene-service}") String serviceName) {
+                                                           @Value("${spring.application.name:gene-service}") String serviceName,
+                                                           @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) {
+        var unauthorized = new BearerTokenAuthenticationEntryPoint();
+        var forbidden = new BearerTokenAccessDeniedHandler();
         var audienceValidatingDecoder = new AudienceValidatingJwtDecoder(jwtDecoder, Set.of(serviceName));
         http
                 .securityMatcher("/internal/**")
@@ -75,6 +87,14 @@ public class SecurityConfig {
                         .requestMatchers("/internal/v1/**").hasAuthority("SCOPE_catalog:read")
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2
+                        .authenticationEntryPoint((request, response, exception) -> {
+                            unauthorized.commence(request, response, exception);
+                            exceptionResolver.resolveException(request, response, null, exception);
+                        })
+                        .accessDeniedHandler((request, response, exception) -> {
+                            forbidden.handle(request, response, exception);
+                            exceptionResolver.resolveException(request, response, null, exception);
+                        })
                         .jwt(jwt -> {
                             var provider = new JwtAuthenticationProvider(audienceValidatingDecoder);
                             provider.setJwtAuthenticationConverter(new TypeAwareJwtAuthenticationConverter());

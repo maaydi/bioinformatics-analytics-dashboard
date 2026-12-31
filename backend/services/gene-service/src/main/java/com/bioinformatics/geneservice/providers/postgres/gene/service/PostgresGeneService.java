@@ -1,13 +1,13 @@
 package com.bioinformatics.geneservice.providers.postgres.gene.service;
 
 import com.bioinformatics.common.exception.ResourceNotFoundException;
-import com.bioinformatics.common.models.SearchRequestUtils;
 import com.bioinformatics.common.providers.postgres.AbstractPostgresProvider;
 import com.bioinformatics.gene.model.v1.GeneSearchRequest;
 import com.bioinformatics.gene.model.v1.PageResponse;
 import com.bioinformatics.gene.model.v1.ProteinDetailDto;
 import com.bioinformatics.gene.model.v1.ProteinSummaryDto;
 import com.bioinformatics.geneservice.catalog.mapper.GeneMapper;
+import com.bioinformatics.geneservice.catalog.service.ProteinCatalogQueryService;
 import com.bioinformatics.geneservice.catalog.service.ProteinEntryService;
 import com.bioinformatics.geneservice.catalog.specification.GeneSpecification;
 import com.bioinformatics.geneservice.interfaces.gene.GeneService;
@@ -29,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class PostgresGeneService extends AbstractPostgresProvider implements GeneService {
 
     private final ProteinEntryService proteinService;
+    private final ProteinCatalogQueryService queryService;
     private final GeneMapper mapper;
 
     /**
@@ -56,12 +57,7 @@ public class PostgresGeneService extends AbstractPostgresProvider implements Gen
     @Transactional(readOnly = true)
     public PageResponse<ProteinSummaryDto> searchGenes(GeneSearchRequest request) {
         log.info("Searching for protein entries for filters: {}", request);
-        var page = SearchRequestUtils.getRequestPage(request, SORT_WHITELIST, "id");
-        var spec = GeneSpecification.fromRequest(request);
-        var result = proteinService.findAll(spec, page);
-        var genes = result.getContent().stream().map(mapper::toSummary).toList();
-        return new PageResponse<>(genes, result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
-
+        return queryService.search(request);
     }
 
     /**
@@ -74,9 +70,7 @@ public class PostgresGeneService extends AbstractPostgresProvider implements Gen
     @Cacheable(value = "geneDetail", key = "#accession", cacheManager = "redisNonFinalAndRecordCacheManager")
     public ProteinDetailDto getGeneByAccession(String accession) {
         log.info("Retrieving protein entry by id: {}", accession);
-        var gene = proteinService.findAdditionalDetails(accession).orElseThrow(() -> ResourceNotFoundException.forProtein(accession));
-        return mapper.toDetail(gene);
-
+        return queryService.getByAccession(accession);
     }
 
     @Override

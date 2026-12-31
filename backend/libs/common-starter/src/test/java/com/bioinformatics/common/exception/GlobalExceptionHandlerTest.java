@@ -3,7 +3,9 @@ package com.bioinformatics.common.exception;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.converter.HttpMessageNotWritableException;
+import org.springframework.mock.http.MockHttpInputMessage;
 
 import java.io.IOException;
 
@@ -37,6 +39,29 @@ class GlobalExceptionHandlerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(response.getBody()).isNull();
+    }
+
+    @Test
+    void shouldHideParserDetailsOfAnUnreadableBody() {
+        var response = handler.handleUnreadableBody(unreadable(new IOException("Unexpected character in secret-value")));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().message()).isEqualTo("Request body is missing or malformed");
+    }
+
+    @Test
+    void shouldFindATooLargeBodyBehindTheParserException() {
+        var response = handler.handleUnreadableBody(
+                unreadable(new IOException("wrapped by the parser", new PayloadTooLargeException("Too large"))));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONTENT_TOO_LARGE);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().message()).isEqualTo("Too large");
+    }
+
+    private static HttpMessageNotReadableException unreadable(Throwable cause) {
+        return new HttpMessageNotReadableException("JSON parse error", cause, new MockHttpInputMessage(new byte[0]));
     }
 
     @Test

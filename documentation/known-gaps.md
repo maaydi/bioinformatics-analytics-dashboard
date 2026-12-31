@@ -42,14 +42,12 @@ Defects and unfinished work found in the current code, ready to be planned. This
 
 ### GAP-19: More client mistakes return 500
 
-Found while fixing GAP-08, which covered six other requests.
+Found while fixing GAP-08, which covered six other requests. ARCH-002 task 4.6 fixed malformed JSON and missing query parameters.
 
 | Request | Expected | Evidence |
 |---|---|---|
-| Malformed JSON body | `400` | test, which asserts the current `500` |
 | Path or query value of the wrong type, such as a text ID | `400` | test, which asserts the current `500` |
 | Gene list with an unknown `sort` field | `400` | test, which asserts the current `5xx` |
-| Missing query parameter, such as `filterId` | `400` | code |
 | Remote import with another user's filter | `403` | code |
 | Unknown URL, or a known URL with the wrong method | `404` or `405` | run, returned `500` |
 | Create an export without `X-Data-Provider` | `201` with `postgres`, the default elsewhere. An unknown value already works | run, returned `500`. The frontend always sends the header |

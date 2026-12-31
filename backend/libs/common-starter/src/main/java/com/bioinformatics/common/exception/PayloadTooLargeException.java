@@ -1,12 +1,10 @@
 package com.bioinformatics.common.exception;
 
 /**
- * Thrown when an uploaded file exceeds the maximum allowed size (2 GB).
- * This is a domain-specific exception that may wrap or complement
- * {@link org.springframework.web.multipart.MaxUploadSizeExceededException}.
+ * Thrown when a request exceeds a limit of the API, such as the size of a body or the number of items in a chunk.
  * Mapped to HTTP 413 Payload Too Large by {@link GlobalExceptionHandler}.
  *
- * @see GlobalExceptionHandler#handleFileTooLarge(org.springframework.web.multipart.MaxUploadSizeExceededException)
+ * @see GlobalExceptionHandler#handlePayloadTooLarge(PayloadTooLargeException)
  */
 public class PayloadTooLargeException extends RuntimeException {
     /**

@@ -4,6 +4,7 @@ import com.bioinformatics.gene.model.v1.*;
 import com.bioinformatics.gene.model.v1.event.CatalogActor;
 import com.bioinformatics.geneservice.catalog.entity.ProteinEntry;
 import com.bioinformatics.geneservice.catalog.repository.*;
+import jakarta.validation.Validation;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -62,7 +63,7 @@ class ProteinIngestionServiceTest {
     @BeforeEach
     void setUp() {
         service = new ProteinIngestionService(
-                new ProteinUpsertValidator(),
+                new ProteinUpsertValidator(Validation.buildDefaultValidatorFactory().getValidator()),
                 new ProteinMergePolicy(),
                 sharedTerms,
                 goEvidence,

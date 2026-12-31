@@ -6,6 +6,8 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.validation.Validator;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.lang.reflect.RecordComponent;
@@ -15,17 +17,21 @@ import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
 /**
- * Finds the items of an ingestion chunk that the catalog tables would refuse (ARCH-002 task 4.5).
+ * Finds the items of an ingestion chunk that the catalog tables would refuse (ARCH-002 task 4.5) or that break the
+ * Bean Validation rules of {@link ProteinEntryUpsert} (task 4.6).
  *
  * <p>A chunk is one transaction, and PostgreSQL aborts it at the first refused row. Such an item must therefore be
  * rejected before anything is written, or the valid items of the chunk are lost with it. The rules follow the
  * {@code NOT NULL} and {@code CHECK} constraints of the gene-service migrations. A reason never repeats the value.
  */
 @Component
+@RequiredArgsConstructor
 public final class ProteinUpsertValidator {
 
     private static final ObjectMapper JSON =
             new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+
+    private final Validator beanValidator;
 
     /**
      * @return why the item can never be stored, or {@code null} if it can
@@ -56,7 +62,15 @@ public final class ProteinUpsertValidator {
         if (incoming.metadataJsonb() != null && !isStorableJson(incoming.metadataJsonb())) {
             return "Metadata must be valid JSON";
         }
-        return childRejectionReason(incoming);
+        var childReason = childRejectionReason(incoming);
+        return childReason != null ? childReason : contractViolation(incoming);
+    }
+
+    private String contractViolation(ProteinEntryUpsert incoming) {
+        return beanValidator.validate(incoming).stream()
+                .map(violation -> violation.getPropertyPath() + ": " + violation.getMessage())
+                .min(Comparator.naturalOrder())
+                .orElse(null);
     }
 
     /**

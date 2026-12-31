@@ -18,7 +18,7 @@ Rules are enforced in three places: Bean Validation on request DTOs (`400`), bus
 | `evidenceLevels` | Each 1–5 |
 | `keywords` | Up to 10, each up to 100 characters |
 | `goTermId`, `goAspect` | `GO:` plus 7 digits; `P`, `F`, or `C` |
-| `page`, `size`, `direction` | From 0; 1–200; `asc` or `desc` |
+| `page`, `size`, `direction` | From 0; 1–200; `asc` or `desc`. The local catalog uses 0, 50, and `asc` when they are absent |
 
 ## Import Request Rules
 
@@ -31,6 +31,19 @@ Rules are enforced in three places: Bean Validation on request DTOs (`400`), bus
 | Only one import at a time | `409` |
 
 Record contents are checked later, during the job. An entry without an accession or entry name is skipped. See [how a job runs](services/import-service.md#how-a-job-runs).
+
+## Internal ingestion rules
+
+For `POST /internal/v1/protein-ingestions/{ingestionId}/entries`. The limits are set in [gene-service.yml](../backend-config/gene-service.yml).
+
+| Rule | Result |
+|---|---|
+| `ingestionId` not blank, up to 100 characters | `400` |
+| `sourceType` is `FILE_DAT`, `FILE_TSV`, or `UNIPROT_API` | `400` |
+| At least one entry | `400` |
+| Up to 1,000 entries | `413` |
+| Body up to 50 MB. This applies to every `/internal/**` request | `413` |
+| Each entry follows [ProteinEntryUpsert](../backend/libs/gene-model-lib/src/main/java/com/bioinformatics/gene/model/v1/ProteinEntryUpsert.java) and the [catalog checks](../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/service/ProteinUpsertValidator.java) | `200`. The entry is listed in `rejectedItems`, the others are stored |
 
 ## Authentication Rules
 

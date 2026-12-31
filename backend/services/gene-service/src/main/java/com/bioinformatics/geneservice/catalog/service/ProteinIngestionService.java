@@ -50,9 +50,13 @@ import java.util.stream.Collectors;
 public class ProteinIngestionService {
 
     /**
-     * {@link CatalogActor#type()} of a person. Any other actor is a service that acts on its own.
+     * {@link CatalogActor#type()} of a person.
      */
     public static final String ACTOR_TYPE_USER = "USER";
+    /**
+     * {@link CatalogActor#type()} of a service that acts on its own.
+     */
+    public static final String ACTOR_TYPE_SERVICE = "SERVICE";
 
     private final ProteinUpsertValidator validator;
     private final ProteinMergePolicy mergePolicy;

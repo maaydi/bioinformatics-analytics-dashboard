@@ -4,14 +4,19 @@ import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.ValidationException;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.catalina.connector.ClientAbortException;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.server.ResponseStatusException;
@@ -47,12 +52,16 @@ import java.util.stream.Collectors;
  *   <tr><th>Exception Type</th><th>HTTP Status</th><th>Reason</th></tr>
  *   <tr><td>MethodArgumentNotValidException</td><td>400</td><td>DTO validation (@Valid) failed</td></tr>
  *   <tr><td>ConstraintViolationException</td><td>400</td><td>Path/query parameter constraint violation</td></tr>
+ *   <tr><td>HandlerMethodValidationException</td><td>400</td><td>Constraint on a controller parameter violated</td></tr>
  *   <tr><td>MissingServletRequestPartException</td><td>400</td><td>Required multipart part is missing</td></tr>
+ *   <tr><td>MissingServletRequestParameterException</td><td>400</td><td>Required query parameter is missing</td></tr>
+ *   <tr><td>HttpMessageNotReadableException</td><td>400</td><td>Request body is missing or malformed</td></tr>
  *   <tr><td>ResourceNotFoundException</td><td>404</td><td>Resource does not exist</td></tr>
  *   <tr><td>ResourceDeletedException</td><td>410</td><td>Resource was permanently deleted</td></tr>
  *   <tr><td>ConflictException</td><td>409</td><td>State conflict or duplicate key</td></tr>
  *   <tr><td>DuplicateFilterNameException</td><td>409</td><td>User tried to create duplicate filter</td></tr>
  *   <tr><td>MaxUploadSizeExceededException</td><td>413</td><td>File upload exceeds 2 GB limit</td></tr>
+ *   <tr><td>PayloadTooLargeException</td><td>413</td><td>Request body or chunk exceeds its limit</td></tr>
  *   <tr><td>IllegalArgumentException</td><td>422</td><td>Semantic validation failed</td></tr>
  *   <tr><td>UnsupportedFileTypeException</td><td>422</td><td>Unsupported MIME type or extension</td></tr>
  *   <tr><td>AuthenticationException</td><td>401</td><td>Login credentials invalid or missing JWT</td></tr>
@@ -86,6 +95,38 @@ public class GlobalExceptionHandler {
                 .collect(Collectors.joining("; "));
         log.warn("Path/query parameter constraint violation: {} | HTTP 400", violations);
         return buildResponse(HttpStatus.BAD_REQUEST, violations);
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ErrorResponse> handleParameterValidation(HandlerMethodValidationException ex) {
+        var violations = ex.getParameterValidationResults().stream()
+                .flatMap(result -> result.getResolvableErrors().stream()
+                        .map(error -> (error instanceof FieldError field
+                                ? field.getField()
+                                : result.getMethodParameter().getParameterName()) + ": " + error.getDefaultMessage()))
+                .collect(Collectors.joining("; "));
+        log.warn("Controller parameter validation failed: {} | HTTP 400", violations);
+        return buildResponse(HttpStatus.BAD_REQUEST, violations);
+    }
+
+    /**
+     * The parser wraps an exception that is thrown while it reads the body, which hides a body that is too large.
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleUnreadableBody(HttpMessageNotReadableException ex) {
+        if (NestedExceptionUtils.getMostSpecificCause(ex) instanceof PayloadTooLargeException tooLarge) {
+            return handlePayloadTooLarge(tooLarge);
+        }
+        // The parser message can repeat request content, so clients do not get it
+        log.warn("Request body is missing or malformed | HTTP 400");
+        log.debug("Unreadable request body", ex);
+        return buildResponse(HttpStatus.BAD_REQUEST, "Request body is missing or malformed");
+    }
+
+    @ExceptionHandler(PayloadTooLargeException.class)
+    public ResponseEntity<ErrorResponse> handlePayloadTooLarge(PayloadTooLargeException ex) {
+        log.warn("Payload too large: {} | HTTP 413", ex.getMessage());
+        return buildResponse(HttpStatus.CONTENT_TOO_LARGE, ex.getMessage());
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)
@@ -133,6 +174,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleMissingPart(MissingServletRequestPartException ex) {
         log.warn("Request part is missing: {} | HTTP 400", ex.getRequestPartName());
         return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ErrorResponse> handleMissingParameter(MissingServletRequestParameterException ex) {
+        log.warn("Query parameter is missing: {} | HTTP 400", ex.getParameterName());
+        return buildResponse(HttpStatus.BAD_REQUEST, "Required parameter '" + ex.getParameterName() + "' is missing");
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
