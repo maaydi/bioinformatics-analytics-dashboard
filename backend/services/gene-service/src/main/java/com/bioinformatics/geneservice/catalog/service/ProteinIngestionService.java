@@ -57,6 +57,7 @@ public class ProteinIngestionService {
     private final ProteinUpsertValidator validator;
     private final ProteinMergePolicy mergePolicy;
     private final SharedTermResolver sharedTerms;
+    private final GoEvidenceStore goEvidence;
     private final ProteinEntryRepository proteinEntryRepository;
     private final CrossReferenceRepository crossReferenceRepository;
     private final ProteinCommentRepository proteinCommentRepository;
@@ -205,6 +206,7 @@ public class ProteinIngestionService {
         proteinEntryRepository.fetchHostOrganisms(entries);
         proteinEntryRepository.fetchKeywords(entries);
         proteinEntryRepository.fetchGoTerms(entries);
+        goEvidence.load(entries);
 
         var ids = entries.stream().map(ProteinEntry::getId).toList();
         var xrefsByProtein = crossReferenceRepository.findByProtein_IdIn(ids).stream()
@@ -228,7 +230,7 @@ public class ProteinIngestionService {
     /**
      * Persists one chunk's material changes in batch: shared keywords/GO terms
      * first (resolving catalog-wide natural keys), then entries (cascading
-     * features/host organisms), then the transient children.
+     * features/host organisms), then the GO evidence codes and the transient children.
      *
      * <p>Entries are flushed before the transient children are saved: the
      * transient children reference their entry, and the entry must have an id
@@ -248,6 +250,7 @@ public class ProteinIngestionService {
         sharedTerms.link(changed);
         proteinEntryRepository.saveAll(changed);
         proteinEntryRepository.flush();
+        goEvidence.save(changed);
         saveNewTransientChildren(changed);
     }
 

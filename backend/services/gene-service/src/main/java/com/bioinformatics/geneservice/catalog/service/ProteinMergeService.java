@@ -38,6 +38,7 @@ public class ProteinMergeService {
     private final CrossReferenceRepository crossReferenceRepository;
     private final ProteinCommentRepository proteinCommentRepository;
     private final ProteinPublicationRepository proteinPublicationRepository;
+    private final GoEvidenceStore goEvidence;
 
     /**
      * Merges a single incoming upsert payload into the catalog.
@@ -95,6 +96,10 @@ public class ProteinMergeService {
         var newKeywords = linkKeywords(entry, result.newKeywords());
         var newGoTerms = linkGoTerms(entry, result.newGoTerms());
         proteinEntryRepository.save(entry);
+        if (!entry.getGoEvidenceCodes().isEmpty()) {
+            proteinEntryRepository.flush();
+            goEvidence.save(List.of(entry));
+        }
         persistTransientChildren(entry);
         return new MergeResult(result.action(), entry, newKeywords, newGoTerms);
     }
@@ -167,13 +172,14 @@ public class ProteinMergeService {
 
 
     /**
-     * Populates the transient collections (cross-references, comments, publications)
-     * from their dedicated repositories so the merge policy can match by natural key.
+     * Populates the transient collections (cross-references, comments, publications, GO evidence codes)
+     * from their dedicated queries so the merge policy can match by natural key.
      */
     private void loadTransientCollections(ProteinEntry entry) {
         var proteinId = entry.getId();
         entry.setCrossReferences(new HashSet<>(crossReferenceRepository.findByProteinId(proteinId)));
         entry.setComments(new HashSet<>(proteinCommentRepository.findByProteinId(proteinId)));
         entry.setPublications(new HashSet<>(proteinPublicationRepository.findByProteinId(proteinId)));
+        goEvidence.load(List.of(entry));
     }
 }

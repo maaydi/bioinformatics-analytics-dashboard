@@ -93,7 +93,7 @@ class ProteinMergePolicyTest {
             var incoming = ProteinEntryUpsert.builder()
                     .accession("P12345")
                     .goTerms(Set.of(
-                            new GoTermUpsert("GO:0005575", 'C', "cellular component")
+                            new GoTermUpsert("GO:0005575", 'C', "cellular component", null)
                     ))
                     .build();
 
@@ -312,7 +312,7 @@ class ProteinMergePolicyTest {
             var incoming = ProteinEntryUpsert.builder()
                     .accession("P12345")
                     .goTerms(Set.of(
-                            new GoTermUpsert("GO:0008150", 'B', "biological process")
+                            new GoTermUpsert("GO:0008150", 'B', "biological process", null)
                     ))
                     .build();
 
@@ -335,7 +335,7 @@ class ProteinMergePolicyTest {
             var incoming = ProteinEntryUpsert.builder()
                     .accession("P12345")
                     .goTerms(Set.of(
-                            new GoTermUpsert("GO:0008150", 'B', "new description")
+                            new GoTermUpsert("GO:0008150", 'B', "new description", null)
                     ))
                     .build();
 
@@ -669,8 +669,8 @@ class ProteinMergePolicyTest {
             var incoming = ProteinEntryUpsert.builder()
                     .accession("P12345")
                     .goTerms(new LinkedHashSet<>(List.of(
-                            new GoTermUpsert("GO:0008150", 'P', "initial"),
-                            new GoTermUpsert("GO:0008150", null, "corrected"))))
+                            new GoTermUpsert("GO:0008150", 'P', "initial", null),
+                            new GoTermUpsert("GO:0008150", null, "corrected", null))))
                     .build();
 
             var result = policy.merge(null, incoming);
@@ -732,7 +732,7 @@ class ProteinMergePolicyTest {
 
             var result = policy.merge(existing, ProteinEntryUpsert.builder()
                     .accession("P12345")
-                    .goTerms(Set.of(new GoTermUpsert("GO:0008150", 'F', "new description")))
+                    .goTerms(Set.of(new GoTermUpsert("GO:0008150", 'F', "new description", null)))
                     .build());
 
             assertThat(result.action()).isEqualTo(MergeAction.UPDATED);
@@ -918,7 +918,7 @@ class ProteinMergePolicyTest {
                     .evidenceLevel((short) 3)
                     .reviewed(true)
                     .keywords(List.of("Enzyme"))
-                    .goTerms(Set.of(new GoTermUpsert("GO:0008150", 'B', "biological process")))
+                    .goTerms(Set.of(new GoTermUpsert("GO:0008150", 'B', "biological process", null)))
                     .features(Set.of(new ProteinFeatureUpsert("CHAIN", 1, 100, "main chain", "F1", "E1")))
                     .crossReferences(Set.of(new CrossReferenceUpsert("PDB", "1ABC", "1ABC-A", "X-ray")))
                     .hostOrganisms(Set.of(new HostOrganismUpsert(10090, "Mus musculus")))

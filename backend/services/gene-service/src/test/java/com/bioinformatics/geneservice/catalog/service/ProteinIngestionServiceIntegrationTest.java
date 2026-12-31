@@ -87,7 +87,7 @@ class ProteinIngestionServiceIntegrationTest {
                 .entryName("DETAILED_" + accession)
                 .proteinFullName("Detailed protein " + accession)
                 .keywords(List.of("Shared keyword"))
-                .goTerms(Set.of(new GoTermUpsert("GO:9500001", 'P', "Original description")))
+                .goTerms(Set.of(new GoTermUpsert("GO:9500001", 'P', "Original description", null)))
                 .features(Set.of(new ProteinFeatureUpsert("CHAIN", 1, 100, "Chain", null, null)))
                 .hostOrganisms(Set.of(new HostOrganismUpsert(9606, "Homo sapiens")))
                 .crossReferences(Set.of(new CrossReferenceUpsert("PDB", "1ABC", null, null)))
@@ -253,8 +253,8 @@ class ProteinIngestionServiceIntegrationTest {
     @Test
     void sharedKeywordAndGoTermAreStoredOnceAcrossAccessions() {
         ingestionService.upsertChunk("ing-it-7", "FILE_DAT", ADMIN, List.of(
-                protein("P20061").keywords(List.of("Shared")).goTerms(Set.of(new GoTermUpsert("GO:9500002", 'P', "Desc"))).build(),
-                protein("P20062").keywords(List.of("Shared")).goTerms(Set.of(new GoTermUpsert("GO:9500002", 'P', "Desc"))).build()));
+                protein("P20061").keywords(List.of("Shared")).goTerms(Set.of(new GoTermUpsert("GO:9500002", 'P', "Desc", null))).build(),
+                protein("P20062").keywords(List.of("Shared")).goTerms(Set.of(new GoTermUpsert("GO:9500002", 'P', "Desc", null))).build()));
 
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM keyword WHERE name = 'Shared'", Integer.class))
                 .isEqualTo(1);
@@ -268,17 +268,47 @@ class ProteinIngestionServiceIntegrationTest {
     void sharedTermsAreLinkedOnlyToTheEntriesThatHaveThem() {
         ingestionService.upsertChunk("ing-it-8", "FILE_DAT", ADMIN, List.of(
                 protein("P20071").keywords(List.of("Stored kw"))
-                        .goTerms(Set.of(new GoTermUpsert("GO:9500003", 'P', "Old"))).build()));
+                        .goTerms(Set.of(new GoTermUpsert("GO:9500003", 'P', "Old", null))).build()));
 
         ingestionService.upsertChunk("ing-it-8", "FILE_DAT", ADMIN, List.of(
                 protein("P20072").keywords(List.of("Stored kw", "New kw"))
-                        .goTerms(Set.of(new GoTermUpsert("GO:9500003", null, "New"))).build(),
+                        .goTerms(Set.of(new GoTermUpsert("GO:9500003", null, "New", null))).build(),
                 protein("P20073").build()));
 
         assertThat(keywordsOf("P20072")).containsExactly("New kw", "Stored kw");
         assertThat(keywordsOf("P20073")).isEmpty();
         assertThat(jdbcTemplate.queryForMap("SELECT aspect, description FROM go_term WHERE go_id = 'GO:9500003'"))
                 .containsEntry("aspect", "P").containsEntry("description", "New");
+    }
+
+    @Test
+    void goEvidenceCodesBelongToTheProteinAndAreMergedLikeOtherValues() {
+        ingestEvidence("P20151", "IEA");
+        ingestEvidence("P20152", "IDA");
+        assertThat(evidenceOf("P20151")).containsExactly("GO:9500006 IEA");
+        assertThat(evidenceOf("P20152")).containsExactly("GO:9500006 IDA");
+
+        assertThat(ingestEvidence("P20151", "IEA").unchanged()).as("same code").isEqualTo(1);
+        assertThat(ingestEvidence("P20151", null).unchanged()).as("absent code keeps the stored one").isEqualTo(1);
+        assertThat(evidenceOf("P20151")).containsExactly("GO:9500006 IEA");
+        assertThat(eventsOf("P20151")).hasSize(1);
+
+        assertThat(ingestEvidence("P20151", "IMP").updated()).as("new code").isEqualTo(1);
+        assertThat(evidenceOf("P20151")).containsExactly("GO:9500006 IMP");
+        assertThat(evidenceOf("P20152")).containsExactly("GO:9500006 IDA");
+        assertThat(eventsOf("P20151")).hasSize(2);
+    }
+
+    private IngestionChunkResult ingestEvidence(String accession, String code) {
+        return ingestionService.upsertChunk("ing-it-18", "FILE_DAT", ADMIN, List.of(protein(accession)
+                .goTerms(Set.of(new GoTermUpsert("GO:9500006", 'P', "Evidence", code))).build()));
+    }
+
+    private List<String> evidenceOf(String accession) {
+        return jdbcTemplate.queryForList("""
+                SELECT g.go_id || ' ' || l.evidence_code FROM protein_go_term l JOIN go_term g ON g.id = l.go_term_id
+                JOIN protein_entry p ON p.id = l.protein_id WHERE p.accession = ? ORDER BY 1""",
+                String.class, accession);
     }
 
     @Test
@@ -319,7 +349,7 @@ class ProteinIngestionServiceIntegrationTest {
         var result = ingestionService.upsertChunk("ing-it-11", "FILE_DAT", ADMIN, List.of(
                 protein("P20101").build(),
                 protein("P20102").evidenceLevel((short) 9).build(),
-                protein("P20103").goTerms(Set.of(new GoTermUpsert("GO:9500004", null, "No aspect"))).build(),
+                protein("P20103").goTerms(Set.of(new GoTermUpsert("GO:9500004", null, "No aspect", null))).build(),
                 protein("P20104").proteinFullName("a" + (char) 0 + "b").build(),
                 protein("P20105").hostOrganisms(Set.of(new HostOrganismUpsert(1, null))).build(),
                 protein("P20106").metadataJsonb("{not json").build(),
@@ -336,7 +366,7 @@ class ProteinIngestionServiceIntegrationTest {
 
     @Test
     void concurrentChunksWithTheSameNewTermsBothSucceed() throws Exception {
-        var goTerm = Set.of(new GoTermUpsert("GO:9500005", 'P', "Concurrent"));
+        var goTerm = Set.of(new GoTermUpsert("GO:9500005", 'P', "Concurrent", null));
         overlap(() -> ingestionService.upsertChunk("ing-it-12a", "FILE_DAT", ADMIN,
                         List.of(protein("P20111").keywords(List.of("Concurrent kw")).goTerms(goTerm).build())),
                 () -> ingestionService.upsertChunk("ing-it-12b", "FILE_DAT", ADMIN,

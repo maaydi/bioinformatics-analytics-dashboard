@@ -42,6 +42,8 @@ class ProteinMergeServiceTest {
     private ProteinCommentRepository proteinCommentRepository;
     @Mock
     private ProteinPublicationRepository proteinPublicationRepository;
+    @Mock
+    private GoEvidenceStore goEvidence;
 
     private ProteinMergeService service;
 
@@ -54,7 +56,8 @@ class ProteinMergeServiceTest {
                 goTermRepository,
                 crossReferenceRepository,
                 proteinCommentRepository,
-                proteinPublicationRepository);
+                proteinPublicationRepository,
+                goEvidence);
     }
 
     // ── helpers ───────────────────────────────────────────────────────────────

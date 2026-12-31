@@ -111,6 +111,10 @@ public final class ProteinUpsertValidator {
         if (anyInvalid(incoming.goTerms(), term -> term.aspect() != null && "PFC".indexOf(term.aspect()) < 0)) {
             return "GO aspect must be P, F, or C";
         }
+        if (anyInvalid(incoming.goTerms(), term -> term.evidenceCode() != null
+                && (term.evidenceCode().isBlank() || term.evidenceCode().length() > 10))) {
+            return "GO evidence code must have 1 to 10 characters";
+        }
         if (anyInvalid(incoming.features(), feature -> isMissing(feature.featureType()))) {
             return "Feature type is required";
         }

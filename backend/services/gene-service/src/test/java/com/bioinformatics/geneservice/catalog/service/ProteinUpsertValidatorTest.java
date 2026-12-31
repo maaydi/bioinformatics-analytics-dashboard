@@ -44,8 +44,12 @@ class ProteinUpsertValidatorTest {
                 arguments(protein().metadataJsonb("{} {}"), "Metadata must be valid JSON"),
                 arguments(protein().metadataJsonb("{\"a\": [\"\\u0000\"]}"), "Metadata must be valid JSON"),
                 arguments(protein().keywords(Arrays.asList("a", null)), "Keyword name is required"),
-                arguments(protein().goTerms(Set.of(new GoTermUpsert(null, 'P', "d"))), "GO id is required"),
-                arguments(protein().goTerms(Set.of(new GoTermUpsert("GO:1", 'X', "d"))), "GO aspect must be P, F, or C"),
+                arguments(protein().goTerms(Set.of(new GoTermUpsert(null, 'P', "d", null))), "GO id is required"),
+                arguments(protein().goTerms(Set.of(new GoTermUpsert("GO:1", 'X', "d", null))), "GO aspect must be P, F, or C"),
+                arguments(protein().goTerms(Set.of(new GoTermUpsert("GO:1", 'P', "d", "12345678901"))),
+                        "GO evidence code must have 1 to 10 characters"),
+                arguments(protein().goTerms(Set.of(new GoTermUpsert("GO:1", 'P', "d", " "))),
+                        "GO evidence code must have 1 to 10 characters"),
                 arguments(protein().features(Set.of(new ProteinFeatureUpsert(null, 1, 2, null, null, null))),
                         "Feature type is required"),
                 arguments(protein().crossReferences(Set.of(new CrossReferenceUpsert("PDB", null, null, null))),
@@ -81,11 +85,11 @@ class ProteinUpsertValidatorTest {
     @Test
     void findsGoTermsThatNeedAStoredRow() {
         var item = protein().goTerms(Set.of(
-                new GoTermUpsert("GO:1", 'P', "complete"),
-                new GoTermUpsert("GO:2", null, "no aspect"),
-                new GoTermUpsert("GO:3", 'F', null),
-                new GoTermUpsert("GO:4", 'C', null),
-                new GoTermUpsert("GO:4", null, "complete together"))).build();
+                new GoTermUpsert("GO:1", 'P', "complete", null),
+                new GoTermUpsert("GO:2", null, "no aspect", null),
+                new GoTermUpsert("GO:3", 'F', null, null),
+                new GoTermUpsert("GO:4", 'C', null, null),
+                new GoTermUpsert("GO:4", null, "complete together", null))).build();
 
         assertThat(validator.incompleteGoIds(item)).containsExactlyInAnyOrder("GO:2", "GO:3");
         assertThat(validator.incompleteGoIds(protein().build())).isEmpty();

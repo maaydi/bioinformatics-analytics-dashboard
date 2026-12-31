@@ -41,6 +41,8 @@ class ProteinIngestionServiceTest {
     @Mock
     private SharedTermResolver sharedTerms;
     @Mock
+    private GoEvidenceStore goEvidence;
+    @Mock
     private CrossReferenceRepository crossReferenceRepository;
     @Mock
     private ProteinCommentRepository proteinCommentRepository;
@@ -63,6 +65,7 @@ class ProteinIngestionServiceTest {
                 new ProteinUpsertValidator(),
                 new ProteinMergePolicy(),
                 sharedTerms,
+                goEvidence,
                 proteinEntryRepository,
                 crossReferenceRepository,
                 proteinCommentRepository,

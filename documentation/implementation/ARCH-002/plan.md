@@ -630,10 +630,12 @@ and golden files still match (AC-13, AC-14).
   - The ledger row is registered with `ON CONFLICT DO NOTHING`, and its counters are added in SQL.
   - `upsertChunk` takes a `CatalogActor`: it fills `actor` in every event, and `source_service` and `initiated_by` in
     the ledger. Task 4.6 must build it from the service token (`sub`, `act.sub`).
+  - The GO evidence code (`GoTermUpsert.evidenceCode`) is stored on the link between protein and term. It follows the
+    scalar rules of §3.2: a new code is a material change, an absent one keeps the stored code (FIX-001 AC-17).
   - Child collections are loaded with one query each, whatever the chunk size or `default_batch_fetch_size`.
 
-  Verified: 54 targeted tests (13 service, 24 validator, 17 integration on Testcontainers PostgreSQL) and
-  the full backend suite (gene-service: 410 tests) pass, without failures, errors or skips.
+  Verified: 57 targeted tests (13 service, 26 validator, 18 integration on Testcontainers PostgreSQL) and
+  the full backend suite (gene-service: 413 tests) pass, without failures, errors or skips.
 - [ ] 4.6 Thin internal controllers per §3.3; Bean Validation per `validation-rules.md`; max chunk size; errors in the
   platform envelope.
 - [ ] 4.7 Outbox relay: `FOR UPDATE SKIP LOCKED` batches ordered by `id`; publish; set `published_at` after broker
@@ -657,7 +659,8 @@ and golden files still match (AC-13, AC-14).
 **Goal:** import-service parses and orchestrates; gene-service persists.
 
 - [ ] 5.1 Anti-corruption layer: processors build `ParsedProtein`; MapStruct `ParsedProteinMapper` →
-  `ProteinEntryUpsert` (absent values stay `null`).
+  `ProteinEntryUpsert` (absent values stay `null`). Fill `GoTermUpsert.evidenceCode` for file and remote imports, or
+  new imports lose the codes that the legacy writer stores (FIX-001 AC-17).
 - [ ] 5.2 `CatalogApiItemWriter` using `ProteinIngestionClient`; `ingestionId` = import job id; `sourceType` from the
   file type.
 - [ ] 5.3 **One** retry layer only: Spring Batch fault-tolerant step (`retryLimit` from

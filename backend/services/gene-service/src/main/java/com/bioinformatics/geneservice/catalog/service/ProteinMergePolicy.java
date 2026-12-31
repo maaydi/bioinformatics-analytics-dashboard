@@ -155,6 +155,7 @@ public final class ProteinMergePolicy {
     /**
      * GO terms: natural key is {@code goId}.
      * Matched ⇒ merge aspect/description; unmatched ⇒ new {@link GoTerm}.
+     * The evidence code belongs to the link with this protein, so it is merged on the entry.
      */
     private boolean mergeGoTerms(ProteinEntry target, ProteinEntryUpsert incoming, List<GoTerm> newGoTerms) {
         var incomingTerms = incoming.goTerms();
@@ -168,7 +169,10 @@ public final class ProteinMergePolicy {
         var changed = false;
         for (var up : coalesce(incomingTerms, GoTermUpsert::goId, (first, last) -> new GoTermUpsert(
                 last.goId(), preferPresent(first.aspect(), last.aspect()),
-                preferPresent(first.description(), last.description()))).values()) {
+                preferPresent(first.description(), last.description()),
+                preferPresent(first.evidenceCode(), last.evidenceCode()))).values()) {
+            changed |= overwrite(() -> target.getGoEvidenceCodes().get(up.goId()),
+                    code -> target.getGoEvidenceCodes().put(up.goId(), code), up.evidenceCode());
             var existing = existingByGoId.get(up.goId());
             if (existing != null) {
                 changed |= mergeGoTermFields(existing, up.aspect(), up.description());

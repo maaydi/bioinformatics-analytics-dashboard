@@ -19,9 +19,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class GeneModelLibContractTest {
 
@@ -176,7 +174,7 @@ class GeneModelLibContractTest {
         assertFalse(upsertJson.has("id"), "upserts must not expose a server-owned identifier");
         List.of(
                 new CrossReferenceUpsert("PDB", "1ABC", null, null),
-                new GoTermUpsert("GO:0004672", 'F', null),
+                new GoTermUpsert("GO:0004672", 'F', null, null),
                 new HostOrganismUpsert(9606, "Homo sapiens"),
                 new ProteinFeatureUpsert("DOMAIN", 1, 10, null, null, null),
                 new ProteinCommentUpsert("FUNCTION", "kinase activity"),

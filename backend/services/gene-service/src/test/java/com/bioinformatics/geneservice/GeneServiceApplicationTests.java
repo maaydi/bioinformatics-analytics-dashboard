@@ -52,7 +52,7 @@ class GeneServiceApplicationTests {
     void mergeReusesSharedRowsAcrossAccessionsAndInsertsOnlyMissingRows() {
         var first = protein("P10001")
                 .keywords(List.of("Shared keyword"))
-                .goTerms(Set.of(new GoTermUpsert("GO:9000001", 'P', "Original description")))
+                .goTerms(Set.of(new GoTermUpsert("GO:9000001", 'P', "Original description", null)))
                 .build();
         mergeService.merge(first.accession(), first, "ing-1");
         entityManager.flush();
@@ -61,8 +61,8 @@ class GeneServiceApplicationTests {
         var second = protein("P10002")
                 .keywords(List.of("Shared keyword", "New keyword"))
                 .goTerms(Set.of(
-                        new GoTermUpsert("GO:9000001", null, "Updated description"),
-                        new GoTermUpsert("GO:9000002", 'F', "New description")))
+                        new GoTermUpsert("GO:9000001", null, "Updated description", null),
+                        new GoTermUpsert("GO:9000002", 'F', "New description", "IEA")))
                 .build();
         mergeService.merge(second.accession(), protein(second.accession()).build(), "ing-2");
         entityManager.flush();
