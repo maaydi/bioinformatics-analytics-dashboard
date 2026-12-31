@@ -9,6 +9,7 @@ import com.bioinformatics.gene.model.v1.IngestionCompletion;
 import com.bioinformatics.gene.model.v1.PageResponse;
 import com.bioinformatics.gene.model.v1.ProteinDetailDto;
 import com.bioinformatics.gene.model.v1.ProteinSummaryDto;
+import com.bioinformatics.gene.model.v1.statistics.ProteinStatisticsResult;
 import com.bioinformatics.geneservice.catalog.repository.ProteinIngestionRepository;
 import com.bioinformatics.geneservice.providers.uniprotkb.service.UniProtApiClient;
 import com.nimbusds.jose.JOSEException;
@@ -56,7 +57,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 /**
- * Tests the internal catalog endpoints of ARCH-002 tasks 4.6 and 4.9 over HTTP: scopes, chunk ingestion, completion,
+ * Tests the internal catalog endpoints of ARCH-002 tasks 4.6, 4.9 and 4.10 over HTTP: scopes, chunk ingestion, completion,
  * limits, local reads and the error envelope.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
@@ -71,6 +72,7 @@ class InternalCatalogApiTest {
     private static final String WRITE = "catalog:write";
     private static final String ENTRY = "/internal/v1/protein-entries/{accession}";
     private static final String SEARCH = "/internal/v1/protein-entries/search";
+    private static final String STATISTICS = "/internal/v1/protein-entries/statistics";
     private static final String CHUNK = "/internal/v1/protein-ingestions/{ingestionId}/entries?sourceType={sourceType}";
     private static final String COMPLETION = "/internal/v1/protein-ingestions/{ingestionId}/completion";
 
@@ -111,6 +113,7 @@ class InternalCatalogApiTest {
     void eachEndpointNeedsItsOwnScope() {
         assertError(get(WRITE, "P12345"), HttpStatus.FORBIDDEN, "Access Denied");
         assertError(post(WRITE, SEARCH, Map.of()), HttpStatus.FORBIDDEN, "Access Denied");
+        assertError(post(WRITE, STATISTICS, statisticsRequest(Map.of())), HttpStatus.FORBIDDEN, "Access Denied");
         assertError(postChunk(READ, "ing-api-scope", "FILE_DAT", List.of(protein("Q30001"))),
                 HttpStatus.FORBIDDEN, "Access Denied");
         assertThat(ingestions.existsById("ing-api-scope")).isFalse();
@@ -358,6 +361,39 @@ class InternalCatalogApiTest {
                 .expectBody().jsonPath("$.status").isEqualTo(status);
     }
 
+    // ── statistics ────────────────────────────────────────────────────────────
+
+    @Test
+    void statisticsAreLocalAndShowEveryChunkAtOnce() {
+        var criteria = Map.<String, Object>of("organism", "Internal statistics organism");
+        okChunk("ing-api-14", statisticsOrganism("Q30121"));
+
+        var first = statistics(criteria);
+        assertThat(first.kpis().totalProteins()).isEqualTo(1);
+        assertThat(first.generatedAt()).isNotNull();
+        assertThat(first.criteria().organism()).isEqualTo("Internal statistics organism");
+
+        okChunk("ing-api-14", statisticsOrganism("Q30122"));
+
+        var second = statistics(criteria);
+        assertThat(second.kpis().totalProteins()).isEqualTo(2);
+        assertThat(second.organisms()).extracting(ProteinStatisticsResult.OrganismCount::total).containsExactly(2);
+        assertThat(second.generatedAt()).isAfter(first.generatedAt());
+        verifyNoInteractions(uniProtApiClient);
+    }
+
+    /** The default messages depend on the locale, so only the field is checked. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "{\"organismLimit\": 1, \"keywordLimit\": 1}                                | criteria: ",
+            "{\"criteria\": {}, \"organismLimit\": 0, \"keywordLimit\": 1}               | organismLimit: ",
+            "{\"criteria\": {}, \"organismLimit\": 1, \"keywordLimit\": 501}             | keywordLimit: ",
+            "{\"criteria\": {\"size\": 201}, \"organismLimit\": 1, \"keywordLimit\": 1} | criteria.size: "})
+    void invalidStatisticsRequestIsRefused(String body, String field) {
+        post(READ, STATISTICS, body).expectStatus().isBadRequest()
+                .expectBody().jsonPath("$.message").value(String.class, value -> assertThat(value).startsWith(field));
+    }
+
     // ── helpers ───────────────────────────────────────────────────────────────
 
     private static Map<String, Object> protein(String accession) {
@@ -369,6 +405,16 @@ class InternalCatalogApiTest {
         var protein = protein(accession);
         protein.put("organismName", "Internal search organism");
         return protein;
+    }
+
+    private static Map<String, Object> statisticsOrganism(String accession) {
+        var protein = protein(accession);
+        protein.put("organismName", "Internal statistics organism");
+        return protein;
+    }
+
+    private static Map<String, Object> statisticsRequest(Map<String, Object> criteria) {
+        return Map.of("criteria", criteria, "organismLimit", 50, "keywordLimit", 100);
     }
 
     private static String oversizedBody() {
@@ -423,6 +469,18 @@ class InternalCatalogApiTest {
                 }).returnResult().getResponseBody();
         assertThat(page).isNotNull();
         return page;
+    }
+
+    /** Asks for the remote provider, which the statistics must ignore. */
+    private ProteinStatisticsResult statistics(Map<String, Object> criteria) {
+        var result = restClient.post().uri(STATISTICS)
+                .header(HttpHeaders.AUTHORIZATION, serviceToken(READ, null))
+                .header(DATA_PROVIDER_HEADER, API_DATA_PROVIDER)
+                .contentType(MediaType.APPLICATION_JSON).body(statisticsRequest(criteria)).exchange()
+                .expectStatus().isOk()
+                .expectBody(ProteinStatisticsResult.class).returnResult().getResponseBody();
+        assertThat(result).isNotNull();
+        return result;
     }
 
     private static RestTestClient.ResponseSpec assertError(RestTestClient.ResponseSpec response, HttpStatus status,

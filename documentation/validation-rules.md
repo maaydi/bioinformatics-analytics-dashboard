@@ -48,6 +48,15 @@ For `POST /internal/v1/protein-ingestions/{ingestionId}/entries`. The limits are
 
 For `POST /internal/v1/protein-ingestions/{ingestionId}/completion`, the `ingestionId` rule is the same. An ID without any chunk returns `404`.
 
+For `POST /internal/v1/protein-entries/statistics`, see [ProteinStatisticsRequest](../backend/libs/gene-model-lib/src/main/java/com/bioinformatics/gene/model/v1/statistics/ProteinStatisticsRequest.java):
+
+| Rule | Result |
+|---|---|
+| `criteria` is present. `{}` means the whole catalog | `400` |
+| `criteria` follows the [search rules](#search--filter-request-rules) | `400` |
+| `organismLimit` from 1 to 200 | `400` |
+| `keywordLimit` from 1 to 500 | `400` |
+
 ## Authentication Rules
 
 | Field | Rule |

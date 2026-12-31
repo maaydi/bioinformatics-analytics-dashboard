@@ -715,9 +715,28 @@ and golden files still match (AC-13, AC-14).
   runs. `ImportJob.onCreate` replaces the creation times that the test sets, so both jobs can get the same time. This
   task does not change import-service. No test sends the completion event through the relay to a real broker. Coverage
   was not measured.
-- [ ] 4.10 Statistics API (D3): compute all required aggregate results in a consistent local-catalog read transaction,
+- [x] 4.10 Statistics API (D3): compute all required aggregate results in a consistent local-catalog read transaction,
   reuse `GeneSpecification`, support unfiltered refresh and filtered/compare criteria, include generation metadata.
-  No remote UniProt dispatch, protein snapshot backfill or republish endpoint.
+  No remote UniProt dispatch, protein snapshot backfill or republish endpoint. Details:
+  - `ProteinStatisticsService` runs six queries of `ProteinStatisticsRepository` in one `REPEATABLE READ` transaction.
+    A chunk committed during the call is in none of the results. `generatedAt` is the start of that transaction. The
+    reviewed ratio and the compare block are derived from the KPIs, histogram and evidence levels.
+  - The transaction is not read-only in Spring: `RoutingDataSourceConfig` sends read-only transactions to the replica,
+    which can lag behind the completion event that analytics reacts to. `SET TRANSACTION READ ONLY` still makes
+    PostgreSQL refuse writes.
+  - The values follow the legacy views (`analytics.mv_*`): averages rounded half away from zero, evidence labels, and
+    an inclusive `rangeMax` (`bucket * 100 - 1`). The legacy filtered histogram returns `bucket * 100`; task 6.1 must
+    choose one of the two for the public responses. Ties in the organism and keyword lists are ordered by name.
+  - A protein without a molecular weight is left out of the length-weight pairs. The legacy query failed on it.
+  - `ProteinStatisticsRequest.dashboard()` asks for 50 organisms and 100 keywords. The P6 refresh must ask for 200 and
+    500, the maxima of the public endpoints, or it cannot serve larger limits.
+  - The endpoint computes every aggregate on each call, also when analytics needs one chart. It has no cache and no
+    statement timeout.
+
+  Verified on 2026-12-31: the full backend suite passes (gene-service: 483 tests, 11 of them new), without failures,
+  errors or skips. One test compares the unfiltered result with the SQL of the legacy views on the same database; one
+  commits a chunk between two queries of a call, and fails when the isolation is `READ COMMITTED`. No test calls the
+  endpoint through the Feign client, and nothing was measured on a large catalog. Coverage was not measured.
 - [ ] 4.11 Metrics: outbox backlog size, oldest unpublished age, publish rate / failures, merge counters.
 - [ ] 4.12 Tests: merge policy matrix (enrichment, absent fields, empty collections, staleness guard, conflicting
   values, child natural keys); idempotent re-apply; rollback ⇒ no outbox row; commit ⇒ one event, key = accession, no

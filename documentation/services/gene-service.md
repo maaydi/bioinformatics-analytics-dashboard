@@ -20,7 +20,7 @@ An unknown value returns `400`. A new search field needs support in both provide
 - **Feature types:** both providers accept catalog codes (`MOD_RES`) and names of the UniProt search page (`Modified residue [FT]`), so a saved filter works in both. The local one translates them with [FeatureTypeCodes](../../backend/libs/common-starter/src/main/java/com/bioinformatics/common/uniprot/FeatureTypeCodes.java).
 - **Autocomplete:** one class per field and provider. Returns up to 10 values.
 - **Caching:** list, search, and detail results stay in Redis for 6 hours (`geneList`, `geneSearch`, `geneDetail`, and the `*-kb` variants). After an import, [CatalogCacheEvictionConsumer](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/service/CatalogCacheEvictionConsumer.java) receives `protein.events.imported` and clears the first three. The completion call of the internal ingestion API clears the same ones. The `*-kb` caches hold UniProt results and are kept.
-- **Internal API:** saved-filter lookup for import, row count for export. Also chunk ingestion with its [completion call](#completing-an-ingestion), single entry, and search for ARCH-002, which no service calls yet. These reads always use the local catalog and skip the cache. See [service-to-service calls](../architecture/security.md#service-to-service-calls).
+- **Internal API:** saved-filter lookup for import, row count for export. Also chunk ingestion with its [completion call](#completing-an-ingestion), single entry, search, and [statistics](#catalog-statistics) for ARCH-002, which no service calls yet. These reads always use the local catalog and skip the cache. See [service-to-service calls](../architecture/security.md#service-to-service-calls).
 
 ## Completing an ingestion
 
@@ -32,6 +32,16 @@ After the last chunk, the caller sends `POST /internal/v1/protein-ingestions/{in
 | No chunk was ever sent for this ID | `404` |
 | Redis is not available | `503`. The ingestion is completed and the event is saved. Repeat the call to clear the caches |
 | A chunk arrives after the completion | `409`, and nothing of the chunk is stored |
+
+## Catalog statistics
+
+`POST /internal/v1/protein-entries/statistics` returns the aggregates of the analytics pages: KPIs, length histogram, organisms, reviewed ratio, evidence levels, keywords, length-weight pairs, and the compare block. The body has `criteria`, the same filters as the search, and `organismLimit` and `keywordLimit`. Empty criteria cover the whole catalog. [ProteinStatisticsService](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/service/ProteinStatisticsService.java) computes them.
+
+- **One snapshot:** all results come from one `REPEATABLE READ` transaction. `generatedAt` is the start of that transaction.
+- **Primary database:** the call does not use the replica, because a replica can lag behind a completed ingestion. PostgreSQL still refuses writes in this transaction.
+- **Same values as the legacy views:** the values follow `analytics.mv_*`: averages are rounded half away from zero, and `rangeMax` of a histogram bucket is inclusive. Ties in the organism and keyword lists are ordered by name.
+- **Length-weight pairs:** a protein without a molecular weight is left out.
+- **No cache, no UniProt:** every call reads the local catalog.
 
 ## Outbox relay
 
@@ -63,6 +73,7 @@ A row with `failed_at` is never sent or deleted automatically. `last_error` has 
 |---|---|---|
 | Endpoint or response | [GeneController](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/controller/GeneController.java) | [GeneControllerIntegrationTest](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/gene/GeneControllerIntegrationTest.java) |
 | Internal catalog endpoint | [catalog/web](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/web/) | [InternalCatalogApiTest](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/catalog/web/InternalCatalogApiTest.java) |
+| Catalog statistics | [ProteinStatisticsRepository](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/repository/ProteinStatisticsRepository.java) | [ProteinStatisticsServiceIntegrationTest](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/catalog/service/ProteinStatisticsServiceIntegrationTest.java) |
 | Outbox relay | [CatalogOutboxRelay](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/service/CatalogOutboxRelay.java) | [CatalogOutboxRelayIntegrationTest](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/catalog/service/CatalogOutboxRelayIntegrationTest.java) |
 | Search criteria | [GeneSearchRequest](../../backend/libs/gene-model-lib/src/main/java/com/bioinformatics/gene/model/v1/GeneSearchRequest.java), [local specification](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/catalog/specification/GeneSpecification.java), [UniProt specification](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/providers/uniprotkb/gene/specification/GeneSpecification.java) | [PostgresGeneServiceTest](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/gene/service/PostgresGeneServiceTest.java), [PostgresGeneSearchIntegrationTest](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/gene/service/PostgresGeneSearchIntegrationTest.java) |
 | Autocomplete field | [Local suggestions](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/providers/postgres/suggest/), [UniProt suggestions](../../backend/services/gene-service/src/main/java/com/bioinformatics/geneservice/providers/uniprotkb/suggest/) | [Local tests](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/providers/postgres/suggest/), [UniProt tests](../../backend/services/gene-service/src/test/java/com/bioinformatics/geneservice/providers/uniprotkb/suggest/) |
